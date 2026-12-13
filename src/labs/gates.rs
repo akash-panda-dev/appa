@@ -276,30 +276,6 @@ pub fn italian_cleanup() -> bool {
     feature_on(Feature::ItalianCleanup)
 }
 
-/// Labs › Clean up with Apple Intelligence: one on-device pass over each
-/// macOS dictation (read as each dictation's processing starts, and for the
-/// HUD's processing stage).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn clean_up() -> bool {
-    feature_on(Feature::CleanUpWithAppleIntelligence)
-}
-
-/// Labs › Neutral voice: a dictation in a mode that opts in is rewritten into
-/// plain, neutral wording on this Mac, instead of the OpenCode rewrite and
-/// the cleanup (read as each dictation's processing starts, and for the HUD's
-/// processing stage).
-pub fn neutral_voice() -> bool {
-    feature_on(Feature::NeutralVoice)
-}
-
-/// Labs › Rewrite as a prompt: a dictation in a mode that opts in is
-/// restructured into a short prompt for a coding agent on this Mac, instead
-/// of the OpenCode rewrite and the cleanup (read as each dictation's
-/// processing starts, and for the HUD's processing stage).
-pub fn prompt_rewrite() -> bool {
-    feature_on(Feature::PromptRewrite)
-}
-
 /// Labs › Paste short dictations fast: a dictation under its
 /// mode's word cutoff pastes without the OpenCode rewrite (read as each
 /// dictation's processing starts).

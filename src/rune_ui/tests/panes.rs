@@ -572,9 +572,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
         "lab-return-to-app",
         "lab-spoken-formatting",
         "lab-filler-words",
-        "lab-clean-up",
-        "lab-neutral-voice",
-        "lab-prompt-rewrite",
         "lab-skip-short-rewrites",
         "lab-spoken-symbols",
         "lab-caps-lock-dictation",
@@ -591,15 +588,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(!rt.state.settings.labs.filler_words);
     tap_lab(&mut rt, "lab-filler-words");
     assert!(rt.state.settings.labs.filler_words);
-    assert!(!rt.state.settings.labs.clean_up_with_apple_intelligence);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(rt.state.settings.labs.clean_up_with_apple_intelligence);
-    assert!(!rt.state.settings.labs.neutral_voice);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(rt.state.settings.labs.neutral_voice);
-    assert!(!rt.state.settings.labs.prompt_rewrite);
-    tap_lab(&mut rt, "lab-prompt-rewrite");
-    assert!(rt.state.settings.labs.prompt_rewrite);
     assert!(!rt.state.settings.labs.skip_short_rewrites);
     tap_lab(&mut rt, "lab-skip-short-rewrites");
     assert!(rt.state.settings.labs.skip_short_rewrites);
@@ -638,9 +626,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(rt.find("lab-copy-only").is_some(), "macOS and Windows");
     assert!(rt.find("lab-spoken-formatting").is_some(), "every OS");
     assert!(rt.find("lab-filler-words").is_some(), "every OS");
-    assert!(rt.find("lab-clean-up").is_none(), "macOS only");
-    assert!(rt.find("lab-neutral-voice").is_none(), "macOS only");
-    assert!(rt.find("lab-prompt-rewrite").is_none(), "macOS only");
     assert!(rt.find("lab-skip-short-rewrites").is_some(), "every OS");
     assert!(rt.find("lab-spoken-symbols").is_some(), "every OS");
     assert!(!rt.state.settings.labs.keep_on_clipboard);
@@ -664,22 +649,22 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(rt.state.settings.labs.keep_on_clipboard);
 }
 
-/// Summaries is one choice in Meetings › Settings › After a meeting: Off,
-/// On this Mac, or OpenCode on a Mac, with OpenCode's model nested under it
-/// only while OpenCode writes them.
+/// Summaries in Meetings › Settings › After a meeting is a switch that
+/// turns OpenCode on, with OpenCode's model nested under it only while
+/// OpenCode writes them.
 #[test]
-fn summaries_are_one_choice_with_opencode_s_model_under_it() {
+fn summaries_switch_opencode_on_with_its_model_under_it() {
     use crate::app_settings::MeetingSummaries;
     let size = (980.0, 2400.0);
     let mut rt = runtime("meetings-settings", true, size);
     assert!(rt.find("after-meeting").is_some());
     assert!(rt.find("meeting-summaries").is_some());
+    assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Off);
     assert!(
         rt.find("meeting-summary-model").is_none(),
-        "On this Mac has no model"
+        "Off has no model"
     );
-    tap(&mut rt, "meeting-summaries-control-trigger");
-    tap(&mut rt, "meeting-summaries-menu-item3");
+    tap(&mut rt, "meeting-summaries");
     assert_eq!(
         rt.state.settings.meetings.summaries,
         MeetingSummaries::OpenCode
@@ -690,29 +675,9 @@ fn summaries_are_one_choice_with_opencode_s_model_under_it() {
         rt.find("refresh-models").is_none(),
         "opening the picker reads the list"
     );
-    tap(&mut rt, "meeting-summaries-control-trigger");
-    tap(&mut rt, "meeting-summaries-menu-item0");
+    tap(&mut rt, "meeting-summaries");
     assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Off);
     settle(&mut rt);
-    assert!(rt.find("meeting-summary-model").is_none());
-}
-
-/// Without Apple Intelligence, On this Mac stays chosen and disabled, and
-/// the row says how to turn it on; nothing switches to OpenCode.
-#[test]
-fn on_this_mac_without_apple_intelligence_stays_chosen_with_the_fix() {
-    use crate::app_settings::MeetingSummaries;
-    let mut rt = runtime("meetings-summaries-unavailable", true, (980.0, 2400.0));
-    assert!(texts(&rt).iter().any(|text| {
-        text == "Turn on Apple Intelligence in System Settings to write them on this Mac"
-    }));
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Turn on Apple Intelligence in System Settings")
-    );
-    tap(&mut rt, "meeting-summaries-menu-item2");
-    assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Mac);
     assert!(rt.find("meeting-summary-model").is_none());
 }
 
@@ -4271,114 +4236,6 @@ fn live_typing_says_when_the_desktop_cannot_use_it() {
     refresh(&mut rt);
     tap_lab(&mut rt, "lab-live-typing");
     assert!(rt.state.settings.labs.live_typing);
-}
-
-/// Labs › Clean up with Apple Intelligence says why Apple Intelligence can't
-/// run here, locks its switch while it is off, and still turns off once on.
-#[test]
-fn clean_up_says_why_apple_intelligence_cannot_run() {
-    use crate::rune_ui::platform::NotesAvailability;
-    // Tall enough that the Output group's cards sit inside the window, where
-    // a tap reaches their switches.
-    let mut rt = runtime("mac-labs", true, (980.0, 2400.0));
-    rt.state.platform.notes = NotesAvailability::NotEnabled;
-    refresh(&mut rt);
-    open_labs(&mut rt);
-    assert!(rt.find("lab-clean-up").is_some());
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(
-        !rt.state.settings.labs.clean_up_with_apple_intelligence,
-        "the switch stays off where it can't work"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "its card says why"
-    );
-
-    // Already on, it can still be turned off.
-    rt.state.settings.labs.clean_up_with_apple_intelligence = true;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(!rt.state.settings.labs.clean_up_with_apple_intelligence);
-
-    // This Mac has Apple Intelligence: the switch turns on.
-    rt.state.platform.notes = NotesAvailability::Available;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(rt.state.settings.labs.clean_up_with_apple_intelligence);
-    assert!(
-        !texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "no note while it can run"
-    );
-}
-
-/// Labs › Neutral voice says why Apple Intelligence can't run here, locks its
-/// switch while it is off, and still turns off once on.
-#[test]
-fn neutral_voice_says_why_apple_intelligence_cannot_run() {
-    use crate::rune_ui::platform::NotesAvailability;
-    // Tall enough that the Output group's cards sit inside the window, where
-    // a tap reaches their switches.
-    let mut rt = runtime("mac-labs", true, (980.0, 2800.0));
-    rt.state.platform.notes = NotesAvailability::NotEnabled;
-    refresh(&mut rt);
-    open_labs(&mut rt);
-    assert!(rt.find("lab-neutral-voice").is_some());
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(
-        !rt.state.settings.labs.neutral_voice,
-        "the switch stays off where it can't work"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "its card says why"
-    );
-
-    // Already on, it can still be turned off.
-    rt.state.settings.labs.neutral_voice = true;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(!rt.state.settings.labs.neutral_voice);
-
-    // This Mac has Apple Intelligence: the switch turns on.
-    rt.state.platform.notes = NotesAvailability::Available;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(rt.state.settings.labs.neutral_voice);
-}
-
-/// An organization's lock keeps the cleanup card off, disabled, and saying
-/// so, instead of its Apple Intelligence note, whatever this Mac can run.
-#[test]
-fn a_managed_lock_holds_the_cleanup_lab_off() {
-    use crate::policy::{Lock, Policy};
-    let _locked = Policy::forced_for_test(Policy::default().with(Lock::Labs));
-    let mut rt = runtime("mac-labs", true, (980.0, 2400.0));
-    open_labs(&mut rt);
-    assert!(rt.find("lab-clean-up").is_some(), "the card still lists");
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(
-        !rt.state.settings.labs.clean_up_with_apple_intelligence,
-        "a locked switch never turns on"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Managed by your organization"),
-        "its row says why"
-    );
-    assert!(
-        !texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence")),
-        "the Apple Intelligence note would replace the lock's words"
-    );
 }
 
 /// An organization's lock keeps the drop card off and saying so; the formats

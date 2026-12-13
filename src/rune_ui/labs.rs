@@ -815,41 +815,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
     // Every OS writes each dictation in the chosen style after its
     // corrections and before its transformations.
     rows.push(row(Feature::DictationStyle, None));
-    // macOS reads the pass through Apple Intelligence: a managed lock keeps
-    // the row it built (off, disabled, saying why), else the card says why.
-    if caps.os == super::platform::Os::Macos {
-        let clean_up = row(Feature::CleanUpWithAppleIntelligence, Some(&SPARKLES));
-        rows.push(match Feature::CleanUpWithAppleIntelligence.managed() {
-            Some(_) => clean_up,
-            None => Row {
-                locked: !ui.platform.notes.is_available() && !clean_up.on,
-                note: super::platform_settings::clean_up_note(ui.platform.notes),
-                ..clean_up
-            },
-        });
-        // The same local model, in the modes that opt in, instead of the
-        // OpenCode rewrite.
-        let neutral = row(Feature::NeutralVoice, Some(&SPARKLES));
-        rows.push(match Feature::NeutralVoice.managed() {
-            Some(_) => neutral,
-            None => Row {
-                locked: !ui.platform.notes.is_available() && !neutral.on,
-                note: super::platform_settings::clean_up_note(ui.platform.notes),
-                ..neutral
-            },
-        });
-        // The same local model again, restructuring a chosen mode's
-        // dictations into a prompt for a coding agent.
-        let prompt = row(Feature::PromptRewrite, Some(&SPARKLES));
-        rows.push(match Feature::PromptRewrite.managed() {
-            Some(_) => prompt,
-            None => Row {
-                locked: !ui.platform.notes.is_available() && !prompt.on,
-                note: super::platform_settings::clean_up_note(ui.platform.notes),
-                ..prompt
-            },
-        });
-    }
     rows.push(row(Feature::HistoryStats, None));
     rows.push(row(Feature::HistoryStatsStrip, None));
     rows.push(row(Feature::KeepRecordings, None));
@@ -1274,7 +1239,9 @@ fn unload_after(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         .position(|minutes| *minutes == ui.settings.labs.unload_idle_minutes)
         .or_else(|| {
             let default = crate::app_settings::LabsSettings::default().unload_idle_minutes;
-            UNLOAD_IDLE_MINUTES.iter().position(|minutes| *minutes == default)
+            UNLOAD_IDLE_MINUTES
+                .iter()
+                .position(|minutes| *minutes == default)
         })
         .unwrap_or(0);
     super::general::quiet_select(

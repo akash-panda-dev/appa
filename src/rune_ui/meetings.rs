@@ -20,7 +20,6 @@ use super::controls::{
 };
 use super::list_detail::{self as ld, Item};
 use super::lists::{Tone, dismissible_error_panel, error_panel, status_pill};
-use super::notes_writer::NotesWriter;
 use super::platform::MeetingRequest;
 use super::{Menu, Ui};
 use crate::desktop::file_dialog::{Dialog, Filter, Pending, Target};
@@ -239,22 +238,15 @@ pub(super) fn setup_shown(ui: &Ui) -> bool {
 }
 
 /// Whether something can write a meeting's notes when asked: OpenCode once
-/// Summaries chooses it, otherwise Apple Intelligence on a Mac that has it.
+/// Summaries chooses it.
 fn notes_available(ui: &Ui) -> bool {
     ui.settings.meetings.summaries == crate::app_settings::MeetingSummaries::OpenCode
-        || apple_intelligence_here(ui)
 }
 
-/// Whether this Mac has Apple Intelligence: the other half of the writer
-/// choice, which [`NotesWriter`] makes with the Summaries setting.
-fn apple_intelligence_here(ui: &Ui) -> bool {
-    ui.platform.caps.os == super::platform::Os::Macos && ui.platform.notes.is_available()
-}
-
-/// What writes the notes now, as the generator picks it.
-fn notes_running_label(ui: &Ui) -> &'static str {
-    NotesWriter::for_choice(ui.settings.meetings.summaries, apple_intelligence_here(ui))
-        .running_label()
+/// What the Meetings pane and the finished-meeting capsule say while a
+/// meeting's notes are written (#2062, #1151).
+pub(super) fn notes_running_label() -> &'static str {
+    tr("Writing a title and summary with OpenCode…")
 }
 
 /// Which stage of a meeting failed, so the pane never tells the user their
@@ -1330,16 +1322,11 @@ mod tests {
         assert!(!follows_live_transcript(&ui, live));
     }
 
-    /// Off a Mac the notes are written by OpenCode, so the progress line
-    /// names it, never Apple Intelligence (#1151).
+    /// The notes are written by OpenCode, so the progress line names it
+    /// (#1151).
     #[test]
-    fn notes_progress_names_opencode_off_a_mac() {
-        let ui = Ui::with(
-            crate::app_settings::AppSettings::default(),
-            Service::Fixture(Vec::new()),
-        );
-        let label = notes_running_label(&ui);
+    fn notes_progress_names_opencode() {
+        let label = notes_running_label();
         assert!(label.contains("OpenCode"), "{label}");
-        assert!(!label.contains("Apple Intelligence"), "{label}");
     }
 }

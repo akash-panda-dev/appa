@@ -61,15 +61,6 @@ impl Feature {
             Self::ItalianCleanup => {
                 "Remove hesitations such as ehm and mmm from Italian dictations and fix accent and apostrophe slips such as perchè, pò, and qual'è, without an AI model"
             }
-            Self::CleanUpWithAppleIntelligence => {
-                "Fix clearly misheard words and things you correct out loud in each dictation, using Apple Intelligence on this Mac"
-            }
-            Self::NeutralVoice => {
-                "Rewrite dictations in chosen modes into plain, neutral wording on this Mac, so your writing style doesn't show"
-            }
-            Self::PromptRewrite => {
-                "Turn dictations in chosen modes into a short prompt for coding agents on this Mac with Apple Intelligence: the goal first, then constraints, done when, and open questions as lists; short dictations and failed rewrites paste as heard (macOS)"
-            }
             Self::ModelSwitchShortcut => {
                 "One shortcut that swaps dictation to another model and language (model_switch_other), and back"
             }

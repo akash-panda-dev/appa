@@ -2,7 +2,6 @@
 //! rest, then Stop and the two copies, and the finished meeting's title
 //! and summary over the same copies.
 
-use super::super::notes_writer::NotesWriter;
 use super::*;
 use rune::{Cursor, El, Icon, SpringPair, Transition, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons;
@@ -94,29 +93,15 @@ fn pill_notice(shown: &Recording) -> Option<Notice> {
     recording_notice(shown).filter(|notice| notice.rests_in_pill())
 }
 
-/// Whether Apple Intelligence writes meeting notes on this computer, which
-/// the Meetings pane reads from its platform host.
-fn apple_intelligence_here() -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        crate::apple_intelligence::availability().is_available()
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        false
-    }
-}
-
 /// The ready panel's line under its title, and its colour: the summary, the
 /// summary still being written by whichever writer the Meetings pane names,
 /// or why the Markdown wasn't saved.
 pub(super) fn ready_summary(manifest: &MeetingManifest) -> Option<(String, bool)> {
     if meeting::notes_in_progress(&manifest.id) {
-        let writer = NotesWriter::for_choice(
-            crate::app_settings::meeting_summaries(),
-            apple_intelligence_here(),
-        );
-        return Some((writer.running_label().to_owned(), false));
+        return Some((
+            super::super::meetings::notes_running_label().to_owned(),
+            false,
+        ));
     }
     if let Some(summary) = manifest
         .notes

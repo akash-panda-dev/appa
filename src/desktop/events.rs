@@ -147,8 +147,8 @@ pub struct DictationProcessing {
     /// `provider/id`: the one that answered, or on failure the one the request
     /// asked for. Absent when no model was named (OpenCode's own default
     /// answered, or an automatic choice failed before any model answered),
-    /// for the on-device Apple Intelligence cleanup pass, and in events
-    /// written before the model was recorded.
+    /// for an on-device pass, and in events written before the model was
+    /// recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

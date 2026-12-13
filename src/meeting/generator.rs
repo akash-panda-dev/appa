@@ -1,7 +1,6 @@
-//! What writes meeting titles, summaries, and live chapters: exactly the
-//! writer Meetings › Settings › Summaries names, Apple Intelligence on this
-//! Mac or the OpenCode model, with no fallback from one to the other.
-//! OpenCode receives the transcript excerpt, so it is opt-in on every OS.
+//! What writes meeting titles, summaries, and live chapters: the OpenCode
+//! model, when Meetings › Settings › Summaries turns it on. OpenCode
+//! receives the transcript excerpt, so it is opt-in on every OS.
 
 use std::sync::RwLock;
 use std::sync::atomic::AtomicBool;
@@ -32,6 +31,8 @@ pub struct GeneratedNotes {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "writer", rename_all = "snake_case")]
 pub enum NotesWriter {
+    /// Written by an earlier Hex with Apple Intelligence, which this build
+    /// no longer uses; kept so those meetings' manifests still read.
     AppleIntelligence,
     #[serde(rename = "opencode")]
     OpenCode {
@@ -80,52 +81,30 @@ impl std::fmt::Display for GenerationError {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Writer {
-    #[cfg(target_os = "macos")]
-    AppleIntelligence,
     OpenCode,
 }
 
-/// The writer for a meeting's notes now: the one Summaries names, or, with
-/// Summaries off and notes asked for directly, Apple Intelligence where it
-/// is available, since it never leaves the Mac. On this Mac never falls
-/// back to OpenCode. Looking for OpenCode asks its running service over
-/// loopback, so call this off the UI thread.
+/// The writer for a meeting's notes now: the one Summaries names, with no
+/// fallback. Looking for OpenCode asks its running service over loopback,
+/// so call this off the UI thread.
 fn writer() -> Result<Writer, String> {
     decide(
         crate::app_settings::meeting_summaries(),
-        on_this_mac,
         crate::desktop::opencode_service::running,
     )
 }
 
 fn decide(
     summaries: MeetingSummaries,
-    on_this_mac: impl FnOnce() -> Result<Writer, String>,
     opencode_running: impl FnOnce() -> bool,
 ) -> Result<Writer, String> {
     match summaries {
-        MeetingSummaries::Mac => on_this_mac(),
         MeetingSummaries::OpenCode if opencode_running() => Ok(Writer::OpenCode),
         MeetingSummaries::OpenCode => Err("OpenCode isn't running".into()),
-        MeetingSummaries::Off => on_this_mac()
-            .map_err(|_| "Turn on Summaries in Meetings › Settings to write meeting notes".into()),
+        MeetingSummaries::Off => {
+            Err("Turn on Summaries in Meetings › Settings to write meeting notes".into())
+        }
     }
-}
-
-/// Apple Intelligence, or why it can't write notes.
-#[cfg(target_os = "macos")]
-fn on_this_mac() -> Result<Writer, String> {
-    let availability = crate::apple_intelligence::availability();
-    if availability.is_available() {
-        Ok(Writer::AppleIntelligence)
-    } else {
-        Err(availability.description().to_string())
-    }
-}
-
-#[cfg(not(target_os = "macos"))]
-fn on_this_mac() -> Result<Writer, String> {
-    Err("Apple Intelligence needs a Mac".into())
 }
 
 /// The writer the user turned on, when it is available.
@@ -150,8 +129,6 @@ pub(crate) fn available() -> Result<(), String> {
 /// The writer's context window in tokens, or zero when none is available.
 pub(crate) fn context_tokens() -> usize {
     match writer() {
-        #[cfg(target_os = "macos")]
-        Ok(Writer::AppleIntelligence) => crate::apple_intelligence::context_tokens(),
         Ok(Writer::OpenCode) => OPENCODE_CONTEXT_TOKENS,
         Err(_) => 0,
     }
@@ -164,14 +141,6 @@ pub(crate) fn generate_notes(
     timeout: Duration,
 ) -> Result<GeneratedNotes, GenerationError> {
     match writer().map_err(GenerationError::Failed)? {
-        #[cfg(target_os = "macos")]
-        Writer::AppleIntelligence => {
-            let notes = crate::apple_intelligence::generate_notes(instructions, prompt, timeout)?;
-            Ok(GeneratedNotes {
-                written_by: Some(NotesWriter::AppleIntelligence),
-                ..notes
-            })
-        }
         Writer::OpenCode => {
             let (notes, model) = opencode_reporting::<GeneratedNotes>(
                 instructions,
@@ -196,10 +165,6 @@ pub(crate) fn generate_title(
     timeout: Duration,
 ) -> Result<String, GenerationError> {
     match writer().map_err(GenerationError::Failed)? {
-        #[cfg(target_os = "macos")]
-        Writer::AppleIntelligence => {
-            crate::apple_intelligence::generate_title(instructions, prompt, timeout)
-        }
         Writer::OpenCode => {
             opencode::<GeneratedNotes>(instructions, prompt, r#"{"title": "..."}"#, timeout)
                 .map(|notes| notes.title)
@@ -214,10 +179,6 @@ pub(crate) fn generate_chapter(
     timeout: Duration,
 ) -> Result<GeneratedChapter, GenerationError> {
     match writer().map_err(GenerationError::Failed)? {
-        #[cfg(target_os = "macos")]
-        Writer::AppleIntelligence => {
-            crate::apple_intelligence::generate_chapter(instructions, prompt, timeout)
-        }
         Writer::OpenCode => opencode(
             instructions,
             prompt,
@@ -234,10 +195,6 @@ pub(crate) fn generate_chapter_lines(
     timeout: Duration,
 ) -> Result<Vec<i64>, GenerationError> {
     match writer().map_err(GenerationError::Failed)? {
-        #[cfg(target_os = "macos")]
-        Writer::AppleIntelligence => {
-            crate::apple_intelligence::generate_chapter_lines(instructions, prompt, timeout)
-        }
         Writer::OpenCode => opencode::<GeneratedChapterLines>(
             instructions,
             prompt,
@@ -369,34 +326,16 @@ mod tests {
 
     #[test]
     fn the_writer_is_exactly_the_one_chosen() {
-        let unavailable = || Err::<Writer, String>("Turn on Apple Intelligence".into());
-        let never = || -> bool { panic!("On this Mac never asks for OpenCode") };
+        let never = || -> bool { panic!("Off never asks for OpenCode") };
         assert_eq!(
-            decide(MeetingSummaries::Mac, unavailable, never),
-            Err("Turn on Apple Intelligence".into())
-        );
-        assert_eq!(
-            decide(MeetingSummaries::OpenCode, unavailable, || true),
+            decide(MeetingSummaries::OpenCode, || true),
             Ok(Writer::OpenCode)
         );
         assert_eq!(
-            decide(MeetingSummaries::OpenCode, unavailable, || false),
+            decide(MeetingSummaries::OpenCode, || false),
             Err("OpenCode isn't running".into())
         );
-        assert!(decide(MeetingSummaries::Off, unavailable, never).is_err());
-        #[cfg(target_os = "macos")]
-        {
-            let available = || Ok(Writer::AppleIntelligence);
-            assert_eq!(
-                decide(MeetingSummaries::Mac, available, never),
-                Ok(Writer::AppleIntelligence)
-            );
-            assert_eq!(
-                decide(MeetingSummaries::Off, available, never),
-                Ok(Writer::AppleIntelligence),
-                "asked directly, notes stay on this Mac"
-            );
-        }
+        assert!(decide(MeetingSummaries::Off, never).is_err());
     }
 
     #[test]

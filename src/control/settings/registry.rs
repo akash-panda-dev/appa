@@ -569,21 +569,6 @@ pub(super) const KEYS: &[Key] = &[
          apostrophe slips such as perchè and pò, without an AI model",
     ),
     key(
-        "labs.clean_up_with_apple_intelligence",
-        Kind::Bool,
-        "Labs: fix clearly misheard words and spoken self-corrections in each dictation, on this Mac with Apple Intelligence",
-    ),
-    key(
-        "labs.neutral_voice",
-        Kind::Bool,
-        "Labs: rewrite dictations in chosen modes into plain, neutral wording on this Mac, so your writing style doesn't show (macOS)",
-    ),
-    key(
-        "labs.prompt_rewrite",
-        Kind::Bool,
-        "Labs: turn dictations in chosen modes into a short prompt for coding agents on this Mac: the goal, then constraints, done when, and open questions (macOS)",
-    ),
-    key(
         "labs.skip_short_rewrites",
         Kind::Bool,
         "Labs: paste dictations shorter than a mode's word cutoff without the OpenCode rewrite; set the cutoff for each mode in Modes",
@@ -1119,8 +1104,8 @@ pub(super) const KEYS: &[Key] = &[
     ),
     key(
         "meetings.summaries",
-        SUMMARIES,
-        "Who titles and summarizes meetings: off, mac (Apple Intelligence, nothing leaves this Mac), or opencode (sends the transcript to the OpenCode model)",
+        Kind::Choice(&["off", "opencode"]),
+        "Who titles and summarizes meetings: off, or opencode (sends the transcript to the OpenCode model)",
     ),
     optional(
         "meetings.opencode_model",
@@ -1346,17 +1331,8 @@ pub(super) const CAPTURE_KEYS: &[Key] = &[];
 #[cfg(hex_capture)]
 const RETENTION_DAYS: Kind = Kind::Integer { min: 1, max: 3650 };
 
-#[cfg(target_os = "macos")]
-const SUMMARIES: Kind = Kind::Choice(&["off", "mac", "opencode"]);
-#[cfg(not(target_os = "macos"))]
-const SUMMARIES: Kind = Kind::Choice(&["off", "opencode"]);
-
 /// Keys that were replaced, and what replaced them.
 pub(super) const RETIRED: &[(&str, &str)] = &[
-    (
-        "meetings.summarize_with_apple_intelligence",
-        "meetings.summaries mac",
-    ),
     (
         "meetings.summarize_with_opencode",
         "meetings.summaries opencode",

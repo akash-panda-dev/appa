@@ -984,42 +984,6 @@ fn the_modes_editor_lab_brings_modes_back_to_the_sidebar() {
     assert!(rt.find("nav-modes").is_none());
 }
 
-/// Labs › Neutral voice's Modes row follows the saved switch, not the
-/// process-wide gate, and toggles the selected mode.
-#[cfg(target_os = "macos")]
-#[test]
-fn neutral_voice_shows_in_modes_only_with_its_lab_and_toggles_the_mode() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "nav-modes");
-    settle(&mut rt);
-    assert_eq!(rt.state.pane, Pane::Modes);
-    assert!(rt.find("neutral-voice").is_none(), "off, no row");
-
-    crate::labs::Feature::NeutralVoice.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("neutral-voice").is_some(), "on, the row shows");
-    tap(&mut rt, "neutral-voice");
-    assert!(
-        rt.state
-            .settings
-            .dictation_processing
-            .default_mode
-            .neutral_voice
-    );
-    tap(&mut rt, "neutral-voice");
-    assert!(
-        !rt.state
-            .settings
-            .dictation_processing
-            .default_mode
-            .neutral_voice
-    );
-}
-
 /// Labs › Paste short dictations fast's Modes row shows only with
 /// its lab and the mode's rewrite on, and sets the mode's cutoff (#3206).
 #[test]
@@ -1057,35 +1021,6 @@ fn short_dictation_cutoff_shows_in_modes_only_with_its_lab() {
     assert_eq!(cutoff(&rt), 30);
     tap(&mut rt, "skip-short-rewrites/cutoff/segment0");
     assert_eq!(cutoff(&rt), 0, "Off always rewrites");
-}
-
-/// Labs › Rewrite as a prompt's Modes row shows only with its lab, toggles
-/// the selected mode, and turns that mode's Neutral voice off.
-#[cfg(target_os = "macos")]
-#[test]
-fn prompt_rewrite_shows_in_modes_only_with_its_lab_and_replaces_neutral_voice() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, true);
-    crate::labs::Feature::NeutralVoice.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "nav-modes");
-    settle(&mut rt);
-    assert!(rt.find("prompt-rewrite").is_none(), "off, no row");
-
-    crate::labs::Feature::PromptRewrite.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("prompt-rewrite").is_some(), "on, the row shows");
-    tap(&mut rt, "neutral-voice");
-    tap(&mut rt, "prompt-rewrite");
-    let mode = &rt.state.settings.dictation_processing.default_mode;
-    assert!(mode.prompt_rewrite);
-    assert!(!mode.neutral_voice, "one on-device pass per mode");
-    tap(&mut rt, "neutral-voice");
-    let mode = &rt.state.settings.dictation_processing.default_mode;
-    assert!(mode.neutral_voice);
-    assert!(!mode.prompt_rewrite);
 }
 
 #[test]

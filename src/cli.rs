@@ -158,7 +158,7 @@ pub(super) enum MeetingCommand {
     Probe,
     /// Transcribe a meeting's recorded WAV tracks and publish its transcript.
     Transcribe { id: String },
-    /// Write an Apple Intelligence title and summary for a meeting id, or
+    /// Write a title and summary for a meeting id, or
     /// time the provisional title and the final title and summary for a
     /// transcript Markdown file without saving them.
     Summarize {

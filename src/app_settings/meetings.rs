@@ -126,15 +126,16 @@ pub struct MeetingExportSettings {
     pub notes_file: bool,
 }
 
-/// Who writes meeting titles and summaries. There is no fallback: Mac never
-/// sends the transcript to OpenCode, and OpenCode never runs on this Mac.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+/// Who writes meeting titles and summaries. A file from a build that
+/// offered Apple Intelligence (`mac`) reads as Off: nothing that was kept on
+/// this Mac is sent to OpenCode.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum MeetingSummaries {
+    #[default]
+    #[serde(alias = "mac")]
     Off = 0,
-    /// Apple Intelligence on this Mac (macOS only).
-    Mac = 1,
     /// The OpenCode model, which the transcript is sent to.
     #[serde(rename = "opencode")]
     OpenCode = 2,
@@ -142,41 +143,24 @@ pub enum MeetingSummaries {
 
 impl MeetingSummaries {
     #[cfg(test)]
-    pub const ALL: [Self; 3] = [Self::Off, Self::Mac, Self::OpenCode];
-
-    /// On this Mac on macOS, otherwise off.
-    pub const fn platform_default() -> Self {
-        if cfg!(target_os = "macos") {
-            Self::Mac
-        } else {
-            Self::Off
-        }
-    }
+    pub const ALL: [Self; 2] = [Self::Off, Self::OpenCode];
 
     pub(super) const fn decode(value: u8) -> Self {
         match value {
-            1 => Self::Mac,
             2 => Self::OpenCode,
             _ => Self::Off,
         }
     }
 
-    /// What the two retired switches meant: Apple Intelligence on wins on a
-    /// Mac (its OpenCode fallback is gone); elsewhere only OpenCode counted.
+    /// What the two retired switches meant: Apple Intelligence on a Mac
+    /// kept notes there (its OpenCode fallback was gone), so it reads as
+    /// Off; elsewhere only OpenCode counted.
     pub(super) fn from_retired(apple_intelligence: bool, opencode: bool) -> Self {
-        if cfg!(target_os = "macos") && apple_intelligence {
-            Self::Mac
-        } else if opencode {
+        if opencode && !(cfg!(target_os = "macos") && apple_intelligence) {
             Self::OpenCode
         } else {
             Self::Off
         }
-    }
-}
-
-impl Default for MeetingSummaries {
-    fn default() -> Self {
-        Self::platform_default()
     }
 }
 
@@ -414,7 +398,7 @@ impl Default for MeetingSettings {
             enabled: false,
             hotkey: None,
             output_folder: None,
-            summaries: MeetingSummaries::platform_default(),
+            summaries: MeetingSummaries::Off,
             summarize_with_apple_intelligence: None,
             summarize_with_opencode: None,
             show_recording_indicator: DEFAULT_SHOW_RECORDING_INDICATOR,

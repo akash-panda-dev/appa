@@ -81,7 +81,7 @@ static SHORTCUT_TOGGLE: AtomicBool = AtomicBool::new(false);
 static MEETINGS_ENABLED: AtomicBool = AtomicBool::new(false);
 static PAUSE_BROWSER_MEDIA: AtomicBool = AtomicBool::new(false);
 static HEX_MICROPHONE_ENABLED: AtomicBool = AtomicBool::new(false);
-static MEETING_SUMMARIES: AtomicU8 = AtomicU8::new(MeetingSummaries::platform_default() as u8);
+static MEETING_SUMMARIES: AtomicU8 = AtomicU8::new(MeetingSummaries::Off as u8);
 static MEETING_INDICATOR_ENABLED: AtomicBool =
     AtomicBool::new(meetings::DEFAULT_SHOW_RECORDING_INDICATOR);
 static MEETING_INDICATOR_CORNER: AtomicU8 = AtomicU8::new(MeetingIndicatorCorner::TopRight as u8);
@@ -1589,8 +1589,8 @@ mod tests {
         assert!(!settings.capture.enabled, "only once");
     }
 
-    /// The two retired summary switches become one choice once; On this Mac
-    /// wins over the old OpenCode fallback.
+    /// The two retired summary switches become one choice once; Apple
+    /// Intelligence on a Mac never turns into the old OpenCode fallback.
     #[test]
     fn retired_summary_switches_become_one_choice_once() {
         let migrated = |meetings: &str| {
@@ -1607,15 +1607,16 @@ mod tests {
             );
             settings.meetings.summaries
         };
+        // Apple Intelligence on a Mac kept notes there; it reads as Off.
         let mac = |or: MeetingSummaries| {
             if cfg!(target_os = "macos") {
-                MeetingSummaries::Mac
+                MeetingSummaries::Off
             } else {
                 or
             }
         };
         use MeetingSummaries::{Off, OpenCode};
-        assert_eq!(migrated("{}"), mac(Off));
+        assert_eq!(migrated("{}"), Off);
         assert_eq!(
             migrated(
                 r#"{"summarize_with_apple_intelligence":true,"summarize_with_opencode":true}"#
@@ -1645,6 +1646,12 @@ mod tests {
         settings.apply_one_time_migrations_with(|_| true);
         assert_eq!(settings.meetings.summaries, Off);
         assert!(AppSettings::default().has_migration(MEETING_SUMMARIES_MIGRATION));
+        // A saved On this Mac (Apple Intelligence, now removed) reads as Off.
+        let settings: AppSettings = serde_json::from_str(
+            r#"{"meetings":{"summaries":"mac"},"migrations":["meeting-summaries-choice"]}"#,
+        )
+        .unwrap();
+        assert_eq!(settings.meetings.summaries, Off);
     }
 
     /// The meeting labs that became Meetings › Settings rows carry their
@@ -2297,10 +2304,7 @@ mod tests {
         );
         assert!(!settings.meetings.enabled);
         assert_eq!(settings.meetings.output_folder, None);
-        assert_eq!(
-            settings.meetings.summaries,
-            MeetingSummaries::platform_default()
-        );
+        assert_eq!(settings.meetings.summaries, MeetingSummaries::Off);
         assert!(settings.meetings.show_recording_indicator);
         assert_eq!(
             settings.meetings.recording_indicator_corner,
@@ -2453,14 +2457,11 @@ mod tests {
     }
 
     #[test]
-    fn existing_meeting_settings_summarize_by_default() {
+    fn existing_meeting_settings_load_without_summaries() {
         let settings: AppSettings =
             serde_json::from_str(r#"{"meetings":{"enabled":true}}"#).unwrap();
         assert!(settings.meetings.enabled);
-        assert_eq!(
-            settings.meetings.summaries,
-            MeetingSummaries::platform_default()
-        );
+        assert_eq!(settings.meetings.summaries, MeetingSummaries::Off);
         assert!(settings.meetings.show_recording_indicator);
         assert_eq!(
             settings.meetings.recording_indicator_corner,

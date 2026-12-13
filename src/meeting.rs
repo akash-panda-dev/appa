@@ -220,7 +220,7 @@ pub enum MeetingRequest {
     /// Start a manual meeting when idle, or stop the active recording
     /// (Labs › Meeting shortcut).
     Toggle,
-    /// Regenerate Apple Intelligence notes for a completed meeting.
+    /// Regenerate notes for a completed meeting.
     Summarize(String),
     /// Import a local audio file as a meeting (macOS; Labs › Import audio).
     Import(PathBuf),
@@ -267,7 +267,7 @@ pub struct MeetingManifest {
     /// while `title` is the default and no notes title exists.
     #[serde(default)]
     pub provisional_title: Option<String>,
-    /// Apple Intelligence notes generated after final publication.
+    /// Notes generated after final publication.
     #[serde(default)]
     pub notes: Option<MeetingNotes>,
     #[serde(default)]

@@ -791,22 +791,6 @@ pub(super) const SCENES: &[Scene] = &[
         ui.settings.meetings.providers.clear();
         calls::fixture(ui, Vec::new(), CALLS_NOW_MS, true);
     }),
-    // Summaries' picker open: Off, On this Mac, OpenCode, each saying what
-    // it does; then with Apple Intelligence off, On this Mac kept, disabled,
-    // with the fix.
-    ("meetings-summaries", |ui| {
-        *ui = mac_fixture();
-        ui.meetings.view = meetings::View::Settings;
-        ui.pane = Pane::Meetings;
-        ui.open = Some(Menu::Pick("meeting-summaries"));
-    }),
-    ("meetings-summaries-unavailable", |ui| {
-        *ui = mac_fixture();
-        ui.platform.notes = platform::NotesAvailability::NotEnabled;
-        ui.meetings.view = meetings::View::Settings;
-        ui.pane = Pane::Meetings;
-        ui.open = Some(Menu::Pick("meeting-summaries"));
-    }),
     // Summaries set to OpenCode: its model nested under it, then with
     // OpenCode not running, the saved model kept.
     ("meetings-summary-model", |ui| {
@@ -1292,7 +1276,6 @@ pub(super) fn mac_fixture() -> Ui {
     ui.settings.dictation_hotkey = AppSettings::default().dictation_hotkey;
     ui.settings.paste_with_shift = false;
     ui.settings.meetings.enabled = true;
-    ui.settings.meetings.summaries = crate::app_settings::MeetingSummaries::Mac;
     ui.settings.meetings.providers = vec![
         crate::app_settings::MeetingProviderChoice {
             key: "com.tinyspeck.slackmacgap".into(),

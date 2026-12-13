@@ -1,5 +1,5 @@
 //! Meeting titles and short summaries from the notes writer (`generator`:
-//! Apple Intelligence, or OpenCode when turned on). A
+//! OpenCode, when turned on). A
 //! provisional title is written while the meeting records; after final
 //! publication one call over a bounded excerpt writes the final title and a
 //! summary of at most two sentences. Agents read the transcript for detail.
@@ -960,8 +960,8 @@ fn summarize_with(
         }
         return Ok(manifest);
     }
-    // A writer that isn't there (OpenCode not running, Apple Intelligence
-    // off) is the meeting's notes error, so the pane says why.
+    // A writer that isn't there (Summaries off, OpenCode not running) is the
+    // meeting's notes error, so the pane says why.
     if let Err(reason) = generator::available() {
         tracing::warn!(%reason, meeting = id, "could not generate meeting notes");
         manifest.notes_error = Some(reason.clone());

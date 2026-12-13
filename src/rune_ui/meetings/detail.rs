@@ -192,7 +192,7 @@ pub(super) fn detail(ui: &Ui, p: Paint, meeting: &Meeting, layer: &mut Vec<El>) 
                     .center_y()
                     .child(Loader::new().build(p.k))
                     .child(
-                        text(notes_running_label(ui))
+                        text(notes_running_label())
                             .font(DESCRIPTION)
                             .color(p.muted()),
                     ),

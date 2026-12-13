@@ -946,14 +946,12 @@ comma-separated, and `set` (or `apply`) adds the comma-separated names to it;
 (true where the model reads the vocabulary as its prompt) beside the newer
 `vocabulary`: `prompt`, `bias`, or `none`.
 
-`meetings.summaries` chooses who titles and summarizes meetings: `off`, `mac`
-(Apple Intelligence; nothing leaves this Mac, and nothing falls back to
-OpenCode), or `opencode` (sends the transcript to `meetings.opencode_model`,
-or OpenCode's own default model when that is `none`, never another provider).
-Off a Mac it is `off` or `opencode`. The retired
-`meetings.summarize_with_apple_intelligence` and
-`meetings.summarize_with_opencode` are refused with the `meetings.summaries`
-command to use instead.
+`meetings.summaries` chooses who titles and summarizes meetings: `off`, or
+`opencode` (sends the transcript to `meetings.opencode_model`, or OpenCode's
+own default model when that is `none`, never another provider). Hex no longer
+uses Apple Intelligence, a closed model: a saved `mac` reads as `off`. The
+retired `meetings.summarize_with_opencode` is refused with the
+`meetings.summaries` command to use instead.
 
 `meetings.default_policy` is the answer a call gets when its app or website
 has none of its own in `meetings.providers`: `ask` (Ask each time, the

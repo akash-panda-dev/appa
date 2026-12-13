@@ -250,27 +250,6 @@ pub(super) enum CalendarRequest {
     OpenPrivacySettings,
 }
 
-/// Whether Apple Intelligence can write meeting notes, as
-/// `apple_intelligence::Availability` reports it.
-// Only the macOS host reports the states fixtures do not show.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum NotesAvailability {
-    #[default]
-    Available,
-    DeviceNotEligible,
-    NotEnabled,
-    ModelNotReady,
-    UnsupportedSystem,
-    Unknown,
-}
-
-impl NotesAvailability {
-    pub(super) fn is_available(self) -> bool {
-        self == Self::Available
-    }
-}
-
 /// What the Scrawl pane shows (the `capture` experiment).
 #[cfg(hex_capture)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -349,7 +328,6 @@ pub(super) struct PlatformState {
     /// answer replaces it.
     pub(super) login_item_requested: Option<bool>,
     pub(super) hex_microphone: Option<HexMicrophoneStatus>,
-    pub(super) notes: NotesAvailability,
     /// A meeting folder that could not be revealed or chosen.
     pub(super) meeting_folder_error: Option<String>,
     /// The Calendar card's access, calendars, and next meetings.
@@ -472,7 +450,6 @@ impl PlatformState {
             login_item_error: None,
             login_item_requested: None,
             hex_microphone: None,
-            notes: NotesAvailability::Available,
             meeting_folder_error: None,
             calendar: CalendarView::default(),
             relaunch_failed: false,

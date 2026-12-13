@@ -543,20 +543,6 @@ mod tests {
     }
 
     #[test]
-    fn the_opencode_lock_leaves_other_summary_choices_alone() {
-        let policy = Policy::default().with(Lock::OpenCodeProcessing);
-        let mut saved = AppSettings::default();
-        saved.meetings.summaries = MeetingSummaries::OpenCode;
-        let mut loaded = saved.clone();
-        policy.enforce(&mut loaded);
-        // Choosing On this Mac while locked is the user's own change.
-        loaded.meetings.summaries = MeetingSummaries::Mac;
-        let mut written = loaded.clone();
-        policy.keep_saved(&mut written, &saved);
-        assert_eq!(written.meetings.summaries, MeetingSummaries::Mac);
-    }
-
-    #[test]
     fn no_policy_changes_nothing() {
         let mut settings = AppSettings::default();
         settings.meetings.enabled = true;
