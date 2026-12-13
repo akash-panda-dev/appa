@@ -12,10 +12,10 @@
 
 ## Product & Surface Rules
 
-Hex is a local, observable native-Rust voice appliance (`anomaly.hex`) for macOS, Linux (X11 and compatible Wayland), and Windows (x64 and ARM64). User settings persist in `<Application Support>/hex/settings.json`; deterministic personal transcript transformations live in `~/.config/hex/hex.config.ts` (QuickJS; contract at `site/public/docs/transforms.md`). Full documentation index: [`docs/README.md`](docs/README.md).
+Hex is a local, observable native-Rust voice appliance (`anomaly.hex`) for macOS, Linux (X11 and compatible Wayland), and Windows (x64 and ARM64). User settings persist in `<Application Support>/hex/settings.json`; deterministic personal transcript transformations live in `~/.config/hex/hex.config.ts` (QuickJS; contract at [`docs/transforms.md`](docs/transforms.md)). Full documentation index: [`docs/README.md`](docs/README.md).
 
 - **Labs gate (`src/labs/feature.rs`):**
-  Every build shows General, Output, History, **Meetings** (off by default via `meetings.enabled`), **Annotate** (on by default via `capture.enabled`), and Labs. **New, unproven, user-requested, and externally contributed features land in Labs, off by default** — never add a master switch or ship them on by default. Each `labs::Feature` declares its settings key, group, OSes, and audience (`Everyone` or `Dev`; stable builds never list, accept, or run `Dev` labs). Gate where the feature's work starts (worker, thread, capture), not only its UI. Adding, graduating (`GRADUATED` in `src/labs/cli.rs`), or retiring a lab keeps saved settings loading, regenerates `site/src/labs.json`, and runs the Lab checks below plus `bun test` in `site/`.
+  Every build shows General, Output, History, **Meetings** (off by default via `meetings.enabled`), **Annotate** (on by default via `capture.enabled`), and Labs. **New, unproven, user-requested, and externally contributed features land in Labs, off by default** — never add a master switch or ship them on by default. Each `labs::Feature` declares its settings key, group, OSes, and audience (`Everyone` or `Dev`; stable builds never list, accept, or run `Dev` labs). Gate where the feature's work starts (worker, thread, capture), not only its UI. Adding, graduating (`GRADUATED` in `src/labs/cli.rs`), or retiring a lab keeps saved settings loading and runs the Lab checks below.
 - **Desktop UI ([`docs/design-system.md`](docs/design-system.md)):** Read before touching any pane, capsule, or picker. Compose `rune-kit` components and Hex pieces (`src/rune_ui/{controls,lists}.rs`) using `rune-theme-opencode` tokens — never color literals or off-scale spacing. Keep shared UI in pane modules and OS behavior in `src/rune_ui/{macos,windows,linux}_host.rs`. `platform::Capabilities` gates per-OS panes/rows and every OS difference must name a reason in `platform::DIFFERENCES` (`parity_tests`). Use sentence case, "Hex" in copy, `desktop::i18n` (`tr`/`tr_fill`/`tr_named` across every language), AccessKit names on every control (`accessibility_tests`), and at most one accent Primary button per screen.
 
 ## Repo Map
@@ -26,7 +26,7 @@ Hex is a local, observable native-Rust voice appliance (`anomaly.hex`) for macOS
 - **Annotate:** `src/capture_host/`, `crates/{capture,capture-core,router}/` (`cfg(hex_capture)`; [`docs/hex-annotation.md`](docs/hex-annotation.md)).
 - **Desktop hosts & HUD:** `src/{rune_ui,rune_hud,macos_rune,windows,linux,desktop}/`, `src/rune_hud.wgsl` ([`docs/linux.md`](docs/linux.md), [`docs/windows.md`](docs/windows.md), [`docs/nix.md`](docs/nix.md)).
 - **Settings, CLI & network:** `src/{app_settings,control,local_api,personal_commands,net,updater}/`, `src/{app_paths,policy}.rs` ([`docs/cli.md`](docs/cli.md), [`docs/transcript-cli.md`](docs/transcript-cli.md), [`docs/downloads.md`](docs/downloads.md), [`docs/plans/release-service.md`](docs/plans/release-service.md)).
-- **Ecosystem:** `sdk/typescript/` (`@kitlangton/hex`), `site/` (Worker for `anoma.ly/hex`), `perf/` ([`docs/perf.md`](docs/perf.md)), `ios/` and `android/` ([`docs/specs/hex-words.md`](docs/specs/hex-words.md)).
+- **Ecosystem:** `sdk/typescript/` (`@kitlangton/hex`), `perf/` ([`docs/perf.md`](docs/perf.md)).
 
 ## Cross-Cutting Invariants
 
@@ -46,7 +46,6 @@ Hex is a local, observable native-Rust voice appliance (`anomaly.hex`) for macOS
 scripts/check                          # fmt, clippy, code-shape, and cargo-nextest (read full output)
 scripts/check meeting::query           # fmt, then matching nextest cases only
 scripts/check labs control::settings every_lab_card_string_has_every_language
-HEX_UPDATE_LABS_JSON=1 scripts/check labs::web  # regenerate site/src/labs.json after lab changes
 cargo run -- status --json             # query running Hex over /control (docs/cli.md)
 cargo run -- app -- --snap /tmp/hex-settings.png --scene mac-settings --theme dark
 ./scripts/test-app-identity.sh         # macOS bundle identity check

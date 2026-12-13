@@ -1,6 +1,5 @@
 //! The English title and line each Labs card shows. The window translates
-//! them (`desktop::i18n`), and Hex's website builds a page per lab from them
-//! (`labs::web`, `site/src/labs.json`).
+//! them (`desktop::i18n`).
 
 use super::Feature;
 

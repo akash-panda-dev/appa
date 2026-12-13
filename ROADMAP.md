@@ -4,7 +4,7 @@ Hex ships native local dictation, modes and OpenCode rewriting, user TypeScript
 transformations, History, Annotate (`.hexannotation` screen/window/area capture and session
 routing), Meetings, the Rune desktop app, and release-service self-updates across
 Apple Silicon macOS, Windows (x64 and ARM64), and Linux (x64 and ARM64, X11 and compatible
-Wayland compositors), plus Hex Mobile on the App Store and Android preview builds.
+Wayland compositors).
 
 This document tracks genuinely unshipped work and physical validation gates. Shipped
 behavior lives in [`docs/README.md`](docs/README.md) and the source.
@@ -91,22 +91,6 @@ hardware:
 - Scrolling capture of a long window.
 - Copy text in a shot (OCR via Apple Vision).
 - Self-timer before the shot and pinning a shot as a floating window.
-
-## Grow Hex Mobile (iOS)
-
-Hex Mobile ships on the App Store (with continuous TestFlight builds) and an on-device dictation keyboard. Larger tester requests
-kept on device and commercially safe:
-
-- **Adaptive touch offsets:** per-user key offsets learned on device from confirmed
-  corrections, bounded, decaying, and resettable (ship as an Experiment first).
-- **Chinese input:** Pinyin and Shuangpin layouts with candidate selection.
-- **Themes:** matched light/dark keyboard color themes.
-- **Offline-by-default GIFs:** opt-in user-initiated search only.
-- **Local model choice:** switch between local models (Apple Speech, Parakeet); no cloud
-  models.
-- **Phrase-level grammar autocorrect**, **on-device clipboard history**, **detected-language
-  translation**, **additional interface translations**, and real-iPhone verification of
-  `ios-dictation-bar-autostart`.
 
 ## Deliberate Deferrals
 
