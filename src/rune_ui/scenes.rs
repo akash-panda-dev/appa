@@ -306,15 +306,6 @@ pub(super) const SCENES: &[Scene] = &[
         modes::fixture(ui);
         ui.pane = Pane::Modes;
     }),
-    ("modes-opencode-not-running", |ui| {
-        *ui = portal_fixture();
-        modes::fixture(ui);
-        ui.models = models::Models::fixture_not_running();
-        ui.settings.dictation_processing.modes[0]
-            .post_processing
-            .enabled = false;
-        ui.pane = Pane::Modes;
-    }),
     ("modes-global", |ui| {
         *ui = portal_fixture();
         modes::fixture(ui);
@@ -610,53 +601,6 @@ pub(super) const SCENES: &[Scene] = &[
         *ui = mac_fixture();
         vocabulary::fixture(ui, false);
     }),
-    // General's Control with an agent card once hex is linked and every
-    // agent found has the skill: the label line shows the status.
-    ("mac-settings-agents-ready", |ui| {
-        *ui = mac_fixture();
-        ui.agent_card = agent_card::AgentCard::fixture(agent_card::Fixture::Ready);
-    }),
-    // The lead prompt just copied.
-    ("mac-settings-agents-copied", |ui| {
-        *ui = mac_fixture();
-        ui.agent_card = agent_card::AgentCard::fixture_copied(
-            agent_card::Fixture::Ready,
-            agent_card::Copied::Prompt(agent_card::Prompt::Teach),
-        );
-    }),
-    // The Agent setup sheet with an agent in each state.
-    ("mac-settings-agent-setup", |ui| {
-        *ui = mac_fixture();
-        ui.agent_card = agent_card::AgentCard::fixture(agent_card::Fixture::Mixed);
-        agent_card::open(ui);
-    }),
-    // The sheet before anything is installed.
-    ("mac-settings-agent-setup-new", |ui| {
-        *ui = mac_fixture();
-        agent_card::open(ui);
-    }),
-    // The sheet with nothing left to do: the header says so.
-    ("mac-settings-agent-setup-ready", |ui| {
-        *ui = mac_fixture();
-        ui.agent_card = agent_card::AgentCard::fixture(agent_card::Fixture::Ready);
-        agent_card::open(ui);
-    }),
-    // Another program's hex in ~/.local/bin, which PATH doesn't name: the
-    // Command-line tool row says whose and where on its one line.
-    ("mac-settings-agent-setup-foreign", |ui| {
-        *ui = mac_fixture();
-        ui.agent_card = agent_card::AgentCard::fixture(agent_card::Fixture::Foreign);
-        agent_card::open(ui);
-    }),
-    // The sheet's MCP command just copied.
-    ("mac-settings-agent-setup-copied", |ui| {
-        *ui = mac_fixture();
-        ui.agent_card = agent_card::AgentCard::fixture_copied(
-            agent_card::Fixture::Ready,
-            agent_card::Copied::Mcp,
-        );
-        agent_card::open(ui);
-    }),
     // Cohere ignores the list: the row and the sheet say so.
     ("vocabulary-unused", |ui| {
         *ui = portal_fixture();
@@ -806,14 +750,6 @@ pub(super) const SCENES: &[Scene] = &[
         ui.meetings.view = meetings::View::Settings;
         ui.pane = Pane::Meetings;
         ui.open = Some(Menu::Pick("meeting-summaries"));
-    }),
-    // Summaries set to OpenCode: its model nested under it, then with
-    // OpenCode not running, the saved model kept.
-    ("meetings-summary-model", |ui| {
-        summary_model_scene(ui, models::Models::fixture())
-    }),
-    ("meetings-summary-model-not-running", |ui| {
-        summary_model_scene(ui, models::Models::fixture_not_running())
     }),
     // System Audio not yet allowed: tap Allow to wait, again to grant.
     ("meetings-allow", |ui| {
@@ -978,14 +914,6 @@ pub(super) const SCENES: &[Scene] = &[
             view.screen_recording = false;
             view.screen_needs_restart = true;
         })
-    }),
-    // Labs › Install agent skill from Annotate: every agent state, the
-    // copyable skills command, and the Command-line tool.
-    #[cfg(hex_capture)]
-    ("mac-scrawl-agents", |ui| {
-        scrawl_fixture(ui, true, |_| {});
-        ui.settings.labs.annotate_agent_install = true;
-        ui.agents = scrawl::Agents::fixture();
     }),
     ("mac-voice-filter", |ui| {
         *ui = mac_fixture();
@@ -1317,19 +1245,7 @@ pub(super) fn mac_fixture() -> Ui {
         ..Default::default()
     });
     ui.meetings = meetings::MeetingsPane::fixture();
-    ui.agent_card = agent_card::AgentCard::fixture(agent_card::Fixture::New);
     ui
-}
-
-/// Meetings › Settings with Summaries set to OpenCode, a model saved, and
-/// `models` as the OpenCode catalog.
-fn summary_model_scene(ui: &mut Ui, models: models::Models) {
-    *ui = mac_fixture();
-    ui.settings.meetings.summaries = crate::app_settings::MeetingSummaries::OpenCode;
-    ui.settings.meetings.opencode_model = Some("anthropic/claude-sonnet-4-5".into());
-    ui.models = models;
-    ui.meetings.view = meetings::View::Settings;
-    ui.pane = Pane::Meetings;
 }
 
 fn shortcut_row(ui: &mut Ui, capture: Capture) {
@@ -1387,7 +1303,6 @@ pub(super) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
     };
     let mut ui = Ui::with(settings, Service::Fixture(Vec::new()));
     ui.platform.wayland = true;
-    ui.models = models::Models::fixture();
     ui.picker.installed = Some(vec![TranscriptionModelId::ParakeetUnifiedEnglish]);
     ui.view = Some(ServiceView {
         listener: DesktopListenerSnapshot {

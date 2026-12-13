@@ -87,23 +87,6 @@ pub fn speaker_diarization() -> bool {
     feature_on(Feature::SpeakerDiarization)
 }
 
-/// Labs › Meeting radar: mute call playback to your ears while Hex keeps
-/// recording and transcribing, and show a quiet alert card on the recording
-/// pill when remote speakers mention watched names or topics (macOS developer
-/// builds; read at capture, the recording pill, and the watcher).
-pub fn meeting_radar() -> bool {
-    feature_on(Feature::MeetingRadar)
-}
-
-/// Normalized watch terms for Labs › Meeting radar.
-pub fn meeting_radar_terms() -> Vec<String> {
-    ensure_loaded();
-    MEETING_RADAR_TERMS
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
-}
-
 /// Labs › Google Meet speaker names: while a meeting records a
 /// call in a browser, read the installed Google Meet app's window for who is
 /// speaking (Windows; read where the speaker reader starts and at each of
@@ -133,15 +116,6 @@ pub fn mouse_shortcuts() -> bool {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn microphone_key() -> bool {
     feature_on(Feature::MicrophoneKeyAlone)
-}
-
-/// The mode's OpenCode rewrite is given the text around the cursor as
-/// context, read once as the capture becomes real (macOS; read by the
-/// listener at its hold threshold, its control start, or the released
-/// microphone opening).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn cursor_context() -> bool {
-    feature_on(Feature::CursorContext)
 }
 
 /// A finished Annotate capture copies to the clipboard as one light zip file
@@ -298,13 +272,6 @@ pub fn neutral_voice() -> bool {
 /// processing starts, and for the HUD's processing stage).
 pub fn prompt_rewrite() -> bool {
     feature_on(Feature::PromptRewrite)
-}
-
-/// Labs › Paste short dictations fast: a dictation under its
-/// mode's word cutoff pastes without the OpenCode rewrite (read as each
-/// dictation's processing starts).
-pub fn skip_short_rewrites() -> bool {
-    feature_on(Feature::SkipShortRewrites)
 }
 
 /// A pasted dictation gets one leading space when the character before the
@@ -489,15 +456,6 @@ pub fn classic_indicator() -> bool {
 /// set instead of Classic keys (every OS; read as each sound plays).
 pub fn rise_and_fall_sounds() -> bool {
     feature_on(Feature::RiseAndFallSounds)
-}
-
-/// Labs › Voice remote: short standalone spoken commands scroll the
-/// OpenCode or frontmost window and switch OpenCode sessions silently, with
-/// a brief HUD echo and no paste (macOS developer builds; read only when a
-/// shortcut capture starts or finishes, so nothing runs while the lab is off).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn voice_remote() -> bool {
-    feature_on(Feature::VoiceRemote)
 }
 
 /// Dictation's microphone opens through Apple's voice processing, so Control
@@ -703,30 +661,6 @@ pub fn auto_languages() -> Option<Vec<String>> {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn middle_mouse_dictation() -> bool {
     feature_on(Feature::MiddleMouseDictation)
-}
-
-/// A spoken trigger phrase inside a dictation turns what follows it into a
-/// one-off instruction for the mode's OpenCode model (read as each
-/// dictation's processing starts). An organization's
-/// DisableOpenCodeProcessing lock reads as off.
-pub fn voice_prompt() -> bool {
-    voice_prompt_under(crate::policy::Policy::current())
-}
-
-/// [`voice_prompt`] under an explicit policy, so its managed lock is read
-/// where the gate is tested.
-pub(crate) fn voice_prompt_under(policy: crate::policy::Policy) -> bool {
-    feature_on(Feature::VoicePrompt) && !policy.locks(crate::policy::Lock::OpenCodeProcessing)
-}
-
-/// The words that start a voice prompt (read as each dictation's processing
-/// starts, only while [`voice_prompt`] is on).
-pub fn voice_prompt_phrase() -> String {
-    ensure_loaded();
-    VOICE_PROMPT_PHRASE
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
 }
 
 /// Labs › Stop phrase: a spoken phrase at the end of a hands-free dictation

@@ -600,9 +600,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(!rt.state.settings.labs.prompt_rewrite);
     tap_lab(&mut rt, "lab-prompt-rewrite");
     assert!(rt.state.settings.labs.prompt_rewrite);
-    assert!(!rt.state.settings.labs.skip_short_rewrites);
-    tap_lab(&mut rt, "lab-skip-short-rewrites");
-    assert!(rt.state.settings.labs.skip_short_rewrites);
     assert!(rt.find("lab-share-shortcut").is_none(), "Windows only");
     assert!(!rt.state.settings.labs.mouse_shortcuts);
     tap_lab(&mut rt, "lab-mouse-shortcuts");
@@ -664,41 +661,25 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(rt.state.settings.labs.keep_on_clipboard);
 }
 
-/// Summaries is one choice in Meetings › Settings › After a meeting: Off,
-/// On this Mac, or OpenCode on a Mac, with OpenCode's model nested under it
-/// only while OpenCode writes them.
+/// Summaries is one choice in Meetings › Settings › After a meeting: Off or
+/// On this Mac.
 #[test]
-fn summaries_are_one_choice_with_opencode_s_model_under_it() {
+fn summaries_are_one_choice() {
     use crate::app_settings::MeetingSummaries;
     let size = (980.0, 2400.0);
     let mut rt = runtime("meetings-settings", true, size);
     assert!(rt.find("after-meeting").is_some());
     assert!(rt.find("meeting-summaries").is_some());
-    assert!(
-        rt.find("meeting-summary-model").is_none(),
-        "On this Mac has no model"
-    );
-    tap(&mut rt, "meeting-summaries-control-trigger");
-    tap(&mut rt, "meeting-summaries-menu-item3");
-    assert_eq!(
-        rt.state.settings.meetings.summaries,
-        MeetingSummaries::OpenCode
-    );
-    settle(&mut rt);
-    assert!(rt.find("meeting-summary-model").is_some());
-    assert!(
-        rt.find("refresh-models").is_none(),
-        "opening the picker reads the list"
-    );
     tap(&mut rt, "meeting-summaries-control-trigger");
     tap(&mut rt, "meeting-summaries-menu-item0");
     assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Off);
-    settle(&mut rt);
-    assert!(rt.find("meeting-summary-model").is_none());
+    tap(&mut rt, "meeting-summaries-control-trigger");
+    tap(&mut rt, "meeting-summaries-menu-item2");
+    assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Mac);
 }
 
 /// Without Apple Intelligence, On this Mac stays chosen and disabled, and
-/// the row says how to turn it on; nothing switches to OpenCode.
+/// the row says how to turn it on.
 #[test]
 fn on_this_mac_without_apple_intelligence_stays_chosen_with_the_fix() {
     use crate::app_settings::MeetingSummaries;
@@ -713,7 +694,6 @@ fn on_this_mac_without_apple_intelligence_stays_chosen_with_the_fix() {
     );
     tap(&mut rt, "meeting-summaries-menu-item2");
     assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Mac);
-    assert!(rt.find("meeting-summary-model").is_none());
 }
 
 /// Keep audio sits beside Keep meetings once Meetings is on and saves its
@@ -814,70 +794,18 @@ fn the_stop_every_call_recording_lab_shows_on_every_os() {
     }
 }
 
-/// Off a Mac, Summaries is a switch that turns OpenCode on.
+/// Off a Mac nothing writes summaries, so Meetings › Settings has no
+/// Summaries row.
 #[test]
-fn summaries_are_a_switch_off_a_mac() {
-    use crate::app_settings::MeetingSummaries;
+fn summaries_show_only_on_a_mac() {
     for scene in ["portal", "windows-settings"] {
         let mut rt = runtime(scene, true, (980.0, 2400.0));
         rt.state.settings.meetings.enabled = true;
         rt.state.pane = Pane::Meetings;
         rt.state.meetings.view = super::super::meetings::View::Settings;
         refresh(&mut rt);
-        assert_eq!(
-            rt.state.settings.meetings.summaries,
-            MeetingSummaries::Off,
-            "{scene}"
-        );
-        tap(&mut rt, "meeting-summaries");
-        assert_eq!(
-            rt.state.settings.meetings.summaries,
-            MeetingSummaries::OpenCode,
-            "{scene}"
-        );
+        assert!(rt.find("meeting-summaries").is_none(), "{scene}");
     }
-}
-
-/// The meeting summary model picks from OpenCode's models, with OpenCode's
-/// own default model first; without OpenCode it offers a retry and keeps the
-/// saved model (#1301).
-#[test]
-fn the_meeting_summary_model_is_picked_from_opencode_s_models() {
-    let size = (980.0, 2400.0);
-    let mut rt = runtime("meetings-summary-model", true, size);
-    assert!(rt.find("meeting-summary-model").is_some());
-    assert!(rt.find("opencode-unavailable").is_none());
-    assert!(super::super::platform_settings::summary_model_shown(
-        &rt.state
-    ));
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    // Hex's automatic choice, then the catalog in order.
-    tap(&mut rt, "model-picker-option-3");
-    assert_eq!(
-        rt.state.settings.meetings.opencode_model.as_deref(),
-        Some("openai/gpt-5")
-    );
-    assert!(rt.find("thinking").is_none(), "summaries have no thinking");
-    tap(&mut rt, "model-value");
-    assert!(rt.state.models.picker.is_open());
-    tap(&mut rt, "model-picker-option-0");
-    assert_eq!(rt.state.settings.meetings.opencode_model, None);
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "OpenCode's default model")
-    );
-
-    let rt = runtime("meetings-summary-model-not-running", true, size);
-    assert!(rt.find("opencode-unavailable").is_some());
-    assert!(rt.find("retry-opencode").is_some());
-    assert_eq!(
-        rt.state.settings.meetings.opencode_model.as_deref(),
-        Some("anthropic/claude-sonnet-4-5")
-    );
-    assert!(texts(&rt).iter().any(|text| text == "claude-sonnet-4-5"));
 }
 
 /// The cancel shortcut's row shows only in Toggle; its default, Escape,
@@ -2689,8 +2617,6 @@ fn platform_goldens() {
     let _goldens = Goldens::collect();
     for dark in [true, false] {
         check_golden("meetings-calendar", dark, (980.0, 1800.0));
-        check_golden("meetings-summary-model", dark, (980.0, 1800.0));
-        check_golden("meetings-summary-model-not-running", dark, (980.0, 1800.0));
         for scene in [
             "mac-settings",
             "mac-input-source-models",
@@ -3005,7 +2931,6 @@ fn labs_lists_every_toggle_off_by_default() {
         ("lab-live-text", settings.labs.live_text),
         ("lab-meeting-shortcut", settings.labs.meeting_shortcut),
         ("lab-vocabulary-files", settings.labs.vocabulary_files),
-        ("lab-cursor-context", settings.labs.cursor_context),
         ("lab-return-to-app", settings.labs.return_to_app),
         ("lab-speakers-only", settings.labs.speakers_only),
         (
@@ -3022,8 +2947,6 @@ fn labs_lists_every_toggle_off_by_default() {
     assert!(rt.state.settings.labs.live_text);
     tap_lab(&mut rt, "lab-vocabulary-files");
     assert!(rt.state.settings.labs.vocabulary_files);
-    tap_lab(&mut rt, "lab-cursor-context");
-    assert!(rt.state.settings.labs.cursor_context);
 
     // Windows lists Terminal paste in Labs, not General. Labs is tall enough
     // that its last row needs the macOS half's height to be on screen.
@@ -3137,74 +3060,6 @@ fn a_labs_link_sets_the_stores_tab_chip_and_search() {
 }
 
 #[test]
-fn voice_prompt_shows_its_phrase_on_its_card_while_on() {
-    use crate::labs::Feature;
-    let mut rt = runtime("mac-labs", true, (980.0, 4000.0));
-    rt.update(|ui, _| ui.lab_store.group = Some(Feature::VoicePrompt.group()));
-    settle(&mut rt);
-    assert!(rt.find("voice-prompt-phrase").is_none(), "hidden while off");
-    tap_lab(&mut rt, "lab-voice-prompt");
-    assert!(rt.state.settings.labs.voice_prompt);
-    assert!(rt.find("voice-prompt-phrase").is_some());
-    assert_eq!(
-        rt.state.lab_store.phrase.text,
-        crate::dictation::voice_prompt::DEFAULT_PHRASE,
-        "the field starts at the saved phrase"
-    );
-    let (field, _) = rt
-        .presented("voice-prompt-phrase")
-        .expect("the phrase field");
-    let (card, _) = rt.presented("lab-card-voice-prompt").expect("its card");
-    assert!(
-        field[0] + field[2] <= card[0] + card[2],
-        "the phrase field stays inside its card"
-    );
-
-    // A draft that fails validation stays in the field, says why, and leaves
-    // the saved phrase working.
-    let saved = rt.state.settings.labs.voice_prompt_phrase.clone();
-    rt.update(|ui, _| ui.lab_store.phrase = rune::TextEdit::new("rewrite".to_string()));
-    rt.state.flush_drafts();
-    assert_eq!(rt.state.settings.labs.voice_prompt_phrase, saved);
-    refresh(&mut rt);
-    assert!(rt.find("voice-prompt-phrase-error").is_some());
-
-    // A valid draft saves.
-    rt.update(|ui, _| {
-        ui.lab_store.phrase = rune::TextEdit::new("say it better".to_string());
-    });
-    rt.state.flush_drafts();
-    assert_eq!(rt.state.settings.labs.voice_prompt_phrase, "say it better");
-    refresh(&mut rt);
-    assert!(rt.find("voice-prompt-phrase-error").is_none());
-
-    // A phrase saved elsewhere updates the field.
-    let mut external = rt.state.settings.clone();
-    external.labs.voice_prompt_phrase = "say it clearer".to_string();
-    assert!(rt.state.adopt(external));
-    refresh(&mut rt);
-    assert_eq!(rt.state.lab_store.phrase.text, "say it clearer");
-
-    // An invalid draft is dropped when another writer turns the lab off and
-    // back on, so it can't survive the toggle.
-    rt.update(|ui, _| ui.lab_store.phrase = rune::TextEdit::new("rewrite".to_string()));
-    let mut off = rt.state.settings.clone();
-    off.labs.voice_prompt = false;
-    assert!(rt.state.adopt(off.clone()));
-    let mut on = off;
-    on.labs.voice_prompt = true;
-    assert!(rt.state.adopt(on));
-    refresh(&mut rt);
-    assert_eq!(rt.state.lab_store.phrase.text, "say it clearer");
-    assert!(rt.find("voice-prompt-phrase-error").is_none());
-
-    // The field leaves with its lab.
-    tap_lab(&mut rt, "lab-voice-prompt");
-    assert!(!rt.state.settings.labs.voice_prompt);
-    assert!(rt.find("voice-prompt-phrase").is_none());
-}
-
-#[test]
 fn stop_phrase_shows_its_phrase_on_its_card_while_on() {
     use crate::labs::Feature;
     let mut rt = runtime("mac-labs", true, (980.0, 4000.0));
@@ -3221,17 +3076,12 @@ fn stop_phrase_shows_its_phrase_on_its_card_while_on() {
     );
 
     // A draft that fails validation stays in the field, says why, and leaves
-    // both saved phrases alone.
-    let voice_prompt = rt.state.settings.labs.voice_prompt_phrase.clone();
+    // the saved phrase alone.
     rt.update(|ui, _| ui.lab_store.stop_phrase = rune::TextEdit::new("stop".to_string()));
     rt.state.flush_drafts();
     assert_eq!(
         rt.state.settings.labs.stop_phrase_text,
         crate::dictation::stop_phrase::DEFAULT_PHRASE
-    );
-    assert_eq!(
-        rt.state.settings.labs.voice_prompt_phrase, voice_prompt,
-        "Rewrite by voice's phrase is its own"
     );
     refresh(&mut rt);
     assert!(rt.find("stop-phrase-text-error").is_some());
@@ -4488,13 +4338,11 @@ fn a_stable_build_offers_only_uninstall_for_an_installed_driver() {
 fn a_stable_build_has_no_dev_only_labs() {
     let _stable = crate::dev_build::pretend_stable();
     let mut rt = runtime("mac-settings", true, (980.0, 4000.0));
-    rt.state.settings.labs.voice_remote = true;
     rt.state.settings.experimental.hex_microphone = true;
     refresh(&mut rt);
     open_labs(&mut rt);
     unfold_labs(&mut rt);
     assert!(rt.find("lab-live-text").is_some());
-    assert!(rt.find("lab-voice-remote").is_none());
     assert!(rt.find("lab-voice-filter").is_none());
 }
 

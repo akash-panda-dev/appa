@@ -170,7 +170,6 @@ impl Capsule {
         self.recording_window.reset();
         self.arm_offer_timeout();
         self.live = Live::default();
-        self.radar.clear();
         self.waveform = None;
         self.corner = anchor.corner;
         self.display = anchor.display;
@@ -248,7 +247,6 @@ impl Capsule {
             self.stage = Default::default();
             self.live = Live::default();
             self.waveform = None;
-            self.radar.clear();
             if let Some(hide) = &self.hide {
                 hide();
             }

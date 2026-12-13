@@ -9,8 +9,6 @@ pub(crate) enum Modal {
     Vocabulary,
     Calls,
     HistoryStats,
-    /// General's Agent setup, from the Control with an agent card.
-    AgentSetup,
     #[cfg(hex_capture)]
     RoutingRules,
 }
@@ -27,8 +25,6 @@ pub(crate) enum Menu {
     HistoryAgain,
     /// The language of Transcribe again's chosen model, for that run.
     HistoryAgainLanguage,
-    /// The OpenCode thinking variant.
-    Variant,
     /// The selected meeting's overflow menu.
     MeetingActions,
     /// The Recordings list's tag filter (Labs › Meeting tags).

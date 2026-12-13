@@ -5,8 +5,6 @@ pub(crate) mod audio;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod browser_page;
 pub(crate) mod cancel_confirm;
-pub(crate) mod caret_prompt;
-pub(crate) mod caret_text;
 pub(crate) mod cleanup;
 pub(crate) mod clipboard_phrase;
 #[cfg(target_os = "macos")]
@@ -37,6 +35,7 @@ mod opening_head;
 pub(crate) mod paste_last;
 #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
 pub(crate) mod paste_target;
+pub(crate) mod phrase;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 pub(crate) mod processor;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -57,7 +56,6 @@ pub(crate) mod tech_words;
 pub(crate) mod text_replacements;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod vocabulary;
-pub(crate) mod voice_prompt;
 pub(crate) mod yolo_mode;
 
 use std::collections::VecDeque;

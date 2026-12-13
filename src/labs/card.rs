@@ -74,21 +74,17 @@ impl Feature {
             Self::MoreDictationShortcuts => "More dictation shortcuts",
             Self::PauseMenu => "Pause from menu bar",
             Self::CalendarMenu => "Upcoming meetings in menu bar",
-            Self::VoicePrompt => "Rewrite by voice",
-            Self::CursorContext => "Rewrite reads nearby text",
             Self::CopyCaptureZip => "Copy a capture as one file",
             Self::YoloMode => "YOLO mode",
             Self::CopyDictationAudio => "Copy dictation audio",
             Self::StopPhrase => "Stop phrase",
             Self::HoldThroughKeys => "Hold through other keys",
             Self::ModesEditor => "Modes editor",
-            Self::SkipShortRewrites => "Paste short dictations fast",
             Self::DropTranscribe => "Transcribe dropped audio",
             Self::KeepCancelledWords => "Keep cancelled words",
             Self::VocabularyFiles => "Vocabulary files",
             Self::VocabularyMenu => "Vocabulary menu",
             Self::AnnotateAgentTools => "Agent tools for captures",
-            Self::AnnotateAgentInstall => "Install agent skill from Annotate",
             Self::AnnotateShortcutPastes => "Shortcut pastes a capture",
             Self::AnnotateLastSession => "Suggest the last session",
             Self::AnnotateRepeatSend => "Repeat the last send",
@@ -108,8 +104,6 @@ impl Feature {
             Self::HideMeetingMenuBarTimer => "Hide meeting timer in menu bar",
             Self::DictationMenu => "Dictate from menu bar",
             Self::LiquidGlassHud => "Liquid Glass HUD",
-            Self::VoiceRemote => "Voice remote",
-            Self::MeetingRadar => "Meeting radar",
             Self::MeetingShortcut => "Meeting shortcut",
             Self::UnifiedCapture => "Unified capture",
             Self::ClassicIndicator => "Classic indicator",
@@ -305,7 +299,7 @@ impl Feature {
                 "Press Caps Lock to start dictating and again to finish. Hex keeps Caps Lock off and uses its light while it records and writes the text"
             }
             Self::OpenCodeInWsl => {
-                "Use OpenCode running in your default WSL distribution for rewriting in Modes and the Modes model list. Looking for it can start WSL"
+                "Use OpenCode running in your default WSL distribution for Annotate's sends. Looking for it can start WSL"
             }
             Self::ApiProcessing => {
                 "Apps that use Hex's local API can ask for text with Global mode's replacements, corrections, rewriting, and transformations applied"
@@ -324,12 +318,6 @@ impl Feature {
             }
             Self::CalendarMenu => {
                 "Show your next calendar meetings in the menu bar menu. Choosing one with a call link opens it. That click doesn't start a recording."
-            }
-            Self::VoicePrompt => {
-                "Say \"rewrite this\" and then what you want. Hex redoes the text with the mode's AI model."
-            }
-            Self::CursorContext => {
-                "Rewrite uses the text around the cursor to spell names and terms right and fit where it pastes."
             }
             Self::CopyCaptureZip => {
                 "A finished Annotate capture copies as one zip file, without the video or audio"
@@ -352,9 +340,6 @@ impl Feature {
             Self::ModesEditor => {
                 "Edit each mode's apps, corrections and OpenCode rewrite in a Modes pane"
             }
-            Self::SkipShortRewrites => {
-                "Short dictations paste without the OpenCode rewrite, under a word count you set per mode"
-            }
             Self::DropTranscribe => {
                 "Drop a WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or MKV file on the Hex window to save its transcript as a text file next to it"
             }
@@ -368,10 +353,7 @@ impl Feature {
                 "Add terms to Vocabulary from the menu bar, or open the Vocabulary sheet"
             }
             Self::AnnotateAgentTools => {
-                "Adds hex annotate zoom, inspect, frames, and skill so coding agents can read a capture closely"
-            }
-            Self::AnnotateAgentInstall => {
-                "Adds an Agents section to the Annotate pane that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, and on macOS links hex onto PATH"
+                "Adds hex annotate zoom, inspect, and frames so coding agents can read a capture closely"
             }
             Self::AnnotateShortcutPastes => {
                 "Press the Annotate shortcut again to paste a finished capture when its capsule shows Paste"
@@ -430,12 +412,6 @@ impl Feature {
             }
             Self::LiquidGlassHud => {
                 "Give the dictation HUD and Hex's floating panels a smoked Liquid Glass shell, and a hover button to lock or finish dictation"
-            }
-            Self::VoiceRemote => {
-                "Scroll windows and switch OpenCode sessions silently by voice, with a brief HUD echo and no spoken reply"
-            }
-            Self::MeetingRadar => {
-                "Mute call audio to your ears while Hex keeps transcribing, and tap your shoulder when someone mentions your watched names or topics"
             }
             Self::MeetingShortcut => "Start or stop recording a meeting with a keyboard shortcut",
             Self::UnifiedCapture => {

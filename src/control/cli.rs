@@ -949,16 +949,13 @@ pub enum CaptureCommand {
     /// Extract frames across a time range, one PNG each, for a coding agent
     /// (Labs › Agent tools for captures).
     Frames(annotate_read::Frames),
-    /// Print the skill that teaches a coding agent to read captures
-    /// (Labs › Agent tools for captures).
-    Skill,
 }
 
 /// Runs `hex capture`: on macOS through the running Hex; on Linux the
 /// folder reads (`list`, `show`, `route`, `send`) run here, and the
 /// recording commands go to the running Hex's listener; on Windows every
 /// command goes to the running Hex. The agent reads (`inspect`, `zoom`,
-/// `frames`, and `skill`) run here, in the CLI process, on every OS. A build
+/// and `frames`) run here, in the CLI process, on every OS. A build
 /// without the capture engine answers `unsupported`.
 pub fn capture(command: CaptureCommand) -> u8 {
     use crate::control::{ControlCommand as C, ScrawlCaptureAction as A};
@@ -968,7 +965,6 @@ pub fn capture(command: CaptureCommand) -> u8 {
         CaptureCommand::Inspect(args) => return annotate_read::inspect(args),
         CaptureCommand::Zoom(args) => return annotate_read::zoom(args),
         CaptureCommand::Frames(args) => return annotate_read::frames(args),
-        CaptureCommand::Skill => return annotate_read::skill(),
         #[cfg(target_os = "linux")]
         CaptureCommand::Start {
             area: Some(area),

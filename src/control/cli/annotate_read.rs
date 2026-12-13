@@ -1,4 +1,4 @@
-//! `hex annotate inspect|zoom|frames|skill`: reading a capture bundle for a
+//! `hex annotate inspect|zoom|frames`: reading a capture bundle for a
 //! coding agent. These run in this process on every OS — they only read files
 //! and decode the bundle's video — instead of over the running Hex's control
 //! socket, and Labs › Agent tools for captures gates them.
@@ -9,10 +9,6 @@ use super::fail;
 
 /// Why these commands refuse while the Labs feature is off, naming its switch.
 const LAB_OFF: &str = "Agent tools for captures is a Labs feature and is off. Turn it on with `hex labs on annotate-agent-tools` or in Settings › Labs.";
-
-/// What `hex annotate skill` prints, and what the Annotate pane's Agents
-/// section writes into an agent's folder: the skill an agent installs.
-pub(crate) const SKILL: &str = include_str!("../../../skills/hex-annotate/SKILL.md");
 
 #[derive(Args, Debug)]
 pub(crate) struct Inspect {
@@ -87,11 +83,6 @@ pub(super) fn zoom(args: Zoom) -> u8 {
 /// `hex annotate frames`.
 pub(super) fn frames(args: Frames) -> u8 {
     print_text(require_lab().and_then(|()| frames_capture(&args)))
-}
-
-/// `hex annotate skill`: the guide this Hex ships (`skills/hex-annotate`).
-pub(super) fn skill() -> u8 {
-    print_text(require_lab().map(|()| SKILL.to_owned()))
 }
 
 /// [`LAB_OFF`] unless this build and the saved `settings.json` turn the Labs
@@ -251,7 +242,6 @@ mod tests {
             CaptureCommand::Frames(args) => assert!(args.json),
             other => panic!("expected frames, got {other:?}"),
         }
-        assert!(matches!(command(&["skill"]), CaptureCommand::Skill));
     }
 
     #[test]
@@ -277,15 +267,5 @@ mod tests {
         assert_eq!(lab_check(false), Err(LAB_OFF.into()));
         assert!(LAB_OFF.contains("hex labs on annotate-agent-tools"));
         assert!(LAB_OFF.contains("Settings › Labs"));
-    }
-
-    #[test]
-    fn skill_is_the_bundled_guide() {
-        // A Windows checkout writes the guide with CRLF; its content is the
-        // same either way.
-        let skill = SKILL.replace("\r\n", "\n");
-        assert!(skill.starts_with("---\nname: hex-annotate\n"));
-        assert!(skill.contains("npx skills add anomalyco/hex --skill hex-annotate"));
-        assert!(skill.contains("labs.annotate_agent_tools"));
     }
 }

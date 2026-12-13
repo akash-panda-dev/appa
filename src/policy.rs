@@ -10,12 +10,12 @@
 //! everywhere without its saved setting changing: `AppSettings` turns its
 //! switches off as they load and writes the saved values back on save
 //! ([`Policy::enforce`], [`Policy::keep_saved`]); work that follows a list
-//! rather than a switch (mode rewrites, transformations, Annotate's sends,
-//! the transformation host) checks [`Policy::locks`] where it starts.
+//! rather than a switch (transformations, Annotate's sends, the
+//! transformation host) checks [`Policy::locks`] where it starts.
 
 use std::sync::OnceLock;
 
-use crate::app_settings::{AppSettings, MeetingSummaries};
+use crate::app_settings::AppSettings;
 
 /// One managed lock.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -24,8 +24,7 @@ pub enum Lock {
     /// readable (`hex meetings`, `hex mcp`).
     Meetings,
     Annotate,
-    /// No OpenCode generation: mode rewrites, meeting notes, and Annotate's
-    /// sends to OpenCode sessions.
+    /// No sends from Annotate to OpenCode sessions.
     OpenCodeProcessing,
     /// No transformations at all, built in or from `hex.config.ts`.
     Transforms,
@@ -138,8 +137,8 @@ impl Policy {
     }
 
     /// The lock on a Labs feature: its feature-specific lock (Meetings for
-    /// every Meetings-group lab, Annotate for every Annotate-group lab, or
-    /// OpenCode processing for a voice prompt) when active, otherwise Labs.
+    /// every Meetings-group lab, Annotate for every Annotate-group lab) when
+    /// active, otherwise Labs.
     pub fn labs_lock(self, feature: crate::labs::Feature) -> Option<Lock> {
         if let Some(lock) = feature.lock()
             && self.locks(lock)
@@ -180,12 +179,6 @@ impl Policy {
         if self.locks(Lock::Annotate) {
             settings.capture.enabled = false;
         }
-        // `meetings.summaries` is a choice, not a switch.
-        if self.locks(Lock::OpenCodeProcessing)
-            && settings.meetings.summaries == MeetingSummaries::OpenCode
-        {
-            settings.meetings.summaries = MeetingSummaries::Off;
-        }
     }
 
     /// Puts the saved values of the locked switches back into `settings`
@@ -205,12 +198,6 @@ impl Policy {
         #[cfg(hex_capture)]
         if self.locks(Lock::Annotate) {
             settings.capture.enabled = saved.capture.enabled;
-        }
-        if self.locks(Lock::OpenCodeProcessing)
-            && settings.meetings.summaries == MeetingSummaries::Off
-            && saved.meetings.summaries == MeetingSummaries::OpenCode
-        {
-            settings.meetings.summaries = MeetingSummaries::OpenCode;
         }
     }
 }
@@ -289,28 +276,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_voice_prompt_is_locked_by_opencode_processing() {
-        let feature = crate::labs::Feature::VoicePrompt;
-        assert_eq!(Policy::default().labs_lock(feature), None);
-        let opencode = Policy::default().with(Lock::OpenCodeProcessing);
-        assert_eq!(
-            opencode.labs_lock(feature),
-            Some(Lock::OpenCodeProcessing),
-            "the card shows it managed"
-        );
-        assert_eq!(
-            opencode.setting_lock("labs.voice_prompt"),
-            Some(Lock::OpenCodeProcessing)
-        );
-        assert_eq!(
-            opencode.setting_lock("labs.voice_prompt_phrase"),
-            Some(Lock::OpenCodeProcessing)
-        );
-        let labs = Policy::default().with(Lock::Labs);
-        assert_eq!(labs.labs_lock(feature), Some(Lock::Labs));
-    }
-
     /// No Meetings-group lab may escape DisableMeetings: every one reports
     /// `Lock::Meetings` from `labs_lock` and `setting_lock` (including companion
     /// keys), is forced off by `enforce`, and is preserved by `keep_saved`.
@@ -386,7 +351,6 @@ mod tests {
             .collect();
         assert!(annotate_features.contains(&Feature::CopyCaptureZip));
         assert!(annotate_features.contains(&Feature::AnnotateAgentTools));
-        assert!(annotate_features.contains(&Feature::AnnotateAgentInstall));
         assert!(annotate_features.contains(&Feature::AnnotateReplay));
         assert!(annotate_features.contains(&Feature::AnnotatePointerScreen));
         assert!(annotate_features.contains(&Feature::GnomeAnnotate));
@@ -488,43 +452,16 @@ mod tests {
     }
 
     #[test]
-    fn the_opencode_lock_turns_only_the_voice_prompt_off_and_keeps_it_saved() {
-        let mut saved = AppSettings::default();
-        saved.labs.voice_prompt = true;
-        saved.labs.live_text = true;
-        let policy = Policy::default().with(Lock::OpenCodeProcessing);
-        let mut loaded = saved.clone();
-        policy.enforce(&mut loaded);
-        assert!(!loaded.labs.voice_prompt, "the locked lab reads off");
-        assert!(loaded.labs.live_text, "another lab is untouched");
-
-        let mut written = loaded.clone();
-        policy.keep_saved(&mut written, &saved);
-        assert!(
-            written.labs.voice_prompt,
-            "the saved switch is written back"
-        );
-        assert!(written.labs.live_text);
-    }
-
-    #[test]
     fn locked_switches_read_off_and_save_as_they_were() {
         let mut saved = AppSettings::default();
         saved.meetings.enabled = true;
-        saved.meetings.summaries = MeetingSummaries::OpenCode;
         saved.labs.live_text = true;
-        saved.labs.voice_prompt = true;
         saved.pause_browser_media = true;
-        let policy = Policy::default()
-            .with(Lock::Meetings)
-            .with(Lock::OpenCodeProcessing)
-            .with(Lock::Labs);
+        let policy = Policy::default().with(Lock::Meetings).with(Lock::Labs);
         let mut loaded = saved.clone();
         policy.enforce(&mut loaded);
         assert!(!loaded.meetings.enabled);
-        assert_eq!(loaded.meetings.summaries, MeetingSummaries::Off);
         assert!(!loaded.labs.live_text);
-        assert!(!loaded.labs.voice_prompt);
         assert!(!loaded.pause_browser_media);
         for feature in crate::labs::Feature::ALL {
             assert!(!feature.on(&loaded), "{} reads on", feature.name());
@@ -535,25 +472,9 @@ mod tests {
         let mut written = loaded.clone();
         policy.keep_saved(&mut written, &saved);
         assert!(written.meetings.enabled);
-        assert_eq!(written.meetings.summaries, MeetingSummaries::OpenCode);
         assert!(written.labs.live_text);
-        assert!(written.labs.voice_prompt);
         assert!(written.pause_browser_media);
         assert_eq!(written.sound_effects, loaded.sound_effects);
-    }
-
-    #[test]
-    fn the_opencode_lock_leaves_other_summary_choices_alone() {
-        let policy = Policy::default().with(Lock::OpenCodeProcessing);
-        let mut saved = AppSettings::default();
-        saved.meetings.summaries = MeetingSummaries::OpenCode;
-        let mut loaded = saved.clone();
-        policy.enforce(&mut loaded);
-        // Choosing On this Mac while locked is the user's own change.
-        loaded.meetings.summaries = MeetingSummaries::Mac;
-        let mut written = loaded.clone();
-        policy.keep_saved(&mut written, &saved);
-        assert_eq!(written.meetings.summaries, MeetingSummaries::Mac);
     }
 
     #[test]
@@ -588,10 +509,6 @@ mod tests {
         );
         assert_eq!(labs.setting_lock("pause_browser_media"), Some(Lock::Labs));
         assert_eq!(labs.setting_lock("sound_effects"), None);
-        // A choice that is only partly locked: `hex settings` refuses
-        // `opencode` itself.
-        let opencode = Policy::default().with(Lock::OpenCodeProcessing);
-        assert_eq!(opencode.setting_lock("meetings.summaries"), None);
         let annotate = Policy::default().with(Lock::Annotate);
         assert_eq!(
             annotate.setting_lock("capture.enabled"),

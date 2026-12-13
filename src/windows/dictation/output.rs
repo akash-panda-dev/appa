@@ -108,13 +108,9 @@ pub(super) fn process_dictation_job(
     context.transcription_model = transcription_model;
     context.heard_language = heard_language;
     let mut copied = false;
-    let mut stop_phrase_only = false;
     let result = transcription.and_then(|raw_text| {
         let raw_text = match prepare_transcript(raw_text, job.stop_phrase.as_deref(), target) {
-            PreparedTranscript::StopPhraseOnly => {
-                stop_phrase_only = true;
-                return Ok(String::new());
-            }
+            PreparedTranscript::StopPhraseOnly => return Ok(String::new()),
             PreparedTranscript::Empty => {
                 if let Some(print) = job.print.take() {
                     print.send(PrintedTranscript::NoSpeech);
@@ -142,7 +138,6 @@ pub(super) fn process_dictation_job(
             target,
             raw_text,
             text: processed.text,
-            nothing: processed.nothing,
             application: context.application,
             bundle_name: None,
             processing: processed.observation,
@@ -159,7 +154,6 @@ pub(super) fn process_dictation_job(
             last_dictation,
         };
         match deliver(input, history, &mut adapter)? {
-            DeliveryOutcome::VoicePromptNothing => Ok(String::new()),
             DeliveryOutcome::EmptyOutput => Err(EMPTY_PROCESSED_ERROR.into()),
             DeliveryOutcome::Delivered {
                 text,
@@ -189,7 +183,6 @@ pub(super) fn process_dictation_job(
     } else {
         job_result(OutputKind::Dictation, result, latency_ms)
     };
-    done.stop_phrase_only = stop_phrase_only;
     done.copied = copied;
     done
 }
@@ -229,7 +222,6 @@ fn job_result(kind: OutputKind, result: Result<String, String>, latency_ms: u32)
             text: Some(text),
             latency_ms,
             result: Ok(()),
-            stop_phrase_only: false,
             copied: false,
         },
         Err(error) => JobResult {
@@ -237,7 +229,6 @@ fn job_result(kind: OutputKind, result: Result<String, String>, latency_ms: u32)
             text: None,
             latency_ms,
             result: Err(error),
-            stop_phrase_only: false,
             copied: false,
         },
     }

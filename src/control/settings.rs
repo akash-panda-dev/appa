@@ -323,13 +323,6 @@ pub fn apply(
     let mut effects = Vec::new();
     let message = format!("Set {name}");
     match key.key {
-        "meetings.summaries"
-            if candidate.meetings.summaries == crate::app_settings::MeetingSummaries::OpenCode
-                && crate::policy::Policy::current()
-                    .locks(crate::policy::Lock::OpenCodeProcessing) =>
-        {
-            return Err(managed(name, crate::policy::Lock::OpenCodeProcessing));
-        }
         "double_tap_lock" if !candidate.double_tap_lock => candidate.double_tap_only = false,
         "double_tap_only" if candidate.double_tap_only => {
             if !candidate.double_tap_lock
@@ -687,17 +680,6 @@ fn parse(key: &Key, raw: &str, shortcuts: &ShortcutRules) -> Result<Value, Contr
                 .map(Value::from)
                 .map_err(|why| invalid(name, &why))
         }
-        Kind::Json if name == "labs.meeting_radar_terms" => {
-            let terms = if trimmed.starts_with('[') {
-                let parsed: Vec<String> = serde_json::from_str(trimmed)
-                    .map_err(|error| invalid(name, &error.to_string()))?;
-                crate::meeting::radar::normalize_terms(&parsed)
-            } else {
-                crate::meeting::radar::parse_terms_input(trimmed)
-            };
-            serde_json::to_value(terms)
-                .map_err(|error| ControlError::new("internal", error.to_string()))
-        }
         Kind::Json => serde_json::from_str(raw).map_err(|error| invalid(name, &error.to_string())),
         Kind::Shortcut(_) => {
             let binding =
@@ -718,10 +700,7 @@ mod tests {
     #[test]
     fn a_managed_setting_is_refused() {
         use crate::policy::{Lock, Policy};
-        let policy = Policy::default()
-            .with(Lock::Meetings)
-            .with(Lock::Annotate)
-            .with(Lock::OpenCodeProcessing);
+        let policy = Policy::default().with(Lock::Meetings).with(Lock::Annotate);
         for name in ["meetings.enabled", "capture.enabled"] {
             let error = unavailable_under(name, policy).expect(name);
             assert_eq!(error.code, "managed");
@@ -887,7 +866,6 @@ mod tests {
             meetings: crate::app_settings::MeetingSettings {
                 retention: Some(crate::app_settings::MeetingRetention::Day),
                 audio_retention: Some(crate::app_settings::MeetingRetention::Day),
-                opencode_model: Some("anthropic/claude-haiku".into()),
                 recording_indicator_display: Some(r"\\.\DISPLAY2".into()),
                 ..Default::default()
             },
@@ -1086,41 +1064,6 @@ mod tests {
             .unwrap_err()
             .code,
             "invalid-value"
-        );
-    }
-
-    #[test]
-    fn a_voice_prompt_phrase_needs_two_words_and_six_letters() {
-        let change = apply(&AppSettings::default(), "labs.voice_prompt", "on", &rules()).unwrap();
-        assert!(change.settings.labs.voice_prompt);
-        assert_eq!(
-            change.settings.labs.voice_prompt_phrase,
-            crate::dictation::voice_prompt::DEFAULT_PHRASE
-        );
-        let change = apply(
-            &change.settings,
-            "labs.voice_prompt_phrase",
-            "  say it better ",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.labs.voice_prompt_phrase, "say it better",
-            "a saved phrase is trimmed"
-        );
-        for (raw, reason) in [
-            ("rewrite", "two words"),
-            ("a b c", "six letters"),
-            ("", "two words"),
-        ] {
-            let error =
-                apply(&change.settings, "labs.voice_prompt_phrase", raw, &rules()).unwrap_err();
-            assert_eq!(error.code, "invalid-value", "{raw}");
-            assert!(error.message.contains(reason), "{raw}: {}", error.message);
-        }
-        assert_eq!(
-            change.settings.labs.voice_prompt_phrase, "say it better",
-            "a refused draft leaves the saved phrase"
         );
     }
 
@@ -1540,51 +1483,8 @@ mod tests {
         );
         let change = apply(&settings, "ui_language", "none", &rules()).unwrap();
         assert_eq!(change.settings.ui_language, None);
-        let change = apply(
-            &settings,
-            "meetings.opencode_model",
-            "anthropic/claude-haiku",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.meetings.opencode_model.as_deref(),
-            Some("anthropic/claude-haiku")
-        );
-        assert_eq!(
-            get(&change.settings, "meetings.opencode_model").unwrap()[0].value,
-            "anthropic/claude-haiku"
-        );
-        let cleared = apply(
-            &change.settings,
-            "meetings.opencode_model",
-            "none",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(cleared.settings.meetings.opencode_model, None);
-        assert!(
-            get(&cleared.settings, "meetings.opencode_model").unwrap()[0]
-                .value
-                .is_null()
-        );
-        let change = apply(&settings, "meetings.summaries", "opencode", &rules()).unwrap();
-        assert_eq!(
-            change.settings.meetings.summaries,
-            crate::app_settings::MeetingSummaries::OpenCode
-        );
-        assert_eq!(
-            get(&change.settings, "meetings.summaries").unwrap()[0].value,
-            "opencode"
-        );
-        let retired = apply(
-            &settings,
-            "meetings.summarize_with_opencode",
-            "on",
-            &rules(),
-        )
-        .unwrap_err();
-        assert!(retired.message.contains("meetings.summaries opencode"));
+        // The retired OpenCode writer is no longer a choice.
+        assert!(apply(&settings, "meetings.summaries", "opencode", &rules()).is_err());
         let mut saved = settings.clone();
         saved.microphone = Some("USB Mic".into());
         let change = apply(&saved, "microphone", "system-default", &rules()).unwrap();
@@ -2087,47 +1987,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn meeting_radar_terms_accepts_json_or_comma_list_and_normalizes() {
-        let change = apply(
-            &AppSettings::default(),
-            "labs.meeting_radar_terms",
-            r#"[" Alex ", "Phoenix", "alex"]"#,
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.labs.meeting_radar_terms,
-            vec!["Alex", "Phoenix"]
-        );
-
-        let change = apply(
-            &change.settings,
-            "labs.meeting_radar_terms",
-            "Sam,  Phoenix , sam",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.labs.meeting_radar_terms,
-            vec!["Sam", "Phoenix"]
-        );
-        assert_eq!(
-            get(&change.settings, "labs.meeting_radar_terms").unwrap()[0].value,
-            serde_json::json!(["Sam", "Phoenix"])
-        );
-        assert_eq!(
-            apply(
-                &change.settings,
-                "labs.meeting_radar_terms",
-                "[123]",
-                &rules()
-            )
-            .unwrap_err()
-            .code,
-            "invalid-value"
-        );
-    }
 
     #[test]
     fn a_bare_left_click_is_refused_but_other_mouse_buttons_are_not() {

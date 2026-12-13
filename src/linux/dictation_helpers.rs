@@ -319,8 +319,7 @@ pub(super) fn enter_finishing(
         context: if capture.would_transcribe(released_at) {
             crate::linux::context::begin_capture(
                 !flavour.raw()
-                    && (crate::dictation::modes::uses_page(&settings.dictation_processing)
-                        || settings.labs.voice_prompt),
+                    && crate::dictation::modes::uses_page(&settings.dictation_processing),
             )
         } else {
             Default::default()

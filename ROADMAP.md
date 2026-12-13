@@ -1,6 +1,6 @@
 # Roadmap
 
-Hex ships native local dictation, modes and OpenCode rewriting, user TypeScript
+Hex ships native local dictation, modes, user TypeScript
 transformations, History, Annotate (`.hexannotation` screen/window/area capture and session
 routing), Meetings, the Rune desktop app, and release-service self-updates across
 Apple Silicon macOS, Windows (x64 and ARM64), and Linux (x64 and ARM64, X11 and compatible

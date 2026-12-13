@@ -11,8 +11,6 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 use strings::TRANSLATIONS;
 
-mod agent_card;
-mod agents;
 mod airpods_direct;
 mod airpods_stereo;
 mod backup_microphone;
@@ -43,7 +41,6 @@ mod meeting_audio_source;
 mod meeting_events;
 mod meeting_menu_bar_timer;
 mod meeting_mute;
-mod meeting_radar;
 mod meeting_retranscribe;
 mod meeting_shortcut;
 mod meeting_tags;
@@ -79,7 +76,6 @@ mod turkish;
 mod unified_capture;
 mod vocabulary_spellings;
 mod voice_isolation;
-mod voice_remote;
 mod window_refresh;
 
 #[cfg(test)]
@@ -341,7 +337,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(meeting_menu_bar_timer::TRANSLATIONS)
         .chain(dictation_menu::TRANSLATIONS)
         .chain(meeting_mute::TRANSLATIONS)
-        .chain(meeting_radar::TRANSLATIONS)
         .chain(meeting_shortcut::TRANSLATIONS)
         .chain(confirm_cancel::TRANSLATIONS)
         .chain(middle_mouse::TRANSLATIONS)
@@ -352,8 +347,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(style::TRANSLATIONS)
         .chain(signature::TRANSLATIONS)
         .chain(clipboard_phrase::TRANSLATIONS)
-        .chain(agents::TRANSLATIONS)
-        .chain(agent_card::TRANSLATIONS)
         .chain(failures::TRANSLATIONS)
         .chain(onboarding::TRANSLATIONS)
         .chain(menu::TRANSLATIONS)
@@ -374,7 +367,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(meeting_tags::TRANSLATIONS)
         .chain(meeting_retranscribe::TRANSLATIONS)
         .chain(rise_and_fall::TRANSLATIONS)
-        .chain(voice_remote::TRANSLATIONS)
         .chain(window_refresh::TRANSLATIONS)
         .chain(horizon_typing::TRANSLATIONS)
         .chain(paste_dictation_audio::TRANSLATIONS)
@@ -680,11 +672,8 @@ mod tests {
     /// Every source that translates, on every OS.
     const SOURCES: &[&str] = &[
         include_str!("activity.rs"),
-        include_str!("opencode_catalog.rs"),
         include_str!("../rune_ui.rs"),
         include_str!("../rune_ui/activity.rs"),
-        include_str!("../rune_ui/agent_card.rs"),
-        include_str!("../rune_ui/agent_card/sheet.rs"),
         include_str!("../rune_ui/drop_transcribe.rs"),
         include_str!("../rune_ui/meetings/again.rs"),
         include_str!("../rune_ui/explainer.rs"),
@@ -708,7 +697,6 @@ mod tests {
         include_str!("../rune_ui/labs/signature.rs"),
         include_str!("../rune_ui/labs/store.rs"),
         include_str!("../rune_ui/labs/stop_phrase.rs"),
-        include_str!("../rune_ui/labs/voice_prompt.rs"),
         include_str!("../rune_ui/linux_host.rs"),
         include_str!("../rune_ui/list_detail.rs"),
         include_str!("../rune_ui/lists.rs"),
@@ -716,14 +704,11 @@ mod tests {
         include_str!("../rune_ui/meeting_capsules.rs"),
         include_str!("../rune_ui/meeting_capsules/call_ended.rs"),
         include_str!("../rune_ui/meeting_capsules/panel.rs"),
-        include_str!("../rune_ui/meeting_capsules/radar.rs"),
         include_str!("../rune_ui/meetings.rs"),
         include_str!("../rune_ui/meetings/detail.rs"),
-        include_str!("../rune_ui/meetings/radar_terms.rs"),
         include_str!("../rune_ui/meetings/selection.rs"),
         include_str!("../rune_ui/meetings/setup.rs"),
         include_str!("../rune_ui/meetings/tags.rs"),
-        include_str!("../rune_ui/models.rs"),
         include_str!("../rune_ui/found.rs"),
         include_str!("../rune_ui/found_choice.rs"),
         include_str!("../rune_ui/model_details.rs"),
@@ -731,7 +716,6 @@ mod tests {
         include_str!("../rune_ui/modes.rs"),
         include_str!("../rune_ui/modes/neutral_voice.rs"),
         include_str!("../rune_ui/modes/prompt_rewrite.rs"),
-        include_str!("../rune_ui/modes/short_rewrite.rs"),
         include_str!("../rune_ui/onboarding_kit/first_run.rs"),
         include_str!("../rune_ui/onboarding_kit/flows.rs"),
         include_str!("../rune_ui/onboarding_kit/game.rs"),
@@ -819,7 +803,6 @@ mod tests {
         include_str!("../windows/rune.rs"),
         include_str!("../rune_hud.rs"),
         include_str!("../rune_hud/hover_lock.rs"),
-        include_str!("../voice_remote/hud.rs"),
     ];
 
     /// The string literals passed to `tr`, `tr_fill`, and `tr_named`.

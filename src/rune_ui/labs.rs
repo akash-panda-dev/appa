@@ -17,7 +17,6 @@ pub(super) mod screenshots;
 mod signature;
 mod stop_phrase;
 mod store;
-mod voice_prompt;
 mod yolo_mode;
 
 use std::borrow::Cow;
@@ -126,11 +125,6 @@ pub(super) struct Store {
     pub(super) tab: Tab,
     /// The chip selected: only this group's labs show.
     pub(super) group: Option<Group>,
-    /// Labs › Rewrite by voice's phrase while it's on: a draft, so invalid words
-    /// stay in its field instead of replacing the saved phrase.
-    pub(super) phrase: TextEdit,
-    /// Whether `phrase` started from the saved phrase.
-    pub(super) phrase_synced: bool,
     /// Labs › Stop phrase's phrase while it's on: a draft, so invalid words
     /// stay in its field instead of replacing the saved phrase.
     pub(super) stop_phrase: TextEdit,
@@ -158,7 +152,6 @@ pub(super) struct Store {
 /// Which lab fields hold typing the saved settings don't have.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct LabDrafts {
-    phrase: bool,
     stop_phrase: bool,
     signature: bool,
     clipboard_phrase: bool,
@@ -168,41 +161,6 @@ pub(super) struct LabDrafts {
 pub(super) const FLASH: std::time::Duration = std::time::Duration::from_millis(1500);
 
 impl Store {
-    /// Starts the phrase field at `saved` when Labs opens or its lab turns on.
-    pub(super) fn sync_phrase(&mut self, saved: &str) {
-        self.phrase = TextEdit::new(saved.to_owned());
-        self.phrase_synced = true;
-    }
-
-    /// Adopts a phrase another writer saved, unless the field holds an
-    /// unsaved draft.
-    pub(super) fn rebase_phrase(&mut self, before: &str, after: &str) {
-        if !self.phrase_synced {
-            self.sync_phrase(after);
-        } else {
-            rebase_field(&mut self.phrase, before, after);
-        }
-    }
-
-    /// The phrase `settings` should hold: the draft when it passes
-    /// validation. An invalid draft never replaces the saved phrase.
-    pub(super) fn project_phrase(&self, settings: &mut crate::app_settings::AppSettings) {
-        let draft = self.phrase.text.trim();
-        if crate::dictation::voice_prompt::phrase_problem(draft).is_none() {
-            settings.labs.voice_prompt_phrase = draft.to_owned();
-        }
-    }
-
-    /// Whether the phrase field holds typing the saved settings don't have.
-    /// A lab that's off has no draft to keep.
-    pub(super) fn phrase_dirty(&self, settings: &crate::app_settings::AppSettings) -> bool {
-        if !settings.labs.voice_prompt {
-            return false;
-        }
-        let draft = self.phrase.text.trim();
-        !draft.is_empty() && draft != settings.labs.voice_prompt_phrase
-    }
-
     /// Starts Stop phrase's field at `saved` when Labs opens or its lab turns
     /// on.
     pub(super) fn sync_stop_phrase(&mut self, saved: &str) {
@@ -224,7 +182,7 @@ impl Store {
     /// passes validation. An invalid draft never replaces the saved phrase.
     pub(super) fn project_stop_phrase(&self, settings: &mut crate::app_settings::AppSettings) {
         let draft = self.stop_phrase.text.trim();
-        if crate::dictation::voice_prompt::phrase_problem(draft).is_none() {
+        if crate::dictation::phrase::phrase_problem(draft).is_none() {
             settings.labs.stop_phrase_text = draft.to_owned();
         }
     }
@@ -307,7 +265,7 @@ impl Store {
             return;
         }
         let draft = self.clipboard_phrase.text.trim();
-        if crate::dictation::voice_prompt::phrase_problem(draft).is_none() {
+        if crate::dictation::phrase::phrase_problem(draft).is_none() {
             settings.labs.clipboard_phrase_text = draft.to_owned();
         }
     }
@@ -327,7 +285,6 @@ impl Store {
 
     /// Applies every lab field's draft that passes validation to `settings`.
     pub(super) fn project(&self, settings: &mut crate::app_settings::AppSettings) {
-        self.project_phrase(settings);
         self.project_stop_phrase(settings);
         self.project_signature(settings);
         self.project_clipboard_phrase(settings);
@@ -336,7 +293,6 @@ impl Store {
     /// Which lab fields hold typing `settings` don't have yet.
     pub(super) fn drafts(&self, settings: &crate::app_settings::AppSettings) -> LabDrafts {
         LabDrafts {
-            phrase: self.phrase_dirty(settings),
             stop_phrase: self.stop_phrase_dirty(settings),
             signature: self.signature_dirty(settings),
             clipboard_phrase: self.clipboard_phrase_dirty(settings),
@@ -352,16 +308,10 @@ impl Store {
         drafts: LabDrafts,
     ) {
         let LabDrafts {
-            phrase,
             stop_phrase,
             signature,
             clipboard_phrase,
         } = drafts;
-        if after.voice_prompt != before.voice_prompt {
-            self.sync_phrase(&after.voice_prompt_phrase);
-        } else if !phrase && after.voice_prompt_phrase != before.voice_prompt_phrase {
-            self.rebase_phrase(&before.voice_prompt_phrase, &after.voice_prompt_phrase);
-        }
         if after.stop_phrase != before.stop_phrase {
             self.sync_stop_phrase(&after.stop_phrase_text);
         } else if !stop_phrase && after.stop_phrase_text != before.stop_phrase_text {
@@ -389,7 +339,6 @@ impl Store {
         before: &crate::app_settings::LabsSettings,
         after: &crate::app_settings::LabsSettings,
     ) {
-        self.rebase_phrase(&before.voice_prompt_phrase, &after.voice_prompt_phrase);
         self.rebase_stop_phrase(&before.stop_phrase_text, &after.stop_phrase_text);
         self.rebase_signature(&before.signature_text, &after.signature_text);
         self.rebase_clipboard_phrase(&before.clipboard_phrase_text, &after.clipboard_phrase_text);
@@ -468,8 +417,6 @@ pub(super) fn open(ui: &mut Ui, tx: &mut Tx) {
     ui.pane = Pane::General;
     ui.labs_open = true;
     ui.lab_store = Store::default();
-    ui.lab_store
-        .sync_phrase(&ui.settings.labs.voice_prompt_phrase);
     ui.lab_store
         .sync_stop_phrase(&ui.settings.labs.stop_phrase_text);
     ui.lab_store
@@ -633,7 +580,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
         // macOS's menu bar, capsule, and Meetings pane offer the switch.
         if cfg!(target_os = "macos") {
             rows.push(row(Feature::MeetingMicrophoneMute, None));
-            rows.push(row(Feature::MeetingRadar, None));
         }
         // macOS's status item shows the elapsed time beside the mark.
         if cfg!(target_os = "macos") {
@@ -742,9 +688,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
             // macOS's HUD and floating surfaces draw the glass shell, and
             // the HUD reveals Lock -> Submit on hover while recording.
             rows.push(row(Feature::LiquidGlassHud, Some(&SPARKLES)));
-            // macOS's AppKit URL opener and CoreGraphics pixel scroll wheel
-            // drive silent navigation with a companion HUD echo.
-            rows.push(row(Feature::VoiceRemote, Some(&WAVE)));
             // Hex's session tap takes the shortcut; ScreenCaptureKit shoots.
             #[cfg(hex_capture)]
             rows.push(row(Feature::Screenshots, Some(&CAMERA)));
@@ -861,18 +804,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
     rows.push(row(Feature::OutputFixes, Some(&BOOK)));
     // The Modes editor's card carries its pane.
     rows.push(row(Feature::ModesEditor, Some(Pane::Modes.icon())));
-    rows.push(row(Feature::SkipShortRewrites, Some(&TIMER)));
-    rows.push(row(Feature::VoicePrompt, None));
-    // macOS's Accessibility reads the text element's caret and nearby text.
-    if caps.os == super::platform::Os::Macos {
-        rows.push(Row {
-            note: Some(
-                tr("That text goes to the mode's OpenCode model, which may be a cloud provider. Password fields are never read.")
-                    .to_owned(),
-            ),
-            ..row(Feature::CursorContext, Some(&BOOK))
-        });
-    }
     rows.push(row(Feature::PickerSortFilter, None));
     rows.push(row(Feature::BenchmarkDetails, None));
     rows.push(row(Feature::ModelInPlace, None));
@@ -957,7 +888,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
         // check, so `row` locks them under DisableAnnotate automatically.
         rows.push(row(Feature::CopyCaptureZip, Some(&FOLDER)));
         rows.push(row(Feature::AnnotateAgentTools, Some(&TERMINAL)));
-        rows.push(row(Feature::AnnotateAgentInstall, Some(&TERMINAL)));
         rows.push(row(
             Feature::AnnotateLastSession,
             Some(Pane::Annotate.icon()),
@@ -1070,12 +1000,6 @@ fn flip(ui: &mut Ui, lab: Lab) {
                 ui.modes.application_picker_open = false;
             }
         }
-        // The phrase field starts at the saved phrase, and an invalid draft
-        // leaves with its lab.
-        Feature::VoicePrompt => {
-            let saved = ui.settings.labs.voice_prompt_phrase.clone();
-            ui.lab_store.sync_phrase(&saved);
-        }
         // Its phrase field starts at the saved phrase, and an invalid draft
         // leaves with its lab.
         Feature::StopPhrase => {
@@ -1167,7 +1091,6 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
                 )
                 .child(appearance_theme(ui, p)),
         ),
-        Lab::Feature(Feature::VoicePrompt) => Some(voice_prompt::body(ui, p)),
         Lab::Feature(Feature::StopPhrase) => Some(stop_phrase::body(ui, p)),
         Lab::Feature(Feature::Signature) => Some(signature::body(ui, p)),
         Lab::Feature(Feature::ClipboardPhrase) => Some(clipboard_phrase::body(ui, p)),
@@ -1342,21 +1265,18 @@ mod tests {
     fn a_lab_field_keeps_focus_through_its_draft_saves() {
         type Field = fn(&mut Store) -> &mut TextEdit;
         type Saved = fn(&crate::app_settings::LabsSettings) -> &str;
-        let fields: [(Field, Saved); 4] = [
-            (|s| &mut s.phrase, |l| &l.voice_prompt_phrase),
+        let fields: [(Field, Saved); 3] = [
             (|s| &mut s.stop_phrase, |l| &l.stop_phrase_text),
             (|s| &mut s.signature, |l| &l.signature_text),
             (|s| &mut s.clipboard_phrase, |l| &l.clipboard_phrase_text),
         ];
         for (field, saved) in fields {
             let mut settings = crate::app_settings::AppSettings::default();
-            settings.labs.voice_prompt = true;
             settings.labs.stop_phrase = true;
             settings.labs.signature = true;
             settings.labs.clipboard_phrase = true;
             let mut ui = Ui::with(settings, super::super::Service::Fixture(Vec::new()));
             let labs = ui.settings.labs.clone();
-            ui.lab_store.sync_phrase(&labs.voice_prompt_phrase);
             ui.lab_store.sync_stop_phrase(&labs.stop_phrase_text);
             ui.lab_store.sync_signature(&labs.signature_text);
             ui.lab_store

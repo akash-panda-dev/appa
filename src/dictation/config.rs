@@ -9,11 +9,9 @@ static READS_BROWSER: AtomicBool = AtomicBool::new(false);
 static READS_WINDOW_TITLE: AtomicBool = AtomicBool::new(false);
 
 /// Whether anything the user set up looks at the page: a mode chosen by
-/// website, an OpenCode rewrite (its prompt names the site), a script
-/// transformation (it receives the page address), or Labs › Rewrite by voice
-/// (its request carries the browser host). Otherwise Hex never asks a
-/// browser for its page. On macOS, any of these, the voice prompt's lab
-/// included, can bring up the Automation prompt for the browser.
+/// website or a script transformation (it receives the page address).
+/// Otherwise Hex never asks a browser for its page. On macOS, either can
+/// bring up the Automation prompt for the browser.
 pub fn reads_browser() -> bool {
     READS_BROWSER.load(Ordering::Acquire)
 }
@@ -31,10 +29,8 @@ fn uses_scripts(settings: &DictationProcessingSettings) -> bool {
         .any(|id| !crate::personal_commands::is_builtin_transformation(id))
 }
 
-fn uses_browser(settings: &DictationProcessingSettings, voice_prompt: bool) -> bool {
-    // Labs › Rewrite by voice's request carries the browser host, so its lab
-    // asks for the page too.
-    crate::dictation::modes::uses_page(settings) || voice_prompt
+fn uses_browser(settings: &DictationProcessingSettings) -> bool {
+    crate::dictation::modes::uses_page(settings)
 }
 
 pub fn dictation_profiles() -> Profiles {
@@ -54,9 +50,9 @@ pub fn speech_for(
     build_dictation_profiles(settings).speech_for(context)
 }
 
-pub fn update_dictation_profiles(settings: &DictationProcessingSettings, voice_prompt: bool) {
+pub fn update_dictation_profiles(settings: &DictationProcessingSettings) {
     let profiles = build_dictation_profiles(settings);
-    READS_BROWSER.store(uses_browser(settings, voice_prompt), Ordering::Release);
+    READS_BROWSER.store(uses_browser(settings), Ordering::Release);
     READS_WINDOW_TITLE.store(uses_scripts(settings), Ordering::Release);
     *dictation_profiles_lock()
         .write()
@@ -216,49 +212,33 @@ mod tests {
 
     #[test]
     fn browsers_are_asked_only_when_something_uses_the_page() {
-        use crate::app_settings::{DictationMode, DictationPostProcessing};
+        use crate::app_settings::DictationMode;
         let with = |mode: DictationMode| DictationProcessingSettings {
             modes: vec![mode],
             ..DictationProcessingSettings::default()
         };
 
-        assert!(!uses_browser(
-            &DictationProcessingSettings::default(),
-            false
-        ));
-        assert!(uses_browser(&DictationProcessingSettings::default(), true));
+        assert!(!uses_browser(&DictationProcessingSettings::default()));
         assert!(!uses_browser(
             &with(DictationMode {
                 applications: vec!["Slack".into()],
                 transformations: vec!["lowercase".into()],
                 ..DictationMode::default()
-            }),
-            false
+            })
         ));
         assert!(uses_browser(
             &with(DictationMode {
                 browser_hosts: vec!["x.com".into()],
                 ..DictationMode::default()
-            }),
-            false
+            })
         ));
         let script = with(DictationMode {
             applications: vec!["Slack".into()],
             transformations: vec!["my-script".into()],
             ..DictationMode::default()
         });
-        assert!(uses_browser(&script, false));
+        assert!(uses_browser(&script));
         assert!(uses_scripts(&script));
-        let rewrite = with(DictationMode {
-            applications: vec!["Slack".into()],
-            post_processing: DictationPostProcessing {
-                enabled: true,
-                ..DictationPostProcessing::default()
-            },
-            ..DictationMode::default()
-        });
-        assert!(uses_browser(&rewrite, false));
-        assert!(!uses_scripts(&rewrite));
 
         let global = |transformation: &str| DictationProcessingSettings {
             default_mode: DictationMode {

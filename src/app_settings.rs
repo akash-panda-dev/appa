@@ -42,9 +42,7 @@ pub(crate) use dictation_defaults::clean_up_may_run;
 pub use dictation_defaults::{
     clean_up_may_run_now, clean_up_what_i_say, learn_from_corrections, screen_vocabulary,
 };
-pub use dictation_processing::{
-    DictationMode, DictationPostProcessing, DictationProcessingSettings,
-};
+pub use dictation_processing::{DictationMode, DictationProcessingSettings};
 pub use extra_shortcuts::*;
 pub use hotkeys::*;
 pub use labs::*;
@@ -898,7 +896,6 @@ impl AppSettings {
             self.experimental.hex_microphone_strength,
         );
         MEETING_SUMMARIES.store(self.meetings.summaries as u8, Ordering::Release);
-        crate::meeting::generator::set_summary_model(self.meetings.opencode_model.as_deref());
         MEETING_INDICATOR_ENABLED.store(self.meetings.show_recording_indicator, Ordering::Release);
         MEETING_INDICATOR_CORNER.store(
             self.meetings.recording_indicator_corner as u8,
@@ -953,10 +950,7 @@ impl AppSettings {
         ));
         set_microphone_selection(self.microphone.as_deref());
         #[cfg(target_os = "macos")]
-        crate::dictation::config::update_dictation_profiles(
-            &self.dictation_processing,
-            self.labs.voice_prompt,
-        );
+        crate::dictation::config::update_dictation_profiles(&self.dictation_processing);
         chinese::apply_chinese_output(self.chinese_script, self.cjk_spacing);
         dictation_defaults::apply_dictation_defaults(self);
         crate::dictation::vocabulary::apply(&self.vocabulary, self.vocabulary_boost);
@@ -1041,19 +1035,17 @@ impl AppSettings {
         }
     }
 
-    /// The two retired summary switches become `meetings.summaries` once.
+    /// The retired summary switches become `meetings.summaries` once.
     pub(super) fn migrate_meeting_summaries(&mut self) {
         if !self.has_migration(MEETING_SUMMARIES_MIGRATION) {
             self.meetings.summaries = MeetingSummaries::from_retired(
                 self.meetings
                     .summarize_with_apple_intelligence
                     .unwrap_or(true),
-                self.meetings.summarize_with_opencode.unwrap_or(false),
             );
             self.migrations.push(MEETING_SUMMARIES_MIGRATION.into());
         }
         self.meetings.summarize_with_apple_intelligence = None;
-        self.meetings.summarize_with_opencode = None;
     }
 
     /// The four meeting labs that became Meetings › Settings rows carry
@@ -1589,8 +1581,8 @@ mod tests {
         assert!(!settings.capture.enabled, "only once");
     }
 
-    /// The two retired summary switches become one choice once; On this Mac
-    /// wins over the old OpenCode fallback.
+    /// The retired summary switches become one choice once; the retired
+    /// OpenCode switch is off.
     #[test]
     fn retired_summary_switches_become_one_choice_once() {
         let migrated = |meetings: &str| {
@@ -1614,24 +1606,21 @@ mod tests {
                 or
             }
         };
-        use MeetingSummaries::{Off, OpenCode};
+        use MeetingSummaries::Off;
         assert_eq!(migrated("{}"), mac(Off));
         assert_eq!(
             migrated(
                 r#"{"summarize_with_apple_intelligence":true,"summarize_with_opencode":true}"#
             ),
-            mac(OpenCode)
+            mac(Off)
         );
         assert_eq!(
             migrated(
                 r#"{"summarize_with_apple_intelligence":false,"summarize_with_opencode":true}"#
             ),
-            OpenCode
+            Off
         );
-        assert_eq!(
-            migrated(r#"{"summarize_with_opencode":true}"#),
-            mac(OpenCode)
-        );
+        assert_eq!(migrated(r#"{"summarize_with_opencode":true}"#), mac(Off));
         assert_eq!(
             migrated(r#"{"summarize_with_apple_intelligence":false}"#),
             Off
@@ -1645,6 +1634,13 @@ mod tests {
         settings.apply_one_time_migrations_with(|_| true);
         assert_eq!(settings.meetings.summaries, Off);
         assert!(AppSettings::default().has_migration(MEETING_SUMMARIES_MIGRATION));
+
+        // The retired OpenCode writer loads as off.
+        let settings: AppSettings = serde_json::from_str(
+            r#"{"meetings":{"summaries":"opencode","opencode_model":"openai/gpt-5"},"migrations":["meeting-summaries-choice"]}"#,
+        )
+        .unwrap();
+        assert_eq!(settings.meetings.summaries, Off);
     }
 
     /// The meeting labs that became Meetings › Settings rows carry their
@@ -2288,13 +2284,6 @@ mod tests {
         );
         assert!(settings.show_dock_icon);
         assert_eq!(settings.transcription, AppSettings::default().transcription);
-        assert!(
-            !settings
-                .dictation_processing
-                .default_mode
-                .post_processing
-                .enabled
-        );
         assert!(!settings.meetings.enabled);
         assert_eq!(settings.meetings.output_folder, None);
         assert_eq!(

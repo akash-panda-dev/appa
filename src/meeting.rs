@@ -70,7 +70,6 @@ pub(crate) mod mcp;
 mod notes;
 mod notes_file;
 pub mod query;
-pub mod radar;
 mod recording;
 mod recovery;
 mod retention;
@@ -105,7 +104,6 @@ pub use markdown::{
 pub use notes::{MeetingNotes, display_title, notes_in_progress, notes_wanted, spawn_summary};
 #[cfg(all(debug_assertions, target_os = "macos"))]
 pub use notes::{summarize, summarize_file};
-pub use radar::playback_muted;
 pub use recording::recording;
 #[cfg(test)]
 pub use retention::audio_expired;
@@ -233,9 +231,6 @@ pub enum MeetingRequest {
     /// Leave Hex's microphone out of the recording under way, or put it back
     /// (macOS; Labs › Mute the microphone while recording).
     SetMicrophoneMuted(bool),
-    /// Mute call playback to ears while continuing to record and transcribe,
-    /// or restore it (macOS; Labs › Meeting radar).
-    SetPlaybackMuted(bool),
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

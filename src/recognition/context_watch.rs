@@ -6,7 +6,6 @@ use color_eyre::Result;
 
 use crate::continuation::InputActivity;
 use crate::desktop::events::{EventLog, VoiceEvent, now_ms};
-use crate::dictation::caret_text::CaretTextRead;
 use crate::dictation::context::{CaptureRefresh, ContextMonitor, ContextSnapshot};
 use crate::dictation::screen_vocabulary::ScreenVocabulary;
 
@@ -18,8 +17,6 @@ pub(super) struct ContextWatch {
     capture: CaptureRefresh,
     /// Labs › Words on screen's one read, for this capture.
     screen: ScreenVocabulary,
-    /// Labs › Rewrite reads nearby text's one read, for this capture.
-    caret: CaretTextRead,
     /// Labs › Each shortcut picks a mode: the mode the shortcut that started
     /// this capture names, set only on the snapshot it finishes with.
     mode: Option<String>,
@@ -37,7 +34,6 @@ impl ContextWatch {
             activity,
             capture: CaptureRefresh::default(),
             screen: ScreenVocabulary::default(),
-            caret: CaretTextRead::default(),
             mode: None,
         }
     }
@@ -71,7 +67,6 @@ impl ContextWatch {
     /// `mode` is Labs › Each shortcut picks a mode's pick for this press.
     pub(super) fn begin(&mut self, mode: Option<String>) {
         self.screen.cancel();
-        self.caret.cancel();
         self.capture.begin();
         self.mode = mode;
     }
@@ -83,7 +78,6 @@ impl ContextWatch {
     pub(super) fn intend(&mut self) {
         let pending = self.capture.pending();
         self.screen.start(pending);
-        self.caret.start(pending);
         let monitor = &self.monitor;
         self.capture.intend(|| monitor.request_refresh());
     }
@@ -92,7 +86,6 @@ impl ContextWatch {
     /// and a late screen vocabulary read is discarded.
     pub(super) fn cancel(&mut self) {
         self.screen.cancel();
-        self.caret.cancel();
         self.capture.cancel();
         self.mode = None;
     }
@@ -106,9 +99,6 @@ impl ContextWatch {
         let terms = self.screen.take();
         if !terms.is_empty() {
             snapshot.screen_terms = terms;
-        }
-        if let Some(caret) = self.caret.take() {
-            snapshot.caret_text = Some(caret);
         }
         Ok(snapshot)
     }

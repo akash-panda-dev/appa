@@ -20,7 +20,6 @@ use super::controls::{
 };
 use super::list_detail::{self as ld, Item};
 use super::lists::{Tone, dismissible_error_panel, error_panel, status_pill};
-use super::notes_writer::NotesWriter;
 use super::platform::MeetingRequest;
 use super::{Menu, Ui};
 use crate::desktop::file_dialog::{Dialog, Filter, Pending, Target};
@@ -30,7 +29,6 @@ mod again;
 pub(in crate::rune_ui) mod audio_source;
 mod detail;
 mod fixture;
-pub(in crate::rune_ui) mod radar_terms;
 mod selection;
 mod setup;
 mod tags;
@@ -238,23 +236,10 @@ pub(super) fn setup_shown(ui: &Ui) -> bool {
     !available(ui) && !crate::policy::Policy::current().locks(crate::policy::Lock::Meetings)
 }
 
-/// Whether something can write a meeting's notes when asked: OpenCode once
-/// Summaries chooses it, otherwise Apple Intelligence on a Mac that has it.
+/// Whether something can write a meeting's notes when asked: Apple
+/// Intelligence on a Mac that has it.
 fn notes_available(ui: &Ui) -> bool {
-    ui.settings.meetings.summaries == crate::app_settings::MeetingSummaries::OpenCode
-        || apple_intelligence_here(ui)
-}
-
-/// Whether this Mac has Apple Intelligence: the other half of the writer
-/// choice, which [`NotesWriter`] makes with the Summaries setting.
-fn apple_intelligence_here(ui: &Ui) -> bool {
     ui.platform.caps.os == super::platform::Os::Macos && ui.platform.notes.is_available()
-}
-
-/// What writes the notes now, as the generator picks it.
-fn notes_running_label(ui: &Ui) -> &'static str {
-    NotesWriter::for_choice(ui.settings.meetings.summaries, apple_intelligence_here(ui))
-        .running_label()
 }
 
 /// Which stage of a meeting failed, so the pane never tells the user their
@@ -307,7 +292,6 @@ pub(super) struct MeetingsPane {
     copied: Option<(String, String)>,
     pub(super) start_pending: bool,
     pub(super) stop_pending: bool,
-    pub(in crate::rune_ui) radar_terms: radar_terms::RadarTermsDraft,
     /// Where Linux and Windows perform meeting requests.
     #[cfg(not(target_os = "macos"))]
     pub(super) local: super::meetings_host::LocalMeetings,
@@ -1330,16 +1314,4 @@ mod tests {
         assert!(!follows_live_transcript(&ui, live));
     }
 
-    /// Off a Mac the notes are written by OpenCode, so the progress line
-    /// names it, never Apple Intelligence (#1151).
-    #[test]
-    fn notes_progress_names_opencode_off_a_mac() {
-        let ui = Ui::with(
-            crate::app_settings::AppSettings::default(),
-            Service::Fixture(Vec::new()),
-        );
-        let label = notes_running_label(&ui);
-        assert!(label.contains("OpenCode"), "{label}");
-        assert!(!label.contains("Apple Intelligence"), "{label}");
-    }
 }

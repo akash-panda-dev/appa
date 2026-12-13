@@ -454,11 +454,6 @@ pub(super) const KEYS: &[Key] = &[
          Add term… and Open vocabulary… (macOS)",
     ),
     key(
-        "labs.cursor_context",
-        Kind::Bool,
-        "Labs: the mode's OpenCode rewrite reads the text around the cursor, so names and terms match where the result lands (macOS); password fields are never read",
-    ),
-    key(
         "labs.mouse_shortcuts",
         Kind::Bool,
         "Labs: record mouse buttons as shortcuts (macOS)",
@@ -584,11 +579,6 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: turn dictations in chosen modes into a short prompt for coding agents on this Mac: the goal, then constraints, done when, and open questions (macOS)",
     ),
     key(
-        "labs.skip_short_rewrites",
-        Kind::Bool,
-        "Labs: paste dictations shorter than a mode's word cutoff without the OpenCode rewrite; set the cutoff for each mode in Modes",
-    ),
-    key(
         "labs.second_dictation_shortcut",
         Kind::Bool,
         "Labs: second_dictation_hotkey dictates like the dictation shortcut",
@@ -625,8 +615,8 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.opencode_in_wsl",
         Kind::Bool,
-        "Labs: use an OpenCode service running in the default WSL distribution for Modes \
-         rewriting and the Modes model picker; looking for it can start WSL (Windows)",
+        "Labs: use an OpenCode service running in the default WSL distribution for Annotate's \
+         sends; looking for it can start WSL (Windows)",
     ),
     key(
         "labs.smart_spacing",
@@ -826,12 +816,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.annotate_agent_tools",
         Kind::Bool,
-        "Labs: hex annotate inspect, zoom, frames, and skill read a capture bundle in the CLI process, for a coding agent (macOS, Linux, Windows)",
-    ),
-    key(
-        "labs.annotate_agent_install",
-        Kind::Bool,
-        "Labs: Annotate gains an Agents section that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, copies the npx skills add command, and on macOS links hex onto PATH without replacing another program's hex (macOS, Linux, Windows)",
+        "Labs: hex annotate inspect, zoom, and frames read a capture bundle in the CLI process (macOS, Linux, Windows)",
     ),
     key(
         "labs.annotate_last_session",
@@ -892,16 +877,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.meeting_microphone_mute",
         Kind::Bool,
         "Labs: while a meeting records, Mute microphone leaves Hex's microphone out of the recording and Unmute microphone puts it back; the call's own audio keeps recording and transcribing (macOS)",
-    ),
-    key(
-        "labs.meeting_radar",
-        Kind::Bool,
-        "Labs: mute call playback to your ears while Hex keeps recording and transcribing, and alert on watched names or topics in remote speech (macOS, developer builds)",
-    ),
-    key(
-        "labs.meeting_radar_terms",
-        Kind::Json,
-        "Labs: watched names or topics for Meeting radar, as a JSON list of strings or comma-separated text (macOS, developer builds)",
     ),
     key(
         "labs.meet_app_speaker_names",
@@ -993,24 +968,6 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Bool,
         "Labs: the menu bar offers Start Dictation, or Stop Dictation while one records, which \
          does what the dictation shortcut and `hex dictation toggle` do (macOS)",
-    ),
-    key(
-        "labs.voice_remote",
-        Kind::Bool,
-        "Labs: short standalone spoken commands scroll and switch OpenCode sessions silently \
-         with a brief HUD echo instead of pasting (macOS, developer builds)",
-    ),
-    key(
-        "labs.voice_prompt",
-        Kind::Bool,
-        "Labs: a spoken phrase inside a dictation hands the mode's OpenCode model a one-off \
-         instruction for that dictation",
-    ),
-    key(
-        "labs.voice_prompt_phrase",
-        Kind::Text,
-        "Labs: the words that start a voice prompt, at least two words and six letters; \
-         \"rewrite this\" by default",
     ),
     key(
         "labs.stop_phrase",
@@ -1120,12 +1077,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "meetings.summaries",
         SUMMARIES,
-        "Who titles and summarizes meetings: off, mac (Apple Intelligence, nothing leaves this Mac), or opencode (sends the transcript to the OpenCode model)",
-    ),
-    optional(
-        "meetings.opencode_model",
-        Kind::Text,
-        "The OpenCode provider/model meeting notes use when meetings.summaries is opencode; none uses OpenCode's default model",
+        "Who titles and summarizes meetings: off or mac (Apple Intelligence, nothing leaves this Mac)",
     ),
     key(
         "meetings.show_recording_indicator",
@@ -1347,19 +1299,15 @@ pub(super) const CAPTURE_KEYS: &[Key] = &[];
 const RETENTION_DAYS: Kind = Kind::Integer { min: 1, max: 3650 };
 
 #[cfg(target_os = "macos")]
-const SUMMARIES: Kind = Kind::Choice(&["off", "mac", "opencode"]);
+const SUMMARIES: Kind = Kind::Choice(&["off", "mac"]);
 #[cfg(not(target_os = "macos"))]
-const SUMMARIES: Kind = Kind::Choice(&["off", "opencode"]);
+const SUMMARIES: Kind = Kind::Choice(&["off"]);
 
 /// Keys that were replaced, and what replaced them.
 pub(super) const RETIRED: &[(&str, &str)] = &[
     (
         "meetings.summarize_with_apple_intelligence",
         "meetings.summaries mac",
-    ),
-    (
-        "meetings.summarize_with_opencode",
-        "meetings.summaries opencode",
     ),
     (
         "labs.stop_when_call_ends",
@@ -1396,7 +1344,6 @@ pub(super) const NEEDS: &[(&str, &str)] = &[
     ("labs.stop_any_call_recording", "meetings"),
     ("labs.meeting_api_status", "meetings"),
     ("labs.meeting_microphone_mute", "meetings"),
-    ("labs.meeting_radar", "meetings"),
     ("labs.hide_meeting_menu_bar_timer", "meetings"),
     ("experimental.hex_microphone", "fun"),
     ("typed_text_hotkey", "typed_text"),

@@ -33,7 +33,6 @@ pub struct DictationMode {
     pub browser_hosts: Vec<String>,
     pub replacements: Vec<TextReplacement>,
     pub transformations: Vec<String>,
-    pub post_processing: DictationPostProcessing,
     /// The speech model and language this mode selects while it matches the
     /// foreground app (Labs › Switch model with app). None means don't switch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -55,40 +54,6 @@ pub struct DictationMode {
     pub prompt_rewrite: bool,
 }
 
-/// Persisted OpenCode rewrite settings for one mode.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(default)]
-pub struct DictationPostProcessing {
-    pub enabled: bool,
-    pub prompt: String,
-    /// Optional `provider/model` key from the OpenCode catalog.
-    pub model: Option<String>,
-    pub variant: Option<String>,
-    pub deadline_seconds: u64,
-    /// Dictations under this many words paste without the rewrite (Labs ›
-    /// Paste short dictations fast). 0, every existing mode's
-    /// value, always rewrites.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub skip_under_words: u32,
-}
-
-fn is_zero(words: &u32) -> bool {
-    *words == 0
-}
-
-impl Default for DictationPostProcessing {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            prompt: "Rewrite the transcript into clear, natural text while preserving the speaker's intended meaning.".into(),
-            model: None,
-            variant: None,
-            deadline_seconds: 30,
-            skip_under_words: 0,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::DictationMode;
@@ -105,17 +70,17 @@ mod tests {
         assert!(!mode.prompt_rewrite);
     }
 
+    /// A mode saved with the retired OpenCode rewrite still loads; the
+    /// key is dropped on the next save.
     #[test]
-    fn a_mode_keeps_its_short_dictation_cutoff() {
+    fn a_mode_with_a_retired_rewrite_still_loads() {
         let mode: DictationMode = serde_json::from_str(
-            r#"{"name":"Terminal","post_processing":{"enabled":true,"skip_under_words":30}}"#,
+            r#"{"name":"Terminal","applications":["Terminal"],"post_processing":{"enabled":true,"prompt":"Fix it.","skip_under_words":30}}"#,
         )
         .unwrap();
-        assert_eq!(mode.post_processing.skip_under_words, 30);
+        assert_eq!(mode.applications, ["Terminal"]);
         let saved = serde_json::to_value(&mode).unwrap();
-        assert_eq!(saved["post_processing"]["skip_under_words"], 30);
-        let off = serde_json::to_value(DictationMode::default()).unwrap();
-        assert!(off["post_processing"].get("skip_under_words").is_none());
+        assert!(saved.get("post_processing").is_none());
     }
 
     #[test]

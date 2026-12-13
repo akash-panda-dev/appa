@@ -14,8 +14,7 @@ pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         content = content.child(s::desktop_commands(ui, p));
     }
     content = content
-        .child(basics(ui, p, layer))
-        .child(crate::rune_ui::agent_card::section(ui, p));
+        .child(basics(ui, p, layer));
     for (key, title, rows) in [
         ("audio", tr("Audio"), audio(ui, p, layer)),
         ("more-dictation", tr("Dictation"), dictation(ui, p, layer)),

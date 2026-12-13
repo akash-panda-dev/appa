@@ -1,7 +1,5 @@
 # Hex
 
-<a href="https://opencode.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="https://opencode.ai/brand/badges/opencode-built-with-g-dark-20.svg"><img alt="Built with OpenCode" src="https://opencode.ai/brand/badges/opencode-built-with-g-light-20.svg" height="20" /></picture></a>
-
 Hex is local voice dictation for Mac, Windows and Linux. Hold a key, speak, and
 it pastes.
 
@@ -20,11 +18,11 @@ it pastes.
 - Option-Shift-V pastes the last dictation again (Ctrl-Alt-V on Windows and Linux)
 - History keeps your dictations, searchable, for 7 days by default
 - Output runs every dictation through steps you choose (word replacements,
-  built-in cleanups, your own scripts, an optional OpenCode rewrite), with
-  different steps per app or website
+  built-in cleanups, your own scripts), with different steps per app or
+  website
 - Vocabulary is one list of names Hex should know; Whisper and Qwen3-ASR read
-  it while transcribing, Parakeet models read it with Labs › Vocabulary help
-  on, and the OpenCode rewrite uses it
+  it while transcribing, and Parakeet models read it with Labs › Vocabulary
+  help on
 - Annotate records the screen while you draw and talk, on macOS, Linux and
   Windows (GNOME Wayland needs Labs › Annotate on GNOME)
 - an authenticated local API and the [TypeScript SDK](sdk/typescript/README.md)

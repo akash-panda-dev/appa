@@ -18,7 +18,6 @@ impl Feature {
                     | Self::AnnotatePointerScreen
                     | Self::CopyCaptureZip
                     | Self::AnnotateAgentTools
-                    | Self::AnnotateAgentInstall
                     | Self::AnnotateShortcutPastes
                     | Self::AnnotateLastSession
                     | Self::AnnotateRepeatSend
@@ -128,14 +127,11 @@ mod tests {
         assert!(Feature::YoloMode.on_the_web());
         for feature in [
             Feature::VoiceFilter,
-            Feature::VoiceRemote,
-            Feature::MeetingRadar,
             Feature::Screenshots,
             Feature::AnnotateReplay,
             Feature::AnnotatePointerScreen,
             Feature::CopyCaptureZip,
             Feature::AnnotateAgentTools,
-            Feature::AnnotateAgentInstall,
             Feature::AnnotateShortcutPastes,
             Feature::AnnotateLastSession,
             Feature::AnnotateRepeatSend,

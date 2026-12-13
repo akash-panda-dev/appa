@@ -141,9 +141,6 @@ struct JobTimings {
 
 struct CompletedTranscript {
     text: String,
-    /// Labs › Rewrite by voice asked for nothing: finish without output even if
-    /// some later stage left text behind.
-    nothing: bool,
     /// Corrected local transcript before mode processing.
     raw: String,
     application: Option<String>,
@@ -855,7 +852,6 @@ fn run_processor_worker(
                 target: job.target,
                 result: Box::new(Ok(CompletedTranscript {
                     text: processed.text,
-                    nothing: processed.nothing,
                     raw: job.text,
                     application: job.context.application,
                     bundle_name: job.context.bundle_name,
@@ -880,16 +876,7 @@ fn process_job_text(
     processing: impl FnOnce(),
 ) -> crate::dictation::processor::Processed {
     let profiles = profiles();
-    // A voice prompt can run a request even when the mode's own rewrite and
-    // transformations are off, so the HUD shows its stage too.
-    if profiles.processes(&job.context)
-        || profiles.voice_prompts(
-            &job.text,
-            &job.language,
-            &job.context,
-            crate::dictation::processor::Source::Dictation,
-        )
-    {
+    if profiles.processes(&job.context) {
         processing();
     }
     profiles.process_cancellable(
@@ -993,7 +980,6 @@ fn run_inference_worker(
                 let result = result.map(|text| CompletedTranscript {
                     raw: text.clone(),
                     text,
-                    nothing: false,
                     application,
                     bundle_name,
                     return_to: job.return_to,
@@ -1596,7 +1582,6 @@ mod tests {
                 .map(|text| CompletedTranscript {
                     raw: "yep".into(),
                     text: text.into(),
-                    nothing: false,
                     application: Some(app.into()),
                     bundle_name: None,
                     return_to: None,
@@ -1668,7 +1653,6 @@ mod tests {
                 target: TranscriptionTarget::Paste,
                 result: Box::new(Ok(CompletedTranscript {
                     text: text.into(),
-                    nothing: false,
                     raw: text.into(),
                     application: None,
                     bundle_name: None,
@@ -1764,7 +1748,6 @@ mod tests {
                     target,
                     result: Box::new(Ok(CompletedTranscript {
                         text: text.into(),
-                        nothing: false,
                         raw: text.into(),
                         application: Some("Call".into()),
                         bundle_name: None,
@@ -1836,7 +1819,6 @@ mod tests {
         for sent in [false, true] {
             let mut completed = CompletedTranscript {
                 text: "a long message".into(),
-                nothing: false,
                 raw: "a long message".into(),
                 application: None,
                 bundle_name: None,

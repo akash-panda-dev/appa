@@ -18,10 +18,6 @@ mod accessibility {
     pub(crate) mod tree;
     pub(crate) mod uia;
 }
-/// The Annotate pane's Agents section: the hex-annotate skill in coding
-/// agents' folders and hex on PATH (`capture.agents`).
-#[cfg(hex_capture)]
-mod agent_install;
 mod app_paths;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod app_settings;
@@ -42,6 +38,9 @@ mod caps_lock_dictation;
 mod capture_host;
 #[cfg(hex_capture)]
 mod capture_zip;
+/// `hex` on PATH, linked when a Hex.app launches (macOS).
+#[cfg(any(target_os = "macos", test))]
+mod cli_link;
 #[cfg(target_os = "macos")]
 mod codesign;
 mod continuation;
@@ -93,8 +92,6 @@ mod shortcut_pause;
 mod suppression;
 mod transcription;
 mod updater;
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-mod voice_remote;
 #[cfg(target_os = "windows")]
 mod windows;
 

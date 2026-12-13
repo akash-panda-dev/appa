@@ -98,14 +98,11 @@ enum OutputKind {
     TypedText,
 }
 
-/// One finished output job. An empty result is either a voice prompt that
-/// asked nothing or a capture that was only the stop phrase, and the two read
-/// differently in Activity.
+/// One finished output job. An empty result is a capture that was only the
+/// stop phrase.
 struct OutputResult {
     kind: OutputKind,
     result: Result<String, String>,
-    /// Labs › Stop phrase took every word the capture heard.
-    stop_phrase_only: bool,
     /// Time until the transcript was ready (matches the Windows transcript
     /// event); zero for jobs without a transcript.
     latency_ms: u32,
@@ -218,7 +215,6 @@ pub(crate) fn run(
                         .send(OutputResult {
                             kind: OutputKind::PasteLast,
                             result,
-                            stop_phrase_only: false,
                             latency_ms: 0,
                         })
                         .is_err()
@@ -245,7 +241,6 @@ pub(crate) fn run(
                         .send(OutputResult {
                             kind: OutputKind::TypedText,
                             result,
-                            stop_phrase_only: false,
                             latency_ms: 0,
                         })
                         .is_err()
@@ -256,7 +251,6 @@ pub(crate) fn run(
                 }
             };
             let started = Instant::now();
-            let mut stop_phrase_only = false;
             let mut latency_ms = 0_u32;
             let result = (|| -> Result<String> {
                 let transcribed = job.transcript.wait().map_err(|error| eyre!(error))?;
@@ -290,7 +284,6 @@ pub(crate) fn run(
                         if let Some(print) = job.print.take() {
                             print.send(PrintedTranscript::NoSpeech);
                         }
-                        stop_phrase_only = true;
                         return Ok(String::new());
                     }
                     PreparedTranscript::Empty => {
@@ -367,7 +360,6 @@ pub(crate) fn run(
                 .send(OutputResult {
                     kind,
                     result,
-                    stop_phrase_only,
                     latency_ms,
                 })
                 .is_err()
@@ -956,7 +948,6 @@ pub(crate) fn run(
             let OutputResult {
                 kind,
                 result,
-                stop_phrase_only,
                 latency_ms,
             } = done;
             let phase = if kind == OutputKind::Printed {
@@ -981,17 +972,11 @@ pub(crate) fn run(
             pending = pending.saturating_sub(1);
             match result {
                 // A capture that heard only Labs › Stop phrase's words ends
-                // as any silent one: a plain discard, with no done tone.
-                Ok(text) if text.is_empty() && stop_phrase_only => {
-                    indicator.discarded();
-                    events.dictation(DictationPhase::Discarded, "")?;
-                }
-                // A voice prompt that asked nothing ends as a discard: no
-                // done tone and no empty pasted transcript. The HUD closes
-                // the submitted job as cancelled in `update` below.
+                // as any silent one: a plain discard, with no done tone. The
+                // HUD closes the submitted job as cancelled in `update` below.
                 Ok(text) if text.is_empty() => {
                     indicator.discarded();
-                    events.discarded_voice_prompt()?;
+                    events.dictation(DictationPhase::Discarded, "")?;
                 }
                 Ok(text) => {
                     indicator.finished(None);
@@ -1293,8 +1278,7 @@ pub(crate) fn run(
                         // dictation, and copied instead of pasted. Only a
                         // capture with nothing worth keeping fails.
                         let reads_page =
-                            crate::dictation::modes::uses_page(&settings.dictation_processing)
-                                || settings.labs.voice_prompt;
+                            crate::dictation::modes::uses_page(&settings.dictation_processing);
                         let salvaged = match captured_through {
                             Some(through) => salvage_capture(
                                 &mut capture,

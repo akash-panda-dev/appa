@@ -177,10 +177,6 @@ fn log_panics() {
     }));
 }
 
-pub fn opencode_workspace() -> Result<PathBuf> {
-    Ok(support_dir()?.join("opencode"))
-}
-
 pub fn local_api_discovery_file() -> Result<PathBuf> {
     Ok(support_dir()?.join("local-api.json"))
 }

@@ -39,7 +39,7 @@ fn link(p: Paint, key: &str, label: &str, url: &'static str) -> El {
         .control_size(ControlSize::Small)
         .on_press(move |ui: &mut Ui| {
             if ui.live()
-                && let Err(error) = crate::desktop::opencode_catalog::open_url(url)
+                && let Err(error) = crate::desktop::links::open_url(url)
             {
                 ui.error = Some(format!("{error:#}"));
             }

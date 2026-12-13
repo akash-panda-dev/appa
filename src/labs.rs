@@ -181,11 +181,6 @@ static YOLO_MODE_APPS: RwLock<Option<Vec<String>>> = RwLock::new(None);
 /// None while Labs › Only my languages is off; otherwise the saved list.
 static AUTO_LANGUAGES: RwLock<Option<Vec<String>>> = RwLock::new(None);
 
-/// The words that start a voice prompt. An invalid saved phrase reads as the
-/// default.
-static VOICE_PROMPT_PHRASE: LazyLock<RwLock<String>> =
-    LazyLock::new(|| RwLock::new(crate::dictation::voice_prompt::DEFAULT_PHRASE.to_owned()));
-
 /// The words that finish a hands-free dictation. An invalid saved phrase reads
 /// as the default.
 static STOP_PHRASE_TEXT: LazyLock<RwLock<String>> =
@@ -218,10 +213,6 @@ static MEETING_AUDIO_SOURCE_CHOICE: LazyLock<RwLock<crate::meeting::audio_source
 /// The microphone Labs › Backup microphone records from, or System default
 /// while `None`.
 static BACKUP_MICROPHONE_DEVICE: RwLock<Option<String>> = RwLock::new(None);
-
-/// Normalized watched names or topics for Labs › Meeting radar.
-static MEETING_RADAR_TERMS: LazyLock<RwLock<Vec<String>>> =
-    LazyLock::new(|| RwLock::new(Vec::new()));
 
 pub(super) fn ensure_loaded() {
     if LOADED.load(Ordering::Acquire) {
@@ -270,22 +261,13 @@ fn linger_seconds(settings: &LabsSettings) -> u64 {
         .map_or(0, |window| window.as_secs())
 }
 
-/// Records the trigger phrase matching reads; an invalid value never turns
-/// matching off.
-fn store_voice_prompt_phrase(phrase: &str) {
-    *VOICE_PROMPT_PHRASE
-        .write()
-        .unwrap_or_else(|error| error.into_inner()) =
-        crate::dictation::voice_prompt::accepted_phrase(phrase);
-}
-
 /// Records the phrase that finishes a hands-free dictation; an invalid value
 /// never turns matching off.
 fn store_stop_phrase_text(phrase: &str) {
     *STOP_PHRASE_TEXT
         .write()
         .unwrap_or_else(|error| error.into_inner()) =
-        crate::dictation::voice_prompt::accepted_phrase_or(
+        crate::dictation::phrase::accepted_phrase_or(
             phrase,
             crate::dictation::stop_phrase::DEFAULT_PHRASE,
         );
@@ -311,7 +293,7 @@ fn store_clipboard_phrase_text(phrase: &str) {
     *CLIPBOARD_PHRASE_TEXT
         .write()
         .unwrap_or_else(|error| error.into_inner()) =
-        crate::dictation::voice_prompt::accepted_phrase_or(
+        crate::dictation::phrase::accepted_phrase_or(
             phrase,
             crate::dictation::clipboard_phrase::DEFAULT_PHRASE,
         );
@@ -331,13 +313,6 @@ fn store_meeting_audio_source_choice(choice: crate::meeting::audio_source::Sourc
     *MEETING_AUDIO_SOURCE_CHOICE
         .write()
         .unwrap_or_else(|error| error.into_inner()) = choice;
-}
-
-/// Records normalized watch terms for Labs › Meeting radar.
-fn store_meeting_radar_terms(terms: &[String]) {
-    *MEETING_RADAR_TERMS
-        .write()
-        .unwrap_or_else(|error| error.into_inner()) = crate::meeting::radar::normalize_terms(terms);
 }
 
 fn store_all(settings: &LabsSettings) {
@@ -364,14 +339,12 @@ fn store_all(settings: &LabsSettings) {
         .unwrap_or_else(|error| error.into_inner()) = (settings.only_my_languages
         && reaches(Feature::OnlyMyLanguages))
     .then(|| settings.auto_languages.clone());
-    store_voice_prompt_phrase(&settings.voice_prompt_phrase);
     store_stop_phrase_text(&settings.stop_phrase_text);
     store_signature_text(&settings.signature_text);
     SIGNATURE_SAME_LINE.store(settings.signature_same_line, Ordering::Release);
     store_clipboard_phrase_text(&settings.clipboard_phrase_text);
     store_dictation_style_choice(settings.dictation_style_choice);
     store_meeting_audio_source_choice(settings.meeting_audio_source_choice.clone());
-    store_meeting_radar_terms(&settings.meeting_radar_terms);
     *BACKUP_MICROPHONE_DEVICE
         .write()
         .unwrap_or_else(|error| error.into_inner()) = settings.backup_microphone_device.clone();
@@ -405,8 +378,6 @@ pub(crate) fn apply(settings: &LabsSettings) {
     // Labs › Pause from menu bar: turning it off resumes at once, without
     // waiting for the menu to refresh; the menu row hides itself there.
     crate::shortcut_pause::reconcile(pause_menu());
-    // Labs › Meeting radar: turning it off immediately restores call audio.
-    crate::meeting::radar::reconcile_lab(meeting_radar());
     #[cfg(target_os = "macos")]
     {
         crate::dictation::audio::notify_policy_changed();
@@ -457,7 +428,6 @@ pub fn log_launch() {
         clean_up_what_i_say = crate::app_settings::clean_up_what_i_say(),
         screen_vocabulary = crate::app_settings::screen_vocabulary(),
         learn_from_corrections = crate::app_settings::learn_from_corrections(),
-        cursor_context = cursor_context(),
         copy_dictation_audio = copy_dictation_audio(),
         hold_through_keys = hold_through_keys(),
         "labs"
@@ -600,15 +570,9 @@ mod tests {
 
     #[test]
     fn the_developer_tools_are_dev_only() {
-        for feature in [Feature::VoiceFilter, Feature::VoiceRemote] {
-            assert_eq!(feature.audience(), Audience::Dev, "{}", feature.name());
-            assert!(resolve(feature.name(), |f| f.audience().reaches(false)).is_err());
-        }
-        let labs = LabsSettings {
-            voice_remote: true,
-            ..LabsSettings::default()
-        };
-        assert!(!encode_where(&labs, |f| f.audience().reaches(false)).is_on(Feature::VoiceRemote));
+        let feature = Feature::VoiceFilter;
+        assert_eq!(feature.audience(), Audience::Dev, "{}", feature.name());
+        assert!(resolve(feature.name(), |f| f.audience().reaches(false)).is_err());
     }
 
     /// Stands in for a Dev feature in a stable build.
@@ -805,39 +769,6 @@ mod tests {
         assert!(!feature.on(&AppSettings::default()));
         assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
         assert_eq!(Feature::from_name("liquid-glass-hud"), Some(feature));
-    }
-
-    #[test]
-    fn the_meeting_radar_lab_is_a_dev_macos_meetings_lab_off_by_default() {
-        let feature = Feature::MeetingRadar;
-        assert_eq!(feature.name(), "meeting-radar");
-        assert_eq!(feature.settings_key(), "labs.meeting_radar");
-        assert_eq!(feature.extra_settings_keys(), &["labs.meeting_radar_terms"]);
-        assert_eq!(feature.title(), "Meeting radar");
-        assert_eq!(feature.group(), Group::Meetings);
-        assert_eq!(feature.audience(), Audience::Dev);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261201);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert!(resolve(feature.name(), |f| f.audience().reaches(false)).is_err());
-        assert_eq!(Feature::from_name("meeting-radar"), Some(feature));
-    }
-
-    #[test]
-    fn the_voice_remote_lab_is_a_dev_macos_dictation_lab_off_by_default() {
-        let feature = Feature::VoiceRemote;
-        assert_eq!(feature.name(), "voice-remote");
-        assert_eq!(feature.settings_key(), "labs.voice_remote");
-        assert_eq!(feature.title(), "Voice remote");
-        assert_eq!(feature.group(), Group::Dictation);
-        assert_eq!(feature.audience(), Audience::Dev);
-        assert_eq!(feature.oses(), &[Os::Macos]);
-        assert_eq!(feature.added(), 20261201);
-        assert!(!feature.on(&AppSettings::default()));
-        assert_eq!(feature.on_this_os(), cfg!(target_os = "macos"));
-        assert!(resolve(feature.name(), |f| f.audience().reaches(false)).is_err());
-        assert_eq!(Feature::from_name("voice-remote"), Some(feature));
     }
 
     #[test]
@@ -1162,7 +1093,7 @@ mod tests {
     fn encode_blocks_features_from_other_oses() {
         let labs = LabsSettings {
             notch_indicator: true,
-            opencode_in_wsl: true,
+            meet_app_speaker_names: true,
             typed_text: true,
             live_text: true,
             ..LabsSettings::default()
@@ -1174,7 +1105,7 @@ mod tests {
             cfg!(target_os = "macos")
         );
         assert_eq!(
-            bank.is_on(Feature::OpenCodeInWsl),
+            bank.is_on(Feature::MeetAppSpeakerNames),
             cfg!(target_os = "windows")
         );
         assert_eq!(bank.is_on(Feature::TypedText), cfg!(target_os = "linux"));
@@ -1246,10 +1177,6 @@ mod tests {
         let labs = LabsSettings::default();
         assert_eq!(labs.caps_lock_light, CapsLockLight::Steady);
         assert_eq!(labs.dictation_style_choice, DictationStyle::Polished);
-        assert_eq!(
-            labs.voice_prompt_phrase,
-            crate::dictation::voice_prompt::DEFAULT_PHRASE
-        );
         assert_eq!(
             labs.stop_phrase_text,
             crate::dictation::stop_phrase::DEFAULT_PHRASE

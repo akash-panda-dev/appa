@@ -10,7 +10,7 @@ use rune::{El, Icon, row, text};
 
 use super::controls::{
     ButtonKind, CardRow, Choice, DESCRIPTION, Paint, SELECT_WIDTH, SelectAction, card,
-    folder_label, folding, icon_row, icon_toggle_row, nested, note, section, select_sized,
+    folder_label, icon_row, icon_toggle_row, nested, note, section, select_sized,
     setting_row,
 };
 use super::lists::{PermissionControl, permission_control};
@@ -302,139 +302,80 @@ pub(super) fn clean_up_note(availability: NotesAvailability) -> Option<String> {
 }
 
 /// Meetings › Settings › After a meeting › Summaries: who writes a meeting's
-/// title and summary, with the OpenCode model nested under it while OpenCode
-/// writes them. A Mac picks Off, On this Mac, or OpenCode; elsewhere a
-/// switch turns OpenCode on. Nothing falls back: an unavailable choice stays
-/// chosen and says how to fix it.
+/// title and summary on a Mac, Off or On this Mac. Nothing falls back: an
+/// unavailable choice stays chosen and says how to fix it. Elsewhere there is
+/// no writer, so no row.
 fn summaries_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
-    let chosen = ui.settings.meetings.summaries;
-    let managed = opencode_managed();
-    let mut rows: Vec<CardRow> = Vec::new();
-    if ui.platform.caps.os == Os::Macos {
-        let notes = ui.platform.notes;
-        let (description, color) = match chosen {
-            MeetingSummaries::Off => (tr("No titles or summaries"), p.muted()),
-            MeetingSummaries::Mac if notes.is_available() => (notes_description(notes), p.muted()),
-            MeetingSummaries::Mac => (notes_description(notes), p.warning()),
-            MeetingSummaries::OpenCode => {
-                (tr("Sends the transcript to your OpenCode model"), p.muted())
-            }
-        };
-        let label = |choice: MeetingSummaries| match choice {
-            MeetingSummaries::Off => tr("Off"),
-            MeetingSummaries::Mac => tr("On this Mac"),
-            MeetingSummaries::OpenCode => "OpenCode",
-        };
-        let options = [
-            SummariesOption {
-                choice: MeetingSummaries::Off,
-                detail: None,
-                disabled: false,
-            },
-            SummariesOption {
-                choice: MeetingSummaries::Mac,
-                detail: Some(on_this_mac_detail(notes)),
-                disabled: !notes.is_available(),
-            },
-            SummariesOption {
-                choice: MeetingSummaries::OpenCode,
-                detail: Some(if managed {
-                    super::managed_note()
-                } else {
-                    tr("Sends the transcript to your OpenCode model")
-                }),
-                disabled: managed,
-            },
-        ];
-        let menu = Menu::Pick("meeting-summaries");
-        let labels: Vec<&str> = options.iter().map(|option| label(option.choice)).collect();
-        let trigger = rune_kit::Select::new("meeting-summaries-control", &labels)
-            .appearance(rune_kit::SelectAppearance::Inline)
-            .current(Some(label(chosen)))
-            .open(ui.open == Some(menu))
-            .on_toggle(move |ui: &mut Ui| toggle_menu(ui, menu))
-            .trigger(p.k)
-            .label(tr("Summaries"))
-            .a11y_value(label(chosen));
-        let mut picker = rune_kit::Menu::new("meeting-summaries-menu")
-            .trigger(trigger)
-            .placement(rune_kit::Placement::BottomEnd)
-            .gutter(4.0)
-            .min_width(380.0)
-            .open(ui.open == Some(menu))
-            .on_close(|ui: &mut Ui| ui.open = None);
-        for option in options {
-            let mut item = rune_kit::MenuItem::new(label(option.choice))
-                .checked(option.choice == chosen)
-                .disabled(option.disabled);
-            if let Some(detail) = option.detail {
-                item = item.description(detail);
-            }
-            let choice = option.choice;
-            picker = picker.item(item.on_select(move |ui: &mut Ui| {
-                ui.open = None;
-                ui.update(|settings| settings.meetings.summaries = choice);
-            }));
-            if choice == MeetingSummaries::Off {
-                picker = picker.separator();
-            }
-        }
-        rows.push(
-            super::controls::icon_described_row(
-                p,
-                "meeting-summaries",
-                &icons::SPARKLES,
-                tr("Summaries"),
-                Some((description.to_owned(), color)),
-                picker.build(p.k, layer).mr(-8.0),
-            )
-            .into(),
-        );
-    } else if managed {
-        rows.push(
-            super::controls::managed_row(
-                p,
-                "meeting-summaries",
-                Some(&icons::SPARKLES),
-                tr("Summaries"),
-            )
-            .into(),
-        );
-    } else {
-        rows.push(
-            icon_toggle_row(
-                p,
-                "meeting-summaries",
-                &icons::SPARKLES,
-                tr("Summaries"),
-                tr("Titles and short summaries. Sends the transcript to your OpenCode model"),
-                chosen == MeetingSummaries::OpenCode,
-                |ui: &mut Ui| {
-                    let summaries = match ui.settings.meetings.summaries {
-                        MeetingSummaries::OpenCode => MeetingSummaries::Off,
-                        _ => MeetingSummaries::OpenCode,
-                    };
-                    ui.update(|settings| settings.meetings.summaries = summaries);
-                },
-            )
-            .into(),
-        );
+    if ui.platform.caps.os != Os::Macos {
+        return Vec::new();
     }
-    let model = if summary_model_shown(ui) {
-        super::models::rows(ui, p, super::models::Target::MeetingSummary, layer)
-            .into_iter()
-            .map(super::controls::nested)
-            .chain(super::models::unavailable(
-                ui,
-                p,
-                crate::desktop::opencode_catalog::OpenCodeFeature::MeetingSummary,
-            ))
-            .collect()
-    } else {
-        Vec::new()
+    let chosen = ui.settings.meetings.summaries;
+    let notes = ui.platform.notes;
+    let (description, color) = match chosen {
+        MeetingSummaries::Off => (tr("No titles or summaries"), p.muted()),
+        MeetingSummaries::Mac if notes.is_available() => (notes_description(notes), p.muted()),
+        MeetingSummaries::Mac => (notes_description(notes), p.warning()),
     };
-    rows.push(folding("summary-model", model));
-    rows
+    let label = |choice: MeetingSummaries| match choice {
+        MeetingSummaries::Off => tr("Off"),
+        MeetingSummaries::Mac => tr("On this Mac"),
+    };
+    let options = [
+        SummariesOption {
+            choice: MeetingSummaries::Off,
+            detail: None,
+            disabled: false,
+        },
+        SummariesOption {
+            choice: MeetingSummaries::Mac,
+            detail: Some(on_this_mac_detail(notes)),
+            disabled: !notes.is_available(),
+        },
+    ];
+    let menu = Menu::Pick("meeting-summaries");
+    let labels: Vec<&str> = options.iter().map(|option| label(option.choice)).collect();
+    let trigger = rune_kit::Select::new("meeting-summaries-control", &labels)
+        .appearance(rune_kit::SelectAppearance::Inline)
+        .current(Some(label(chosen)))
+        .open(ui.open == Some(menu))
+        .on_toggle(move |ui: &mut Ui| toggle_menu(ui, menu))
+        .trigger(p.k)
+        .label(tr("Summaries"))
+        .a11y_value(label(chosen));
+    let mut picker = rune_kit::Menu::new("meeting-summaries-menu")
+        .trigger(trigger)
+        .placement(rune_kit::Placement::BottomEnd)
+        .gutter(4.0)
+        .min_width(380.0)
+        .open(ui.open == Some(menu))
+        .on_close(|ui: &mut Ui| ui.open = None);
+    for option in options {
+        let mut item = rune_kit::MenuItem::new(label(option.choice))
+            .checked(option.choice == chosen)
+            .disabled(option.disabled);
+        if let Some(detail) = option.detail {
+            item = item.description(detail);
+        }
+        let choice = option.choice;
+        picker = picker.item(item.on_select(move |ui: &mut Ui| {
+            ui.open = None;
+            ui.update(|settings| settings.meetings.summaries = choice);
+        }));
+        if choice == MeetingSummaries::Off {
+            picker = picker.separator();
+        }
+    }
+    vec![
+        super::controls::icon_described_row(
+            p,
+            "meeting-summaries",
+            &icons::SPARKLES,
+            tr("Summaries"),
+            Some((description.to_owned(), color)),
+            picker.build(p.k, layer).mr(-8.0),
+        )
+        .into(),
+    ]
 }
 
 /// One of Summaries' options on a Mac.
@@ -442,11 +383,6 @@ struct SummariesOption {
     choice: MeetingSummaries,
     detail: Option<&'static str>,
     disabled: bool,
-}
-
-/// Whether an organization turned OpenCode processing off.
-pub(super) fn opencode_managed() -> bool {
-    crate::policy::Policy::current().locks(crate::policy::Lock::OpenCodeProcessing)
 }
 
 /// The Meetings switch: the locked card's row under `DisableMeetings`, and the
@@ -591,10 +527,6 @@ pub(super) fn meetings_settings(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<E
                 ShortcutTarget::Meeting,
                 Some(tr("Start or stop recording a meeting")),
             ));
-        }
-        // Labs › Meeting radar: watched names or topics for remote turns.
-        if Feature::MeetingRadar.on(&ui.settings) {
-            recording.push(super::meetings::radar_terms::row(ui, p).into());
         }
         after.extend(summaries_rows(ui, p, layer));
         after.push(retention_row(ui, p, layer).into());
@@ -836,27 +768,6 @@ fn audio_retention_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         },
         control,
     )
-}
-
-/// Whether the summary model picker shows: Meetings › Settings with
-/// Summaries set to OpenCode. The window reads the OpenCode catalog only
-/// while it does.
-pub(super) fn summary_model_shown(ui: &Ui) -> bool {
-    ui.pane == Pane::Meetings
-        && !ui.labs_open
-        && super::meetings::available(ui)
-        && ui.meetings.view == super::meetings::View::Settings
-        && ui.settings.meetings.enabled
-        && ui.settings.meetings.summaries == MeetingSummaries::OpenCode
-        && !opencode_managed()
-}
-
-/// What the summary model row says about a saved `provider/model` it can't
-/// use, such as one typed with `hex settings`; `None` when it can.
-pub(super) fn summary_model_problem(saved: &str) -> Option<&'static str> {
-    (!saved.trim().is_empty() && crate::meeting::generator::parse_model(saved).is_none()).then(|| {
-        tr("Write it as provider/model, such as openai/gpt-5.4-mini. Until then, Hex uses OpenCode's default model")
-    })
 }
 
 static ZOOM_ICON: Icon = Icon {

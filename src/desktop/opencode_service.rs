@@ -69,21 +69,11 @@ impl Missing {
     }
 }
 
-/// The running service, or why there is none. Reads only registration files
-/// and asks each registered service for `/api/info`. On Windows, with
-/// Labs › OpenCode in WSL on, a WSL service is preferred and the Windows
-/// registration is the fallback.
-pub(crate) fn find() -> Result<Service, Missing> {
-    let found = match state_dir() {
-        Some(state) => find_in(&state),
-        None => Err(Missing::NotRunning),
-    };
-    with_wsl(found, None, &AtomicBool::new(false))
-}
-
-/// [`find`] within the caller's own budget: every `/api/info` confirmation
+/// The running service, or why there is none, within the caller's own
+/// budget. Reads only registration files and asks each registered service
+/// for `/api/info`: every `/api/info` confirmation
 /// shares `deadline` (still capped by [`INFO_DEADLINE`]) and stops when
-/// `cancelled` is set, so a rewrite never waits past its deadline here. A
+/// `cancelled` is set, so a send never waits past its deadline here. A
 /// WSL lookup gets what the Windows search has left; when Windows already
 /// confirmed a service it is capped at `WSL_LOOKUP_CAP`, so a cold WSL
 /// can't hold the request.
@@ -107,7 +97,7 @@ pub(crate) fn find_cancellable(
 /// result. A WSL service that answers is used ahead of a Windows one; the
 /// Windows registration is the fallback when WSL answers nothing. When
 /// Windows already confirmed a service the WSL wait is capped, so a cold WSL
-/// can't hold a rewrite or Annotate's send for its whole deadline.
+/// can't hold Annotate's send for its whole deadline.
 fn with_wsl(
     found: Result<Service, Missing>,
     budget: Option<Duration>,
@@ -126,7 +116,7 @@ fn with_wsl(
 
 /// The wait a WSL lookup gets: the caller's own budget when Windows found
 /// nothing, else what is left of it capped at [`wsl::WSL_LOOKUP_CAP`], so a
-/// cold WSL can't hold a rewrite or Annotate's send past the cap.
+/// cold WSL can't hold Annotate's send past the cap.
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn wsl_budget(windows_found: bool, budget: Option<Duration>) -> Option<Duration> {
     if windows_found {
@@ -153,11 +143,6 @@ fn prefer_wsl(
     }
 }
 
-/// Whether a service answers now; a short loopback check for availability.
-pub(crate) fn running() -> bool {
-    find().is_ok()
-}
-
 /// OpenCode's state directory on every OS: `$XDG_STATE_HOME` when set, else
 /// `~/.local/state`, then `opencode` (Windows included).
 fn state_dir() -> Option<PathBuf> {
@@ -170,12 +155,13 @@ fn state_dir() -> Option<PathBuf> {
 
 /// `service.json` (the stable, beta and dev channels) first, then other
 /// channels' `service-<channel>.json`; the first that answers wins.
+#[cfg(test)]
 fn find_in(state: &Path) -> Result<Service, Missing> {
     discover(state, None, &AtomicBool::new(false), None)
 }
 
 /// [`find_in`] bounded by the caller's remaining time: `Some` stops the whole
-/// search once it is spent, so a stalled service can't outlive the rewrite.
+/// search once it is spent, so a stalled service can't outlive the send.
 fn find_in_cancellable(
     state: &Path,
     deadline: Duration,

@@ -444,7 +444,7 @@ fn feedback_button(p: Paint, key: &str, variant: ButtonVariant) -> El {
         .on_press(|ui: &mut Ui| {
             if ui.live()
                 && let Err(error) =
-                    crate::desktop::opencode_catalog::open_url(crate::labs::FEEDBACK_URL)
+                    crate::desktop::links::open_url(crate::labs::FEEDBACK_URL)
             {
                 ui.error = Some(format!("{error:#}"));
             }

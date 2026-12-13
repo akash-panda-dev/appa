@@ -795,21 +795,13 @@ fn a_draft_keeps_only_its_own_editor() {
     let start = std::time::Instant::now();
     assert!(!ui.save_drafts(start), "waits for a pause");
     let mut elsewhere = service;
-    elsewhere
-        .dictation_processing
-        .default_mode
-        .post_processing
-        .prompt = "Keep it short.".into();
+    elsewhere.dictation_processing.default_mode.transformations = vec!["lowercase".into()];
     ui.adopt(elsewhere);
     assert!(ui.save_drafts(start + DRAFT_DELAY));
     assert_eq!(ui.settings.vocabulary[0].term, "OpenCode");
     assert_eq!(
-        ui.settings
-            .dictation_processing
-            .default_mode
-            .post_processing
-            .prompt,
-        "Keep it short."
+        ui.settings.dictation_processing.default_mode.transformations,
+        ["lowercase"]
     );
 }
 
@@ -1018,45 +1010,6 @@ fn neutral_voice_shows_in_modes_only_with_its_lab_and_toggles_the_mode() {
             .default_mode
             .neutral_voice
     );
-}
-
-/// Labs › Paste short dictations fast's Modes row shows only with
-/// its lab and the mode's rewrite on, and sets the mode's cutoff (#3206).
-#[test]
-fn short_dictation_cutoff_shows_in_modes_only_with_its_lab() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, true);
-    rt.state
-        .settings
-        .dictation_processing
-        .default_mode
-        .post_processing
-        .enabled = true;
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "nav-modes");
-    settle(&mut rt);
-    assert!(rt.find("skip-short-rewrites").is_none(), "off, no row");
-
-    crate::labs::Feature::SkipShortRewrites.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("skip-short-rewrites").is_some(),
-        "on, the row shows"
-    );
-    tap(&mut rt, "skip-short-rewrites/cutoff/segment3");
-    let cutoff = |rt: &Runtime<Ui>| {
-        rt.state
-            .settings
-            .dictation_processing
-            .default_mode
-            .post_processing
-            .skip_under_words
-    };
-    assert_eq!(cutoff(&rt), 30);
-    tap(&mut rt, "skip-short-rewrites/cutoff/segment0");
-    assert_eq!(cutoff(&rt), 0, "Off always rewrites");
 }
 
 /// Labs › Rewrite as a prompt's Modes row shows only with its lab, toggles
@@ -1358,120 +1311,8 @@ fn segments_and_switch_tracks_hover_at_once() {
     }
 }
 
-/// An unset model on a catalog with a ranked pick is Hex's own automatic
-/// choice, not OpenCode's default; with no ranked model it really is
-/// OpenCode's default.
-#[test]
-fn an_unset_model_says_automatic_only_while_hex_ranks_a_model() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.settings.dictation_processing.modes[0]
-        .post_processing
-        .model = None;
-    rt.invalidate();
-    settle(&mut rt);
-    let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Automatic"), "{shown:?}");
-    assert!(!shown.iter().any(|text| text == "Default"), "{shown:?}");
-
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    assert_eq!(
-        element(&rt, "model-picker-option-0").label.as_deref(),
-        Some("Automatic")
-    );
-
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.models = models::Models::fixture_unranked();
-    rt.state.settings.dictation_processing.modes[0]
-        .post_processing
-        .model = None;
-    rt.invalidate();
-    settle(&mut rt);
-    let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Default"), "{shown:?}");
-    assert!(!shown.iter().any(|text| text == "Automatic"), "{shown:?}");
-
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    assert_eq!(
-        element(&rt, "model-picker-option-0").label.as_deref(),
-        Some("Use OpenCode default")
-    );
-}
-
-#[test]
-fn choosing_an_opencode_model_saves_it() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "model-picker-option-1");
-    assert_eq!(
-        rt.state.settings.dictation_processing.modes[0]
-            .post_processing
-            .model
-            .as_deref(),
-        Some("anthropic/claude-sonnet-4-5")
-    );
-    assert!(!rt.state.models.picker.is_open());
-    tap(&mut rt, "model-value");
-    assert!(rt.state.models.picker.is_open() && rt.state.models.picker.search().focused);
-    tap(&mut rt, "model-picker-option-0");
-    assert_eq!(
-        rt.state.settings.dictation_processing.modes[0]
-            .post_processing
-            .model,
-        None,
-        "back to the automatic model"
-    );
-}
-
-#[test]
-fn a_long_model_list_fits_the_window_and_follows_the_highlight() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.models = models::Models::fixture_long();
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    let [_, top, _, height] = rt.presented("viewport").unwrap().0;
-    assert!(
-        top + height <= PANE_SIZE.1 - 8.0,
-        "the list ends inside the window: {top} + {height}"
-    );
-    for _ in 0..40 {
-        key(&mut rt, Key::Down, Mods::default());
-    }
-    settle(&mut rt);
-    assert_eq!(rt.state.models.picker.active(), Some("40"));
-    let [_, row_top, _, row_height] = rt.presented("model-picker-option-40").unwrap().0;
-    assert!(
-        row_top >= top && row_top + row_height <= top + height,
-        "the highlighted row scrolled into view: {row_top} in {top}..{}",
-        top + height
-    );
-}
-
 #[test]
 fn arrow_keys_move_the_search_highlight_and_enter_picks_it() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    key(&mut rt, Key::Down, Mods::default());
-    key(&mut rt, Key::Down, Mods::default());
-    key(&mut rt, Key::Up, Mods::default());
-    key(&mut rt, Key::Enter, Mods::default());
-    assert_eq!(
-        rt.state.settings.dictation_processing.modes[0]
-            .post_processing
-            .model
-            .as_deref(),
-        Some("anthropic/claude-sonnet-4-5")
-    );
-    assert!(!rt.state.models.picker.is_open());
-
     let mut rt = runtime("modes-picker", true, GOLDEN_SIZE);
     tap(&mut rt, "application-search");
     // Visual Studio Code, WezTerm (Terminal's), Zed.
@@ -1483,42 +1324,6 @@ fn arrow_keys_move_the_search_highlight_and_enter_picks_it() {
         rt.state.settings.dictation_processing.modes[0]
             .applications
             .contains(&"Zed".to_string())
-    );
-}
-
-#[test]
-fn opencode_missing_offers_setup_instead_of_models() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.models = models::Models::fixture_not_running();
-    rt.state.settings.dictation_processing.modes[0]
-        .post_processing
-        .enabled = false;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("opencode-unavailable").is_some());
-    assert!(rt.find("open-opencode-setup").is_some());
-    assert!(rt.find("opencode-model").is_none());
-}
-
-#[test]
-fn unavailable_opencode_is_explained_beside_each_switch() {
-    let beside = |rt: &Runtime<Ui>, row: &str| {
-        rt.elements()
-            .into_iter()
-            .filter(|e| e.path.contains(row) && e.path.ends_with("/description"))
-            .filter_map(|e| e.text)
-            .collect::<Vec<_>>()
-    };
-    let rt = runtime("modes-opencode-not-running", true, PANE_SIZE);
-    assert!(rt.find("processing-toggle").is_some());
-    assert_eq!(
-        beside(&rt, "processing-enabled"),
-        ["OpenCode isn't running"]
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Install or start OpenCode to transform dictated text.")
     );
 }
 
@@ -4631,8 +4436,6 @@ fn goldens() {
             // the toast of the file running with its progress.
             "drop-hover",
             "drop-running",
-            // General's Agent setup sheet, an agent in each state.
-            "mac-settings-agent-setup",
         ] {
             check_golden(scene, dark, PANE_SIZE);
         }
@@ -4643,7 +4446,6 @@ fn goldens() {
     check_golden("language-menu", false, GOLDEN_SIZE);
     // Labs › Only my languages: General's Your languages row and its menu.
     check_golden("auto-languages-menu", false, GOLDEN_SIZE);
-    check_golden("modes-opencode-not-running", false, PANE_SIZE);
     check_golden("output-trust", false, PANE_SIZE);
     check_golden("picker-custom-models", false, PANE_SIZE);
     check_golden("picker-found", false, PANE_SIZE);

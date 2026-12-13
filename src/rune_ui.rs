@@ -10,7 +10,6 @@
 //! design language (`rune-theme-opencode`); see `docs/design-system.md`.
 
 mod activity;
-mod agent_card;
 mod calls;
 #[cfg(hex_capture)]
 pub(crate) mod capture_capsule;
@@ -49,7 +48,6 @@ pub(crate) use meetings::MeetingFailureKind;
 pub(crate) use meetings_host::{meeting_edit_failed, meeting_failed, meeting_settings_saved};
 mod model_details;
 mod model_import;
-mod models;
 mod modes;
 mod notes_writer;
 mod onboarding;
@@ -545,25 +543,17 @@ pub(crate) struct Ui {
     paste_preview: paste_picker::Preview,
     capture: Capture,
     vocabulary: vocabulary::VocabularyEditor,
-    /// General's Control with an agent card: each agent's hex skill and the
-    /// hex link.
-    agent_card: agent_card::AgentCard,
     /// The model the service was last seen preparing, and since when.
     preparing: Option<(TranscriptionModelId, Instant)>,
     /// When a text field last changed without being saved.
     draft_since: Option<Instant>,
     duck_volume_drag: Option<f32>,
-    models: models::Models,
     history: history::HistoryPane,
     /// Labs › Transcribe dropped audio: the drop target, its queue, and the
     /// toast of the file running or the last one's outcome.
     drop: drop_transcribe::DropTranscribe,
     #[cfg(hex_capture)]
     captures: captures::CapturesPane,
-    /// The Annotate pane's Agents section: coding agents' skill folders and
-    /// the hex link, read when the pane opens and after an install.
-    #[cfg(hex_capture)]
-    agents: scrawl::Agents,
     #[cfg(all(hex_capture, not(target_os = "macos")))]
     capture_folder: Option<crate::desktop::file_dialog::Pending>,
     modes: modes::ModesPane,
@@ -664,17 +654,13 @@ impl Ui {
         ui.tour = onboarding::Tour::start(&ui.settings, &ui.platform);
         onboarding_kit::live::open(&mut ui);
         ui.platform.set_login_item(host::launch_at_login());
-        agent_card::refresh(&mut ui);
         ui
     }
 
     fn with(settings: AppSettings, service: Service) -> Self {
         let modes = modes::ModesPane::new(&settings);
         let vocabulary = vocabulary::VocabularyEditor::new(&settings.vocabulary);
-        let mut meetings = meetings::MeetingsPane::default();
-        meetings
-            .radar_terms
-            .sync(&settings.labs.meeting_radar_terms);
+        let meetings = meetings::MeetingsPane::default();
         Self {
             settings,
             #[cfg(test)]
@@ -704,17 +690,13 @@ impl Ui {
             paste_preview: paste_picker::Preview::default(),
             capture: Capture::Idle,
             vocabulary,
-            agent_card: agent_card::AgentCard::default(),
             preparing: None,
             draft_since: None,
             duck_volume_drag: None,
-            models: models::Models::default(),
             history: history::HistoryPane::default(),
             drop: drop_transcribe::DropTranscribe::default(),
             #[cfg(hex_capture)]
             captures: captures::CapturesPane::default(),
-            #[cfg(hex_capture)]
-            agents: scrawl::Agents::default(),
             #[cfg(all(hex_capture, not(target_os = "macos")))]
             capture_folder: None,
             modes,
@@ -829,10 +811,6 @@ impl Ui {
             self.vocabulary.reload(&candidate.vocabulary);
         }
         self.lab_store.rebase_labs(&submitted.labs, &candidate.labs);
-        self.meetings.radar_terms.rebase(
-            &submitted.labs.meeting_radar_terms,
-            &candidate.labs.meeting_radar_terms,
-        );
         self.settings = candidate;
         self.modes.committed(&self.settings);
         self.vocabulary.committed();
@@ -863,9 +841,6 @@ impl Ui {
             candidate.vocabulary = self.vocabulary.project();
         }
         self.lab_store.project(&mut candidate);
-        if let Some(terms) = self.meetings.radar_terms.project() {
-            candidate.labs.meeting_radar_terms = terms;
-        }
         candidate
     }
 
@@ -1074,16 +1049,6 @@ impl Ui {
             // elsewhere resyncs it, dropping a stale draft.
             self.lab_store
                 .follow_saved(&self.settings.labs, &service.labs, drafts.labs);
-            if !self
-                .meetings
-                .radar_terms
-                .dirty(&self.settings.labs.meeting_radar_terms)
-                && service.labs.meeting_radar_terms != self.settings.labs.meeting_radar_terms
-            {
-                self.meetings
-                    .radar_terms
-                    .sync(&service.labs.meeting_radar_terms);
-            }
             self.settings = service.clone();
             self.settings_changed();
         }
@@ -1127,7 +1092,7 @@ impl Ui {
             Modal::SoundSets => sound_sets::on_close(self),
             Modal::Vocabulary => vocabulary::on_close(self),
             Modal::Calls => calls::on_close(self),
-            Modal::HistoryStats | Modal::AgentSetup => {}
+            Modal::HistoryStats => {}
             #[cfg(hex_capture)]
             Modal::RoutingRules => scrawl::routing_rules::on_close(self),
         }
@@ -1152,7 +1117,6 @@ impl Ui {
         self.flush_drafts();
         settings::cancel_capture(self);
         self.open = None;
-        models::close(self);
         self.close_dialogs();
         self.output.prompt_copied = false;
         self.output.fix_copied = None;
@@ -1190,9 +1154,6 @@ impl Ui {
                 self.ask(platform::PlatformRequest::Scrawl(
                     platform::ScrawlRequest::Refresh,
                 ));
-                if self.settings.labs.annotate_agent_install {
-                    self.agents.refresh();
-                }
             }
             _ => {}
         }
@@ -1341,13 +1302,6 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     let now = Instant::now();
     let mut changed = ui.save_drafts(now);
     changed |= paste_access::poll(ui);
-    // The OpenCode catalog is read only while a pane that uses it shows:
-    // Modes, or Meetings › Settings while OpenCode writes the summaries.
-    changed |= ui.models.poll(
-        ui.live()
-            && (ui.pane == Pane::Modes || platform_settings::summary_model_shown(ui))
-            && on_screen,
-    );
     changed |= history::poll(ui);
     #[cfg(hex_capture)]
     let mut changed = scrawl::poll_list(ui) | changed;
@@ -1464,7 +1418,6 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     changed |= general::poll_level(ui, clock, tx);
     changed |= explainer::poll(ui, clock, on_screen, tx);
     changed |= sound_sets::poll(ui, clock, tx);
-    changed |= agent_card::poll(ui, clock, tx);
     changed |= calls::poll(ui, clock, on_screen);
     #[cfg(hex_capture)]
     {
@@ -1601,7 +1554,6 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         Some(Modal::HistoryStats) => {
             layer.extend(history::stats_modal(ui, p, cx).into_iter().flatten());
         }
-        Some(Modal::AgentSetup) => layer.extend(agent_card::modal(ui, p)),
         #[cfg(hex_capture)]
         Some(Modal::RoutingRules) => layer.extend(scrawl::routing_rules::modal(ui, p)),
         None => {}
@@ -1631,9 +1583,6 @@ fn window_focused(ui: &mut Ui, focused: bool, tx: &mut Tx) {
         // An agent installed since, or a link made in a terminal, shows;
         // General and the onboarding finale also re-read Launch at login in
         // case the user changed approval in OS startup settings.
-        if ui.pane == Pane::General {
-            agent_card::refresh(ui);
-        }
         if ui.pane == Pane::General || ui.tour.is_some() {
             ui.host.refresh_login_item(&mut ui.platform);
         }
@@ -1645,9 +1594,6 @@ fn window_focused(ui: &mut Ui, focused: bool, tx: &mut Tx) {
         ui.ask(platform::PlatformRequest::Scrawl(
             platform::ScrawlRequest::Refresh,
         ));
-        if ui.settings.labs.annotate_agent_install {
-            ui.agents.refresh();
-        }
     }
 }
 

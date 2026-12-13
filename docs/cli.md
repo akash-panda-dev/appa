@@ -85,7 +85,7 @@ hex
 │   ├── show <capture>             one capture's words, files, and where it went
 │   ├── send <capture> [--to <session>] [--always]  send it to an OpenCode session
 │   ├── route <capture> [--ask-jev]  what routing sees and decides; sends nothing
-│   └── inspect|zoom|frames|skill  Labs: read a capture for a coding agent (off by default)
+│   └── inspect|zoom|frames        Labs: read a capture for a coding agent (off by default)
 ├── screenshot [--pick]           Labs (macOS): shoot the display under the pointer and print the PNG's path; --pick opens the ⌘⇧4 picker
 ├── labs [on|off <feature>]       list Labs features or turn one on/off; edits settings.json
 │   └── link <feature>             macOS: print hex://labs/<feature>, the link that opens Hex's Labs page on that lab's group
@@ -109,7 +109,7 @@ shows as transcribing.
 does, so a following `start` isn't blocked; only this command then waits, up
 to 60 s, for the transcript and writes it to stdout instead of pasting it. The
 text gets the same processing as a paste (global replacements, the mode's
-corrections, OpenCode rewriting, and transformations). History keeps it as
+corrections, and transformations). History keeps it as
 `printed`, and Paste Last skips it. No speech (nothing recorded yet, a silent
 clip, or an empty transcript) exits 4 with code `no-speech` and prints
 nothing; with nothing recording it refuses with `not-recording`. A failure,
@@ -375,7 +375,7 @@ capsule's ⇧⏎ does. Its reply says what became of it (`Sent to …`,
 what routing sees and decides (`--explain` is accepted); `--ask-jev` asks Jev
 again, one network call. An unknown capture is refused with `not-found`.
 
-`inspect`, `zoom`, `frames`, and `skill` are Labs › Agent tools for captures
+`inspect`, `zoom`, and `frames` are Labs › Agent tools for captures
 (`labs.annotate_agent_tools`, off by default; `hex labs on
 annotate-agent-tools`). They run in the `hex` process on every OS, with Hex
 closed: they only read the bundle and decode its video, never starting a
@@ -396,10 +396,7 @@ window; for a mark it prints the mark's line first. `--frames 1` shows the momen
 frames a call, and prints each path. With `--json`, `zoom` prints one object
 (`path`, `from_ms`, `to_ms`, `cells` of `index`/`time_ms`/`time`, `said`, and
 `mark` as `inspect --marks --json` gives it or `null`) and `frames` prints
-`from_ms`, `to_ms`, `fps`, and `paths`; without it the text is unchanged. `skill` prints the
-[`hex-annotate`](../skills/hex-annotate/SKILL.md) skill this Hex ships: the
-same guide the Annotate pane's Agents section writes into a coding agent's
-folder while Labs › Install agent skill from Annotate is on.
+`from_ms`, `to_ms`, `fps`, and `paths`; without it the text is unchanged.
 
 A CLI-started meeting is the same recording the menu bar starts: the menu-bar
 state, the recording capsule, and Stop & Transcribe all apply to it.
@@ -930,7 +927,7 @@ Writable keys: `release_microphone_while_idle`,
 `labs.hud_height`, `labs.hud_bottom_gap`,
 `dictation_processing.default_mode`, `dictation_processing.modes`,
 `history_retention`, `meetings.enabled`,
-`meetings.output_folder`, `meetings.summaries`, `meetings.opencode_model`,
+`meetings.output_folder`, `meetings.summaries`,
 `meetings.show_recording_indicator`, `meetings.recording_indicator_corner`,
 `meetings.retention`, `meetings.audio_retention`, `meetings.default_policy`, `meetings.providers`, `meetings.calendar.excluded_calendars`,
 `meetings.calendar.remind`, `meetings.calendar.lead_minutes`,
@@ -946,14 +943,11 @@ comma-separated, and `set` (or `apply`) adds the comma-separated names to it;
 (true where the model reads the vocabulary as its prompt) beside the newer
 `vocabulary`: `prompt`, `bias`, or `none`.
 
-`meetings.summaries` chooses who titles and summarizes meetings: `off`, `mac`
-(Apple Intelligence; nothing leaves this Mac, and nothing falls back to
-OpenCode), or `opencode` (sends the transcript to `meetings.opencode_model`,
-or OpenCode's own default model when that is `none`, never another provider).
-Off a Mac it is `off` or `opencode`. The retired
-`meetings.summarize_with_apple_intelligence` and
-`meetings.summarize_with_opencode` are refused with the `meetings.summaries`
-command to use instead.
+`meetings.summaries` chooses who titles and summarizes meetings: `off` or
+`mac` (Apple Intelligence; nothing leaves this Mac). Off a Mac it is `off`. A
+saved `opencode` from an earlier Hex, whose OpenCode writer was removed, loads
+as `off`. The retired `meetings.summarize_with_apple_intelligence` is refused
+with the `meetings.summaries` command to use instead.
 
 `meetings.default_policy` is the answer a call gets when its app or website
 has none of its own in `meetings.providers`: `ask` (Ask each time, the

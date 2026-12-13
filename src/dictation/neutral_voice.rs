@@ -79,7 +79,6 @@ pub(crate) fn processed(
     let (text, observation) = run(text, numbers_only, cancelled, mode, source)?;
     Some(Processed {
         text,
-        nothing: false,
         observation,
         transformations: transformations.to_vec(),
     })

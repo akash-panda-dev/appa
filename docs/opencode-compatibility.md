@@ -2,7 +2,10 @@
 
 ## Reference Baseline
 
-Hex targets the OpenCode V2 HTTP service contract ([official V2 API reference](https://opencode.ai/v2/docs/api/), verified from OpenCode commit [`6c392355`](https://github.com/anomalyco/opencode/tree/6c392355dd6c4f15889d28273c6e3dbf69c4548c) onward across loopback registration, catalog reads, and generation with 1 MB JSON bodies, cancellation, and deadline expiry).
+Hex targets the OpenCode V2 HTTP service contract ([official V2 API reference](https://opencode.ai/v2/docs/api/), verified from OpenCode commit [`6c392355`](https://github.com/anomalyco/opencode/tree/6c392355dd6c4f15889d28273c6e3dbf69c4548c) onward across loopback registration, session reads, and sends with 1 MB JSON bodies, cancellation, and deadline expiry).
+
+Only Annotate's capture router talks to OpenCode: Hex has no other OpenCode
+feature (Modes rewriting, meeting notes, and the voice prompt were removed).
 
 ## Integration Contract
 
@@ -28,7 +31,7 @@ running service (`src/desktop/opencode_service.rs`):
   can start the WSL VM. One lookup runs at a time on a shared helper thread
   with a fixed 3 s discover budget; when Windows already confirmed a service,
   the WSL lookup is capped at that 3 s (or the caller's smaller remaining
-  budget), so a cold distribution can't hold a rewrite or Annotate's send. Its
+  budget), so a cold distribution can't hold Annotate's send. Its
   starter waits for its own remaining deadline or Escape; a joiner waits at
   most the smaller of its own budget and the cap minus the lookup's age, and
   returns "OpenCode isn't running" at once once that lookup is older than the
@@ -65,27 +68,10 @@ running service (`src/desktop/opencode_service.rs`):
 When no service answers, features report "OpenCode isn't running" and link to
 the OpenCode docs; Hex starts nothing.
 
-Hex reads `/api/model` and `/api/model/default` through authenticated HTTP, avoiding
-large piped CLI responses. It supplies `x-opencode-directory` for its Application
-Support workspace; a service found in WSL gets a Linux workspace instead
+Hex supplies `x-opencode-directory` for its Application Support workspace; a
+service found in WSL gets a Linux workspace instead
 (`<home>/.local/share/hex/opencode`), because a Windows path is relative to a
-Linux server. Model selections use the catalog's `id`, not the upstream
-provider's `modelID`. Available text-output models remain selectable regardless
-of release status, including alpha and beta. Selecting a thinking variant for the
-floating default saves the resolved catalog model alongside it; existing explicit
-model selections are preserved.
-
-One-shot generation accepts a prompt and optional model reference and returns
-`data.text`. Current OpenCode serves it at `/api/experimental/generate/text`
-(with `/api/experimental/generate` as a deprecated alias); Hex falls back to
-`/api/experimental/generate` and then the older `/api/generate` only when the
-server answers a route with an untagged HTTP 404, within the same generation
-deadline. OpenCode can answer "Model not found" or "Model unavailable" while a
-workspace it evicted when idle boots again, whether or not the request names a
-model; Hex waits briefly and asks once more within the same deadline. It is stateless and uses the server's base configuration, not the
-catalog request's directory header. Existing saved selections whose catalog and
-upstream IDs match need no migration. Previously broken alias selections can be
-fixed by reselecting the model; Hex does not guess an ID migration.
+Linux server.
 
 ## Updating The Baseline
 

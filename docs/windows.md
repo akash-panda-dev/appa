@@ -7,9 +7,8 @@ automatic paste. Its daily-use surface includes live microphone, model, and
 shortcut settings, Hold, Tap, and double-tap shortcut modes, Paste Last
 Dictation, recording tones, a click-through HUD, retained History, text
 replacements, a resident system tray, and per-user Launch at login. Global and
-contextual Modes can rewrite completed dictation through the same
-deadline-bounded OpenCode processing policy as macOS, then run ordered built-in
-or user-defined TypeScript transformations.
+contextual Modes apply their corrections through the same processing policy as
+macOS, then run ordered built-in or user-defined TypeScript transformations.
 
 The default shortcut is the left **Alt** key alone, the key under your thumb
 where Option sits on a Mac ([#2278](https://github.com/anomalyco/hex/issues/2278)).
@@ -197,7 +196,7 @@ Changing the
 transcription model, microphone, dictation shortcut, double-tap behavior, or
 Paste Last setting automatically restarts the listener; you do not need to
 stop it first. Text replacements and feedback volume apply without a model
-reload. Mode rules, OpenCode profiles, and ordered transformations are
+reload. Mode rules and ordered transformations are
 snapshotted by the output worker and apply to the next completed dictation
 without restarting capture. The command-line listener uses the settings saved
 by the app:
@@ -248,8 +247,7 @@ Choose **Set up** there to create `~/.config/hex/hex.config.ts` and load any
 transformations registered by that config. Hex runs the config in its embedded
 JavaScript engine (QuickJS), so nothing else needs installing.
 
-Transformations run in the displayed order after mode corrections and the
-optional OpenCode rewrite. Reordering, adding, or removing them persists in the
+Transformations run in the displayed order after mode corrections. Reordering, adding, or removing them persists in the
 global or contextual mode and applies to the next output job. Each
 transformation call is limited to one second and the engine to 64 MiB; a
 failed step preserves the previous pipeline output. Saving the config reloads
@@ -375,7 +373,7 @@ current-user startup registry, UI Automation, and Windows capture APIs.
 | Application picker in Modes | Implemented; lists Start menu shortcuts, App Paths, and apps with an open window, with each executable's icon; "Choose a file…" opens the native dialog through `rune::FileDialogs` |
 | Interface language | Implemented on every OS; English, Polish, Simplified and Traditional Chinese, Japanese, German, Spanish, Ukrainian, Portuguese (Brazil), French, Russian, Hungarian, and Turkish |
 | Resident tray and Launch at login | Implemented; the tray menu (shared with Linux) has Paste last dictation, the speech-model picker, and the recording state |
-| Application modes with per-mode corrections, OpenCode rewriting, and transformations | Implemented on the shared ordered processing policy; global and contextual profiles persist their own corrections, model, reasoning variant, deadline, and ordered built-in/TypeScript transformations, while modes match by application name — physical end-to-end paste/UI validation remains |
+| Application modes with per-mode corrections and transformations | Implemented on the shared ordered processing policy; global and contextual profiles persist their own corrections and ordered built-in/TypeScript transformations, while modes match by application name — physical end-to-end paste/UI validation remains |
 | Vocabulary as Whisper and Qwen3-ASR's context prompt | Implemented |
 | Release microphone while idle | Implemented; mutually exclusive with audio pre-roll, as documented in Settings |
 | Digital-silence recovery | Implemented; a dictation whose every sample is zero reopens the microphone, and that device's next opens try the other capture path (cpal's default format, or the direct WASAPI mix-format path) for the rest of the session (#3228) |
@@ -398,13 +396,11 @@ Linux use.
 
 The Windows window uses the shared design system
 ([design-system.md](design-system.md)): the same Rune panes as macOS and
-Linux under the native title bar. Mode processing, OpenCode rewriting, and transformations run
+Linux under the native title bar. Mode processing and transformations run
 through the same `dictation/processor` and `personal_commands` modules as
-macOS, and Windows reaches the running OpenCode service the same way: its
-registration file and loopback HTTP, never a CLI. Like macOS,
-an unset OpenCode model in a mode tries the ranked recommended models before
-the OpenCode default, while meeting notes with no chosen model ask only
-OpenCode's own default model. An OpenCode service running inside WSL2 is
+macOS. Annotate's sends reach the running OpenCode service the same way as on
+macOS: its registration file and loopback HTTP, never a CLI. An OpenCode
+service running inside WSL2 is
 found only with Labs › OpenCode in WSL on: WSL2 forwards its loopback URL, and
 the lab adds
 the default distribution's registration and a Linux workspace path for
@@ -429,7 +425,7 @@ still held.
 in Release's check and stable channels; pull requests only compile x64. The remaining code
 parity slice is the developer-only Meetings surface after the physical matrix
 is green. Shared
-first-run onboarding, complete OpenCode mode rewriting controls, and the bounded
+first-run onboarding, complete mode controls, and the bounded
 TypeScript transformation host already ship. Windows releases are built for
 x64 and ARM64 by
 [`release.yml`](../.github/workflows/release.yml) with

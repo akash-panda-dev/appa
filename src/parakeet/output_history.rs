@@ -25,7 +25,6 @@ pub(super) fn deliver_completed(
         target,
         raw_text: completed.raw,
         text: completed.text,
-        nothing: completed.nothing,
         application: completed.application,
         bundle_name: completed.bundle_name,
         processing: completed.processing,
@@ -51,7 +50,7 @@ pub(super) fn deliver_completed(
     let outcome = deliver(input, history, &mut adapter)?;
     let (text_paste_ms, history_ms) = (adapter.text_paste_ms, adapter.history_ms);
     let text = match outcome {
-        DeliveryOutcome::VoicePromptNothing | DeliveryOutcome::EmptyOutput => String::new(),
+        DeliveryOutcome::EmptyOutput => String::new(),
         DeliveryOutcome::Delivered { text, recorded, .. } => {
             pending.recorded(recorded);
             text
@@ -177,7 +176,6 @@ pub(super) fn record_history(
         target,
         raw_text: completed.raw.clone(),
         text: completed.text.clone(),
-        nothing: completed.nothing,
         application: completed.application.clone(),
         bundle_name: completed.bundle_name.clone(),
         processing: completed.processing.clone(),

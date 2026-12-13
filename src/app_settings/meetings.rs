@@ -59,9 +59,6 @@ pub struct MeetingSettings {
     /// Retired: read once by the summaries migration, never written.
     #[serde(default, skip_serializing)]
     pub summarize_with_apple_intelligence: Option<bool>,
-    /// Retired: read once by the summaries migration, never written.
-    #[serde(default, skip_serializing)]
-    pub summarize_with_opencode: Option<bool>,
     /// Show the floating recording indicator while a meeting is recording.
     pub show_recording_indicator: bool,
     /// Screen corner the floating recording indicator snaps to after dragging.
@@ -107,11 +104,6 @@ pub struct MeetingSettings {
     pub stop_when_call_ends: bool,
     /// How finished meetings are written to `output_folder`.
     pub export: MeetingExportSettings,
-    /// The OpenCode `provider/model` that writes meeting notes when
-    /// `summaries` is OpenCode; left out of the file while unset, when
-    /// OpenCode's own default model writes them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub opencode_model: Option<String>,
 }
 
 /// How finished meetings are written to the meetings folder.
@@ -126,23 +118,21 @@ pub struct MeetingExportSettings {
     pub notes_file: bool,
 }
 
-/// Who writes meeting titles and summaries. There is no fallback: Mac never
-/// sends the transcript to OpenCode, and OpenCode never runs on this Mac.
+/// Who writes meeting titles and summaries.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum MeetingSummaries {
+    /// Also what the retired OpenCode writer (`"opencode"`) loads as.
+    #[serde(alias = "opencode")]
     Off = 0,
     /// Apple Intelligence on this Mac (macOS only).
     Mac = 1,
-    /// The OpenCode model, which the transcript is sent to.
-    #[serde(rename = "opencode")]
-    OpenCode = 2,
 }
 
 impl MeetingSummaries {
     #[cfg(test)]
-    pub const ALL: [Self; 3] = [Self::Off, Self::Mac, Self::OpenCode];
+    pub const ALL: [Self; 2] = [Self::Off, Self::Mac];
 
     /// On this Mac on macOS, otherwise off.
     pub const fn platform_default() -> Self {
@@ -156,18 +146,15 @@ impl MeetingSummaries {
     pub(super) const fn decode(value: u8) -> Self {
         match value {
             1 => Self::Mac,
-            2 => Self::OpenCode,
             _ => Self::Off,
         }
     }
 
-    /// What the two retired switches meant: Apple Intelligence on wins on a
-    /// Mac (its OpenCode fallback is gone); elsewhere only OpenCode counted.
-    pub(super) fn from_retired(apple_intelligence: bool, opencode: bool) -> Self {
+    /// What the retired Apple Intelligence switch meant: on a Mac, On this
+    /// Mac; anything else (the retired OpenCode switch included) is off.
+    pub(super) fn from_retired(apple_intelligence: bool) -> Self {
         if cfg!(target_os = "macos") && apple_intelligence {
             Self::Mac
-        } else if opencode {
-            Self::OpenCode
         } else {
             Self::Off
         }
@@ -416,7 +403,6 @@ impl Default for MeetingSettings {
             output_folder: None,
             summaries: MeetingSummaries::platform_default(),
             summarize_with_apple_intelligence: None,
-            summarize_with_opencode: None,
             show_recording_indicator: DEFAULT_SHOW_RECORDING_INDICATOR,
             recording_indicator_corner: MeetingIndicatorCorner::TopRight,
             recording_indicator_display: None,
@@ -429,7 +415,6 @@ impl Default for MeetingSettings {
             live_chapters: DEFAULT_LIVE_CHAPTERS,
             stop_when_call_ends: false,
             export: MeetingExportSettings::default(),
-            opencode_model: None,
         }
     }
 }

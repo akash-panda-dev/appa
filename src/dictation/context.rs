@@ -15,8 +15,6 @@ use color_eyre::eyre::WrapErr;
 use color_eyre::eyre::eyre;
 use url::Url;
 
-use crate::dictation::caret_text::CaretText;
-
 /// How soon the worker retries a refreshed snapshot the one-slot channel held
 /// back, instead of waiting the whole poll interval.
 const REFRESH_RETRY: Duration = Duration::from_millis(10);
@@ -42,10 +40,6 @@ pub struct ContextSnapshot {
     /// as this capture became real. Set only on the snapshot a capture
     /// finishes with, so they never reach another dictation or a meeting.
     pub screen_terms: Vec<String>,
-    /// Labs › Rewrite reads nearby text: the focused text element's text
-    /// around this dictation's insertion point. Set only on the snapshot a
-    /// capture finishes with, and never saved or logged.
-    pub caret_text: Option<CaretText>,
     /// macOS: the name Finder shows for the frontmost app's bundle, which is
     /// what the app picker saves, when it differs from the name the running
     /// app reports (`Rex Beta.app` runs as `Rex`). Matching accepts either.
@@ -326,7 +320,6 @@ fn snapshot_of(front: &Frontmost, page: Option<Url>) -> ContextSnapshot {
         window_title: front.window_title.clone(),
         input_revision: None,
         screen_terms: Vec::new(),
-        caret_text: None,
         bundle_name: front.bundle_name.clone(),
         mode: None,
     }
@@ -398,7 +391,6 @@ impl ContextSnapshot {
                     window_title,
                     input_revision: None,
                     screen_terms: Vec::new(),
-                    caret_text: None,
                     bundle_name: None,
                     mode: None,
                 });
@@ -425,7 +417,6 @@ impl ContextSnapshot {
                     window_title: title,
                     input_revision: None,
                     screen_terms: Vec::new(),
-                    caret_text: None,
                     bundle_name: None,
                     mode: None,
                 });

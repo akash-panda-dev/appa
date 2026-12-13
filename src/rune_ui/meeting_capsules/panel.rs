@@ -2,7 +2,6 @@
 //! rest, then Stop and the two copies, and the finished meeting's title
 //! and summary over the same copies.
 
-use super::super::notes_writer::NotesWriter;
 use super::*;
 use rune::{Cursor, El, Icon, SpringPair, Transition, Tx, col, el, icon, row, text};
 use rune_theme_opencode::icons;
@@ -22,9 +21,6 @@ pub(super) enum Notice {
     /// Hex leaves the microphone out of the recording (Labs › Mute the
     /// microphone while recording).
     Muted,
-    /// Call playback is muted to ears while Hex keeps recording (Labs ›
-    /// Meeting radar).
-    CallAudioMuted,
     /// The microphone is digitally silent (#1518).
     Silent,
     /// For its first seconds, an automatic recording says so.
@@ -35,7 +31,6 @@ impl Notice {
     fn text(self) -> &'static str {
         match self {
             Notice::Muted => tr("Microphone muted"),
-            Notice::CallAudioMuted => tr("Call audio muted"),
             Notice::Silent => tr("Microphone is silent"),
             Notice::Automatic => tr("Started automatically"),
         }
@@ -43,7 +38,7 @@ impl Notice {
 
     fn color(self, p: Paint) -> rune::Color {
         match self {
-            Notice::Muted | Notice::CallAudioMuted => p.muted(),
+            Notice::Muted => p.muted(),
             Notice::Silent => p.warning(),
             Notice::Automatic => p.faint(),
         }
@@ -78,8 +73,6 @@ pub(super) fn recording_notice(shown: &Recording) -> Option<Notice> {
     // would otherwise stand in its place while Hex leaves it out.
     if crate::meeting::microphone_muted() {
         Some(Notice::Muted)
-    } else if crate::meeting::playback_muted() {
-        Some(Notice::CallAudioMuted)
     } else if shown.warning.is_some() {
         Some(Notice::Silent)
     } else if shown.automatic && shown.started.elapsed() < AUTOMATIC_LABEL {
@@ -94,29 +87,12 @@ fn pill_notice(shown: &Recording) -> Option<Notice> {
     recording_notice(shown).filter(|notice| notice.rests_in_pill())
 }
 
-/// Whether Apple Intelligence writes meeting notes on this computer, which
-/// the Meetings pane reads from its platform host.
-fn apple_intelligence_here() -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        crate::apple_intelligence::availability().is_available()
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        false
-    }
-}
-
 /// The ready panel's line under its title, and its colour: the summary, the
-/// summary still being written by whichever writer the Meetings pane names,
-/// or why the Markdown wasn't saved.
+/// summary still being written, as the Meetings pane says it, or why the
+/// Markdown wasn't saved.
 pub(super) fn ready_summary(manifest: &MeetingManifest) -> Option<(String, bool)> {
     if meeting::notes_in_progress(&manifest.id) {
-        let writer = NotesWriter::for_choice(
-            crate::app_settings::meeting_summaries(),
-            apple_intelligence_here(),
-        );
-        return Some((writer.running_label().to_owned(), false));
+        return Some((super::super::notes_writer::running_label().to_owned(), false));
     }
     if let Some(summary) = manifest
         .notes
@@ -323,12 +299,8 @@ pub(super) fn show_anchor(
     saved()
 }
 
-/// Places a capsule's body in its window's corner, with any active Labs ›
-/// Meeting radar alert card stacked quietly beside the recording pill.
+/// Places a capsule's body in its window's corner.
 fn in_corner(capsule: &Capsule, body: El) -> El {
-    let alert = matches!(capsule.drawn(), Some(State::Recording { .. }))
-        .then(|| super::radar::card(glass::paint(true, capsule.scale.get()), capsule))
-        .flatten();
     let column = col()
         .key("capsule")
         .w_full()
@@ -340,9 +312,9 @@ fn in_corner(capsule: &Capsule, body: El) -> El {
         column.items_start()
     };
     if capsule.corner.is_top() {
-        column.justify_start().gap(8.0).child(body).children(alert)
+        column.justify_start().child(body)
     } else {
-        column.justify_end().gap(8.0).children(alert).child(body)
+        column.justify_end().child(body)
     }
 }
 
@@ -757,9 +729,9 @@ pub(super) fn meter(p: Paint, capsule: &Capsule, shown: &Recording) -> El {
         )
 }
 
-/// The open recording's rows: its header, Stop, any notice, optional Radar mute, and the copies.
+/// The open recording's rows: its header, Stop, any notice, and the copies.
 fn rows_height(shown: &Recording) -> f32 {
-    open_height_without_notice() + super::radar::mute_row_height() + notice_height(shown)
+    open_height_without_notice() + notice_height(shown)
 }
 
 /// The open recording's height: its rows and the foot under them.
@@ -1094,11 +1066,8 @@ pub(super) fn recording(p: Paint, capsule: &Capsule, shown: &Recording, held: Op
                     .child(notice_text(notice)),
             );
         }
-        let mut action_rows: Vec<El> = super::radar::mute_row(p, capsule, open)
-            .into_iter()
-            .collect();
-        action_rows.extend(copy_rows(p, capsule, true, true));
-        let rows_box = COPIES_HEIGHT + super::radar::mute_row_height();
+        let action_rows = copy_rows(p, capsule, true, true);
+        let rows_box = COPIES_HEIGHT;
         let rows = col()
             .key("rows")
             .absolute(
@@ -1310,14 +1279,9 @@ pub(super) fn agent_prompt(hex: &str, id: &str, title: &str, recording: Option<u
 /// stays at its largest, and only the `.hit()` pill takes the pointer.
 pub(super) fn recording_window_size(open: Option<f32>, shown: Option<&Recording>) -> (f32, f32) {
     if cfg!(target_os = "windows") {
-        let (w, h) = match open {
+        match open {
             Some(foot) => open_window(shown, foot),
             None => rest_window(shown),
-        };
-        if crate::labs::meeting_radar() {
-            (w.max(RECORDING_WINDOW.0), h + super::radar::WINDOW_EXTRA)
-        } else {
-            (w, h)
         }
     } else {
         RECORDING_WINDOW
@@ -1338,7 +1302,6 @@ pub(super) fn open_window(shown: Option<&Recording>, foot: f32) -> (f32, f32) {
     (
         RECORDING_WINDOW.0,
         open_height_without_notice()
-            + super::radar::mute_row_height()
             + foot
             + 2. * CAPSULE_INSET
             + shown.map_or(0., notice_height),

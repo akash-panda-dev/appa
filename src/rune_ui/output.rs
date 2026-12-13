@@ -93,13 +93,11 @@ pub(super) fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-/// What runs a step: Hex itself, a script from the person's config, or
-/// OpenCode rewriting.
+/// What runs a step: Hex itself or a script from the person's config.
 #[derive(Clone, Copy, PartialEq)]
 enum Runner {
     BuiltIn,
     Script,
-    Rewrite,
 }
 
 struct Step {
@@ -109,7 +107,7 @@ struct Step {
 }
 
 /// A mode's steps in the order they run: the names it hears, its
-/// corrections, OpenCode rewriting when it is on, then its transformations.
+/// corrections, then its transformations.
 fn steps(ui: &Ui, mode: &DictationMode) -> Vec<Step> {
     let mut steps = Vec::new();
     if !mode.vocabulary.is_empty() {
@@ -144,13 +142,6 @@ fn steps(ui: &Ui, mode: &DictationMode) -> Vec<Step> {
             title: tr("Replace words").into(),
             detail: (!pairs.is_empty()).then_some(pairs),
             runner: Runner::BuiltIn,
-        });
-    }
-    if mode.post_processing.enabled {
-        steps.push(Step {
-            title: tr("Rewrite with OpenCode").into(),
-            detail: mode.post_processing.model.clone(),
-            runner: Runner::Rewrite,
         });
     }
     for id in &mode.transformations {
@@ -484,7 +475,6 @@ fn step_row(p: Paint, key: &str, index: usize, step: &Step) -> El {
     let tag = match step.runner {
         Runner::BuiltIn => None,
         Runner::Script => Some(tone_tag(p, "runner", tr("Custom"), Tone::Neutral)),
-        Runner::Rewrite => Some(tone_tag(p, "runner", "AI", Tone::Accent)),
     };
     super::controls::step_row(p, key, index + 1, &step.title, step.detail.as_deref(), tag)
 }
@@ -582,8 +572,7 @@ fn try_row(ui: &Ui, p: Paint, mode: &DictationMode) -> El {
         .py(12.0)
         .gap(8.0)
         .child(pair);
-    if mode.post_processing.enabled
-        || mode.transformations.iter().any(|id| builtin(id).is_none())
+    if mode.transformations.iter().any(|id| builtin(id).is_none())
         || !mode.vocabulary.is_empty()
         || ui.settings.clean_up_what_i_say
     {
@@ -753,7 +742,7 @@ fn open_settings_file(ui: &mut Ui) {
         return;
     }
     let opened = crate::app_settings::path()
-        .and_then(|path| crate::desktop::opencode_catalog::open_url(&path.display().to_string()));
+        .and_then(|path| crate::desktop::links::open_url(&path.display().to_string()));
     if let Err(error) = opened {
         ui.error = Some(format!("{error:#}"));
     }
@@ -811,26 +800,19 @@ fn agent_prompt(fix: Option<(&str, &str)>) -> String {
          \n\
          The steps live in {path} under `dictation_processing`:\n\
          - `default_mode` runs on every dictation, in this order: `replacements` (a \
-         list of {{\"matched_phrase\", \"output\"}}), then `post_processing` (an \
-         optional AI rewrite), then `transformations` (ids, in order).\n\
+         list of {{\"matched_phrase\", \"output\"}}), then `transformations` (ids, \
+         in order).\n\
          - `modes` are rules for some apps: each names `applications` (app names) or \
          `browser_hosts` (sites). There, `default_mode`'s replacements run first, then \
-         the mode's own `replacements`, `post_processing`, and `transformations` \
+         the mode's own `replacements` and `transformations` \
          instead of `default_mode`'s.\n\
-         \n\
-         `post_processing` rewrites the text with a model through OpenCode: \
-         {{\"enabled\": true, \"prompt\": \"<how to rewrite>\", \"model\": \
-         \"<provider/model>\", \"deadline_seconds\": 30}}. Leave `model` out and Hex \
-         picks a fast one you have connected; set it only if I ask for a particular \
-         model (`opencode2 models` lists them). \
-         If the rewrite fails or runs past the deadline, Hex pastes the text without it.\n\
          \n\
          Built-in transformations: {builtins}. Others are functions in ~/.config/hex/hex.config.ts \
          (run `hex commands init` for its typings; the API, including fetch and \
          node:child_process, is documented at {TRANSFORMS_DOCS}).\n\
          \n\
          Names Hex should know (people, products, projects) go in a vocabulary, not in \
-         replacements. Hex hears them better and the AI rewrite spells them right. The \
+         replacements. Hex hears them better and spells them right. The \
          shared list covers every app: `hex vocabulary add <term> --sounds-like a,b` \
          (and `list`, `remove`). A mode can add its own in `vocabulary`, a list of \
          terms (\"Rune\") or {{\"term\", \"sounds_like\": [...]}} for words it's often \
@@ -876,7 +858,6 @@ pub(super) fn fixture(ui: &mut Ui) {
         description: Some("Curly quotes around quoted words".into()),
     });
     let modes = &mut ui.settings.dictation_processing.modes;
-    modes[0].post_processing.enabled = false;
     modes[0].transformations = vec!["smart-punctuation".into()];
     modes[1].applications = vec!["WezTerm".into(), "Zed".into()];
     modes[1].replacements = vec![pair("dash dash", "--")];

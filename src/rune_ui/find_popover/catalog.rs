@@ -134,13 +134,6 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
     add(g, "microphone", Some(tr("Audio")), tr("Microphone"), "");
     add(
         g,
-        crate::rune_ui::agent_card::Prompt::ALL[0].key(),
-        None,
-        tr("Control with an agent"),
-        tr("Copies a prompt for your agent"),
-    );
-    add(
-        g,
         "microphone-mode",
         Some(tr("Audio")),
         tr("Turn off the mic when not dictating"),
@@ -327,7 +320,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
             tr("Show recording indicator"),
             tr("Floating pill while a meeting records"),
         );
-        if caps.os == platform::Os::Macos || !platform_settings::opencode_managed() {
+        if caps.os == platform::Os::Macos {
             add(
                 m,
                 "meeting-summaries",

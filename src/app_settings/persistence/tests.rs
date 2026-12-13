@@ -668,25 +668,6 @@ fn a_microphone_linger_window_from_the_choices_keeps_its_seconds() {
 }
 
 #[test]
-fn an_invalid_voice_prompt_phrase_loads_the_default_and_keeps_its_switch() {
-    let original =
-        br#"{"labs":{"voice_prompt":true,"voice_prompt_phrase":"nope","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.voice_prompt,
-        "the switch stays as saved; only the phrase falls back"
-    );
-    assert_eq!(
-        settings.labs.voice_prompt_phrase,
-        crate::dictation::voice_prompt::DEFAULT_PHRASE
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
-}
-
-#[test]
 fn an_invalid_stop_phrase_loads_the_default_and_keeps_its_switch() {
     let original = br#"{"labs":{"stop_phrase":true,"stop_phrase_text":"nope","live_text":true}}"#;
     let file = SettingsFile::new(original);
@@ -1244,10 +1225,7 @@ fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     let file = SettingsFile::new(
         br#"{"meetings":{"enabled":true,"summarize_with_apple_intelligence":false,"summarize_with_opencode":true},"labs":{"live_text":true}}"#,
     );
-    let policy = Policy::default()
-        .with(Lock::Meetings)
-        .with(Lock::OpenCodeProcessing)
-        .with(Lock::Labs);
+    let policy = Policy::default().with(Lock::Meetings).with(Lock::Labs);
     let (mut settings, _) = AppSettings::read_managed_from(&file.path, policy).unwrap();
     assert!(!settings.meetings.enabled);
     assert_eq!(settings.meetings.summaries, MeetingSummaries::Off);
@@ -1259,7 +1237,7 @@ fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     settings.write_managed_to(&file.path, policy).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(saved["meetings"]["enabled"], json!(true));
-    assert_eq!(saved["meetings"]["summaries"], json!("opencode"));
+    assert_eq!(saved["meetings"]["summaries"], json!("off"));
     assert_eq!(saved["labs"]["live_text"], json!(true));
     assert_eq!(saved["sound_effects"], json!(false));
 

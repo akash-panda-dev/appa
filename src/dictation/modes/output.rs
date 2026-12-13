@@ -23,8 +23,7 @@ use crate::history::{History, HistoryDraft, HistoryKind, HistoryProcessing, Reco
 pub(crate) const EMPTY_TRANSCRIPT_ERROR: &str = "transcription was empty";
 
 /// Error reported when text replacements or other processing reduced a
-/// non-empty transcript to empty text (without a voice prompt deliberately
-/// asking for nothing).
+/// non-empty transcript to empty text.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) const EMPTY_PROCESSED_ERROR: &str = "text replacements produced empty output";
 
@@ -153,12 +152,6 @@ pub(crate) fn prepare_transcript(
         }
         return PreparedTranscript::Empty;
     }
-    if matches!(target, OutputTarget::Paste | OutputTarget::RawPaste)
-        && crate::labs::voice_remote()
-        && crate::voice_remote::try_dispatch(trimmed)
-    {
-        return PreparedTranscript::StopPhraseOnly;
-    }
     PreparedTranscript::Ready(trimmed.to_string())
 }
 
@@ -264,7 +257,7 @@ pub(crate) struct InsertResult {
 /// Platform-specific hooks executed by [`deliver`].
 pub(crate) trait OutputAdapter {
     /// Cancels any pending live preedit when delivery finishes without
-    /// inserting (e.g. Linux live typing on empty/print/voice-prompt-nothing).
+    /// inserting (e.g. Linux live typing on empty or print).
     fn cancel_pending(&mut self) {}
 
     /// The clipboard's text before this dictation is inserted, for Labs ›
@@ -285,7 +278,6 @@ pub(crate) struct DeliveryInput {
     pub(crate) target: OutputTarget,
     pub(crate) raw_text: String,
     pub(crate) text: String,
-    pub(crate) nothing: bool,
     pub(crate) application: Option<String>,
     pub(crate) bundle_name: Option<String>,
     pub(crate) processing: Option<HistoryProcessing>,
@@ -301,12 +293,8 @@ pub(crate) struct DeliveryInput {
 /// Outcome of running the shared delivery policy.
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum DeliveryOutcome {
-    /// A voice prompt deliberately asked for nothing: discard quietly without
-    /// pasting, Paste Last, or History.
-    VoicePromptNothing,
-    /// Processed text was empty or whitespace-only (not a voice-prompt
-    /// nothing): nothing was pasted, remembered for Paste Last, or recorded in
-    /// History.
+    /// Processed text was empty or whitespace-only: nothing was pasted,
+    /// remembered for Paste Last, or recorded in History.
     EmptyOutput,
     /// Text was delivered according to `target`.
     Delivered {
@@ -324,7 +312,7 @@ pub(crate) enum DeliveryOutcome {
 }
 
 /// Runs the canonical finished-dictation delivery policy using live Labs
-/// settings: voice-prompt-nothing check, empty-output check, clipboard
+/// settings: empty-output check, clipboard
 /// phrase, signature,
 /// `InsertPlan`, insertion (with Paste Last recovery on error), History
 /// recording, and Paste Last update.
@@ -360,10 +348,6 @@ pub(crate) fn deliver_with_flags(
     copy_only_lab: bool,
     yolo_sends: impl FnOnce(Option<&str>, Option<&str>) -> bool,
 ) -> Result<DeliveryOutcome, String> {
-    if input.nothing {
-        adapter.cancel_pending();
-        return Ok(DeliveryOutcome::VoicePromptNothing);
-    }
     if !matches!(input.target, OutputTarget::Service) && input.text.trim().is_empty() {
         adapter.cancel_pending();
         return Ok(DeliveryOutcome::EmptyOutput);
@@ -506,7 +490,6 @@ mod tests {
             target,
             raw_text: text.to_owned(),
             text: text.to_owned(),
-            nothing: false,
             application: Some("Slack".into()),
             bundle_name: None,
             processing: None,
@@ -679,34 +662,6 @@ mod tests {
         assert!(adapter.cancelled);
         assert!(adapter.calls.is_empty());
         assert!(adapter.remembered.is_empty());
-    }
-
-    #[test]
-    fn voice_prompt_nothing_cancels_pending_and_skips_output_and_history() {
-        let (history, dir) = temp_history("nothing");
-        let mut req = input(OutputTarget::Paste, "");
-        req.nothing = true;
-        let mut adapter = MockAdapter::default();
-
-        let outcome = deliver_with_flags(
-            req,
-            Some(&history),
-            &mut adapter,
-            None,
-            "Sent from Hex",
-            true,
-            false,
-            false,
-            |_, _| true,
-        )
-        .unwrap();
-
-        assert_eq!(outcome, DeliveryOutcome::VoicePromptNothing);
-        assert!(adapter.cancelled);
-        assert!(adapter.calls.is_empty());
-        assert!(adapter.remembered.is_empty());
-        assert!(history.recent(5).is_empty());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -167,7 +167,6 @@ impl DictationOutput {
             target,
             raw_text,
             text: processed.text,
-            nothing: processed.nothing,
             application: context.application,
             bundle_name: None,
             processing: processed.observation,
@@ -184,7 +183,6 @@ impl DictationOutput {
             clipboard,
         };
         match deliver(input, self.history.as_ref(), &mut adapter).map_err(|error| eyre!(error))? {
-            DeliveryOutcome::VoicePromptNothing => Ok(String::new()),
             DeliveryOutcome::EmptyOutput => Err(eyre!(EMPTY_PROCESSED_ERROR)),
             DeliveryOutcome::Delivered { text, .. } => Ok(text),
         }

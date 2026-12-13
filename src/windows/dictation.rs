@@ -104,9 +104,6 @@ struct JobResult {
     text: Option<String>,
     latency_ms: u32,
     result: Result<(), String>,
-    /// Labs › Stop phrase took every word the capture heard: an empty result
-    /// reads as a plain discard, not a voice prompt that asked for nothing.
-    stop_phrase_only: bool,
     /// The text went to the clipboard instead of into a window: the shell was
     /// in front, or Labs › Copy dictation only is on.
     copied: bool,
@@ -898,11 +895,10 @@ pub fn run(
             }
             match result.result {
                 // A capture that heard only Labs › Stop phrase's words ends
-                // as any silent one, not as a voice prompt that asked nothing.
-                Ok(()) if nothing && result.stop_phrase_only => {
+                // as any silent one: a plain discard.
+                Ok(()) if nothing => {
                     events.dictation(DictationPhase::Discarded, "")?;
                 }
-                Ok(()) if nothing => events.discarded_voice_prompt()?,
                 Ok(()) => {
                     let text = result.text.unwrap_or_default();
                     if !matches!(result.kind, OutputKind::Repaste) {

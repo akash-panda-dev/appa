@@ -14,7 +14,7 @@ const PHRASE_WIDTH: f32 = 150.0;
 
 pub(super) fn body(ui: &Ui, p: Paint) -> El {
     let problem =
-        crate::dictation::voice_prompt::phrase_problem(ui.lab_store.clipboard_phrase.text.trim());
+        crate::dictation::phrase::phrase_problem(ui.lab_store.clipboard_phrase.text.trim());
     let field = TextInput::new(&ui.lab_store.clipboard_phrase)
         .placeholder(crate::dictation::clipboard_phrase::DEFAULT_PHRASE)
         .width(Some(PHRASE_WIDTH))
