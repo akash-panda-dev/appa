@@ -679,7 +679,7 @@ impl crate::control::host::Host for WindowsControl {
     /// `hex annotate`: recording commands wait for the listener's capture
     /// host; the captures folder is read here.
     fn annotate(&self, command: crate::control::ControlCommand) -> ControlReply {
-        use crate::capture_host::{self as capture, CaptureCommand, CaptureControl};
+        use crate::capture_host::{self as capture, CaptureControl};
         use crate::control::ControlCommand as C;
         let result = match command {
             C::ScrawlCapture { action } => {
