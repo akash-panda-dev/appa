@@ -61,6 +61,7 @@ unsafe extern "C" {
     fn CFNumberGetValue(number: CfTypeRef, kind: isize, value: *mut c_void) -> u8;
     fn CFStringGetTypeID() -> usize;
     fn CFStringGetLength(value: CfStringRef) -> isize;
+    fn CFStringGetCharacters(value: CfStringRef, range: CfRange, buffer: *mut u16);
     fn CFStringGetMaximumSizeForEncoding(length: isize, encoding: u32) -> isize;
     fn CFStringGetCString(
         value: CfStringRef,
@@ -672,6 +673,76 @@ fn cf_string(value: CfTypeRef) -> Option<String> {
         .unwrap_or(bytes.len());
     bytes.truncate(length);
     String::from_utf8(bytes).ok()
+}
+
+/// Which end of a UTF-16 string a size cap keeps.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Keep {
+    /// The first units: text at or after the selection.
+    Head,
+    /// The last units: text ending at the selection, where the caret is.
+    Tail,
+}
+
+/// At most `max` UTF-16 units of `units`, taken from `keep`'s end, as a
+/// string. A lone surrogate at either edge — left by the cut, or by the app —
+/// is dropped before conversion, so a split pair contributes nothing to that
+/// edge and a real U+FFFD in the text survives it.
+pub(crate) fn bounded_units(units: &[u16], max: usize, keep: Keep) -> String {
+    let mut units = match keep {
+        Keep::Head => &units[..units.len().min(max)],
+        Keep::Tail => &units[units.len().saturating_sub(max)..],
+    };
+    if units
+        .first()
+        .is_some_and(|unit| (0xDC00..=0xDFFF).contains(unit))
+    {
+        units = &units[1..];
+    }
+    if units
+        .last()
+        .is_some_and(|unit| (0xD800..=0xDBFF).contains(unit))
+    {
+        units = &units[..units.len() - 1];
+    }
+    String::from_utf16_lossy(units)
+}
+
+/// [`cf_string`] through a bounded window of the string's UTF-16 units: at
+/// most `max_units` of them, from `keep`'s end, are copied out of the
+/// returned string. A lone surrogate at a window edge is dropped by
+/// [`bounded_units`] instead of failing the whole conversion.
+fn cf_string_lossy(value: CfTypeRef, max_units: usize, keep: Keep) -> Option<String> {
+    if unsafe { CFGetTypeID(value) } != unsafe { CFStringGetTypeID() } {
+        return None;
+    }
+    let value = value.cast();
+    let length = unsafe { CFStringGetLength(value) };
+    if length < 0 {
+        return None;
+    }
+    let kept = (length as usize).min(max_units);
+    if kept == 0 {
+        return Some(String::new());
+    }
+    let location = match keep {
+        Keep::Head => 0,
+        Keep::Tail => length - kept as isize,
+    };
+    let mut units = vec![0_u16; kept];
+    // SAFETY: `value` is a CFString of `length` UTF-16 units, the range ends
+    // at or before `length`, and `units` holds exactly the range's length.
+    unsafe {
+        CFStringGetCharacters(
+            value,
+            CfRange {
+                location,
+                length: kept as isize,
+            },
+            units.as_mut_ptr(),
+        )
+    };
+    Some(bounded_units(&units, kept, keep))
 }
 
 #[cfg(test)]

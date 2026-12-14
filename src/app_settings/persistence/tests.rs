@@ -1328,3 +1328,35 @@ fn a_model_switch_swap_saves_both_selections() {
     assert_eq!(reloaded.transcription, saved.transcription);
     assert_eq!(reloaded.model_switch_other, saved.model_switch_other);
 }
+
+#[test]
+fn a_removed_model_is_saved_over_without_a_backup_and_keeps_its_language() {
+    for (model, language) in [("parakeet_unified_en", "en"), ("apple_speech", "fi")] {
+        let raw = format!(
+            r#"{{
+            "transcription": {{"model": "{model}", "language": "{language}"}},
+            "transcription_recents": [
+                {{"model": "{model}", "language": "{language}"}},
+                {{"model": "whisper_large_v3_turbo", "language": "{language}"}}
+            ]
+        }}"#
+        );
+        let file = SettingsFile::new(raw.as_bytes());
+        let policy = Policy::default();
+        let base = AppSettings::read_managed_from(&file.path, policy)
+            .unwrap()
+            .0;
+        assert_eq!(
+            base.transcription,
+            crate::transcription::models::recommended_selection(language),
+            "{model} moves to {language}'s recommended model"
+        );
+        let mut candidate = base.clone();
+        candidate.sound_effect_volume = 0.37;
+        base.update_at(&candidate, &file.path, policy).unwrap();
+        assert!(file.backups().is_empty(), "{model} is not damage");
+        let saved = String::from_utf8(fs::read(&file.path).unwrap()).unwrap();
+        assert!(!saved.contains(model), "{saved}");
+        assert!(saved.contains("whisper_large_v3_turbo"), "{saved}");
+    }
+}

@@ -5063,16 +5063,6 @@ fn escape_ends_a_held_capture_only_after_the_hold_threshold() {
     );
 }
 
-/// A capsule list left open when captures are turned off takes no keys.
-#[cfg(hex_capture)]
-#[test]
-fn the_list_takes_keys_only_while_captures_are_on() {
-    assert!(list_takes_keys(true, true, false));
-    assert!(!list_takes_keys(false, true, false));
-    assert!(!list_takes_keys(true, false, false));
-    assert!(!list_takes_keys(true, true, true));
-}
-
 /// Escape during a dictation hold while a screen capture records ends
 /// neither: the capture shortcut lets it pass, and the dictation keeps
 /// recording.

@@ -684,9 +684,65 @@ fn drop_shadowed_aliases(value: &mut Value) {
     }
 }
 
+/// Speech models removed from the catalog (closed licences or closed
+/// recognizers). A saved choice of one is an expected leftover, not damage:
+/// the main selection moves to the language's recommended model, and every
+/// other reference (recents, a mode's speech, a keyboard mapping) is dropped.
+const RETIRED_MODELS: [&str; 3] = ["sense_voice_small", "apple_speech", "parakeet_unified_en"];
+
+fn is_retired_selection(value: &Value) -> bool {
+    value
+        .get("model")
+        .and_then(Value::as_str)
+        .is_some_and(|model| RETIRED_MODELS.contains(&model))
+}
+
+/// Rewrites retired model choices in place; true when anything changed.
+fn retire_removed_models(value: &mut Value) -> bool {
+    let mut changed = false;
+    if let Some(selection) = value.pointer_mut("/transcription")
+        && is_retired_selection(selection)
+    {
+        let language = selection
+            .get("language")
+            .and_then(Value::as_str)
+            .unwrap_or("en")
+            .to_owned();
+        let recommended = crate::transcription::models::recommended_selection(&language);
+        let model = if recommended.language == language {
+            recommended.model
+        } else {
+            crate::transcription::models::TranscriptionModelId::default()
+        };
+        selection["model"] = Value::String(model.as_str().to_owned());
+        changed = true;
+    }
+    fn prune(value: &mut Value, changed: &mut bool) {
+        match value {
+            Value::Array(items) => {
+                let before = items.len();
+                items.retain(|item| !is_retired_selection(item));
+                *changed |= items.len() != before;
+                items.iter_mut().for_each(|item| prune(item, changed));
+            }
+            Value::Object(object) => {
+                let before = object.len();
+                object.retain(|_, item| !is_retired_selection(item));
+                *changed |= object.len() != before;
+                object.values_mut().for_each(|item| prune(item, changed));
+            }
+            _ => {}
+        }
+    }
+    prune(value, &mut changed);
+    changed
+}
+
 fn decode_value(value: &mut Value) -> (AppSettings, bool) {
     drop_shadowed_aliases(value);
-    let mut repaired = false;
+    // A retired model counts as a repair, so loading alone never rewrites
+    // the user's file; the next save writes the new choice without a backup.
+    let mut repaired = retire_removed_models(value);
     loop {
         match serde_path_to_error::deserialize::<_, AppSettings>(&*value) {
             Ok(settings) => return (settings, repaired),
@@ -738,6 +794,7 @@ fn needs_backup(data: &[u8]) -> bool {
         return true;
     };
     drop_shadowed_aliases(&mut value);
+    retire_removed_models(&mut value);
     let Ok(settings) = serde_json::from_value::<AppSettings>(value) else {
         return true;
     };
