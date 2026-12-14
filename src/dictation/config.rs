@@ -10,14 +10,14 @@ static READS_WINDOW_TITLE: AtomicBool = AtomicBool::new(false);
 
 /// Whether anything the user set up looks at the page: a mode chosen by
 /// website or a script transformation (it receives the page address).
-/// Otherwise Hex never asks a browser for its page. On macOS, either can
+/// Otherwise Appa never asks a browser for its page. On macOS, either can
 /// bring up the Automation prompt for the browser.
 pub fn reads_browser() -> bool {
     READS_BROWSER.load(Ordering::Acquire)
 }
 
 /// Whether a script transformation is set up, the only reader of the front
-/// window's title. Otherwise Hex never reads it.
+/// window's title. Otherwise Appa never reads it.
 pub fn reads_window_title() -> bool {
     READS_WINDOW_TITLE.load(Ordering::Acquire)
 }

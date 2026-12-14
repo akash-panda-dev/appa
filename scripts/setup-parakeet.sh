@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-support="$HOME/Library/Application Support/hex"
+support="$HOME/Library/Application Support/appa"
 model_dir="$support/models"
 # The default English model, Cohere Transcribe 2 (Apache-2.0).
 model="$model_dir/cohere-transcribe-2.0-Q8_0.gguf"

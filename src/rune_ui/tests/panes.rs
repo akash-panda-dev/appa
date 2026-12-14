@@ -102,7 +102,7 @@ fn settings_rows_follow_each_os() {
         "enable-on-launch",
         "meetings-enabled",
         "calls",
-        "hex-mic-driver",
+        "appa-mic-driver",
         "command-model-notice",
     ] {
         assert!(!present(&mac, key), "macOS General has no {key}");
@@ -788,7 +788,7 @@ fn the_cancel_shortcut_shows_in_toggle_and_restores_escape() {
     );
 
     // On Wayland the portal would hold the key for good: the row points
-    // to `hex dictation cancel` instead of recording one.
+    // to `appa dictation cancel` instead of recording one.
     let portal = runtime("portal-toggle-cancel", true, PANE_SIZE);
     assert!(portal.find("cancel-shortcut").is_some());
     assert!(portal.find("cancel-hotkey").is_none());
@@ -1138,7 +1138,7 @@ fn esc_stays_on_the_recorder_however_many_keys_are_held() {
 }
 
 #[test]
-fn the_practice_game_follows_hex_s_own_dictation_on_every_os() {
+fn the_practice_game_follows_appa_s_own_dictation_on_every_os() {
     for scene in ["mac-onboarding-try", "onboarding-try"] {
         let mut rt = runtime(scene, true, PANE_SIZE);
         let holding = |rt: &Runtime<Ui>| {
@@ -1151,18 +1151,18 @@ fn the_practice_game_follows_hex_s_own_dictation_on_every_os() {
         assert!(!holding(&rt));
         onboarding::input(&mut rt.state, Input::Dictation(Observation::Started));
         refresh(&mut rt);
-        assert!(holding(&rt), "{scene}: the shortcut held, as Hex records");
+        assert!(holding(&rt), "{scene}: the shortcut held, as Appa records");
         onboarding::input(&mut rt.state, Input::Dictation(Observation::Transcribing));
         refresh(&mut rt);
         assert!(!holding(&rt), "{scene}: released");
     }
 }
 
-/// The practice waits for the listener: while it warms up, the page says Hex
+/// The practice waits for the listener: while it warms up, the page says Appa
 /// is getting ready instead of inviting a hold that does nothing.
 #[test]
 fn the_practice_page_waits_for_the_listener() {
-    let warming = "Getting Hex ready to listen…";
+    let warming = "Getting Appa ready to listen…";
     let warming_state = |rt: &mut Runtime<Ui>, warming: bool| {
         if let Some(view) = &mut rt.state.view {
             view.listener.warming = warming;
@@ -1619,7 +1619,7 @@ fn the_calls_sheet_saves_the_default_and_each_answer() {
     tap(&mut rt, "calls");
     assert!(rt.state.is_modal(Modal::Calls));
     // Seen calls newest first (Slack, Zoom, Google Meet, a website), then
-    // the saved answer Hex hasn't seen a call in.
+    // the saved answer Appa hasn't seen a call in.
     pick(&mut rt, "call1-policy", 1);
     assert_eq!(policy(&rt, "us.zoom.xos"), MeetingPolicy::AlwaysRecord);
     pick(&mut rt, "call4-policy", 0);
@@ -1636,7 +1636,7 @@ fn the_calls_sheet_saves_the_default_and_each_answer() {
     assert!(!rt.state.is_modal(Modal::Calls));
 }
 
-/// Before Hex has seen a call, the sheet says where they'll come from.
+/// Before Appa has seen a call, the sheet says where they'll come from.
 #[test]
 fn an_empty_calls_sheet_says_what_fills_it() {
     let rt = runtime("meetings-calls-empty", true, (980.0, 2400.0));
@@ -2129,7 +2129,7 @@ fn reveal_markdown_asks_for_the_exported_file_and_reveal_files_for_the_recording
         asked(&rt),
         [PlatformRequest::Meeting(MeetingRequest::Reveal(
             crate::meeting::RevealTarget::Markdown(
-                "~/Documents/Hex Meetings/Arcade launch plan.md".into()
+                "~/Documents/Appa Meetings/Arcade launch plan.md".into()
             )
         ))]
     );
@@ -2142,7 +2142,7 @@ fn reveal_markdown_asks_for_the_exported_file_and_reveal_files_for_the_recording
         asked(&rt),
         [PlatformRequest::Meeting(MeetingRequest::Reveal(
             crate::meeting::RevealTarget::Folder(
-                "~/Library/Application Support/hex/meetings/preview-notes".into()
+                "~/Library/Application Support/appa/meetings/preview-notes".into()
             )
         ))]
     );
@@ -2164,7 +2164,7 @@ fn reveal_markdown_asks_for_the_exported_file_and_reveal_files_for_the_recording
         asked(&rt),
         [PlatformRequest::Meeting(MeetingRequest::Reveal(
             crate::meeting::RevealTarget::Folder(
-                "~/Library/Application Support/hex/meetings/preview-design".into()
+                "~/Library/Application Support/appa/meetings/preview-design".into()
             )
         ))]
     );
@@ -2234,9 +2234,9 @@ fn the_mac_first_run_asks_each_permission_then_practices() {
         rt.state.tour.as_ref().unwrap().flow.view().practice,
         Practice::Landed
     );
-    // Done leaves the game at any point; Start using Hex closes onboarding.
+    // Done leaves the game at any point; Start using Appa closes onboarding.
     tap(&mut rt, "done");
-    tap(&mut rt, "start-using-hex");
+    tap(&mut rt, "start-using-appa");
     assert!(rt.state.tour.is_none());
     assert!(rt.state.first_run.is_none());
 }
@@ -2252,12 +2252,12 @@ fn a_listener_that_will_not_start_relaunches_once_then_asks_to_reopen() {
     );
     assert_eq!(asked(&rt), [PlatformRequest::Relaunch]);
     let mut rt = runtime("mac-onboarding-reopen", true, PANE_SIZE);
-    tap(&mut rt, "reopen-hex");
+    tap(&mut rt, "reopen-appa");
     assert_eq!(asked(&rt), [PlatformRequest::Relaunch]);
 }
 
 #[test]
-fn a_grant_waiting_for_a_restart_makes_setup_restart_hex() {
+fn a_grant_waiting_for_a_restart_makes_setup_restart_appa() {
     let mut rt = runtime("mac-onboarding-restart", true, PANE_SIZE);
     assert_eq!(rt.state.tour.as_ref().unwrap().flow.step(), Step::Setup);
     tap(&mut rt, "restart");
@@ -2271,7 +2271,7 @@ fn a_refused_microphone_points_to_system_settings() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "Switch on Hex in System Settings")
+            .any(|text| text == "Switch on Appa in System Settings")
     );
     tap(&mut rt, "mic-pill-allow");
     assert_eq!(
@@ -2287,7 +2287,7 @@ fn windows_onboarding_asks_only_for_the_microphone_switch() {
     let mut rt = runtime("windows-onboarding-microphone", true, PANE_SIZE);
     let shown = texts(&rt);
     assert!(
-        shown.iter().any(|text| text == "Let Hex hear you"),
+        shown.iter().any(|text| text == "Let Appa hear you"),
         "{shown:?}"
     );
     assert!(rt.find("ax-row").is_none(), "no Accessibility on Windows");
@@ -2316,7 +2316,7 @@ fn stale_permissions_offer_fix_it_and_reset_entries_across_panes() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "An older Hex entry can keep this off")
+            .any(|text| text == "An older Appa entry can keep this off")
     );
     tap(&mut rt, "ax-pill-allow");
     assert_eq!(
@@ -2334,7 +2334,7 @@ fn stale_permissions_offer_fix_it_and_reset_entries_across_panes() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "An older Hex entry can keep this off")
+            .any(|text| text == "An older Appa entry can keep this off")
     );
     tap(&mut rt, "permission-accessibility-allow");
     assert_eq!(
@@ -2355,7 +2355,7 @@ fn stale_permissions_offer_fix_it_and_reset_entries_across_panes() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "An older Hex entry can keep this off")
+            .any(|text| text == "An older Appa entry can keep this off")
     );
     tap(&mut rt, "meeting-system-audio-allow");
     assert_eq!(
@@ -2376,11 +2376,11 @@ fn macos_27_3_stale_accessibility_restarts_once_then_resets() {
     rt.state.platform.accessibility_split = true;
     refresh(&mut rt);
     let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Restart Hex"));
+    assert!(shown.iter().any(|text| text == "Restart Appa"));
     assert!(
         shown
             .iter()
-            .any(|text| text == "Turns on when Hex restarts")
+            .any(|text| text == "Turns on when Appa restarts")
     );
     assert!(!shown.iter().any(|text| text == "Still grey? Fix it"));
     tap(&mut rt, "permission-accessibility-allow");
@@ -2397,7 +2397,7 @@ fn macos_27_3_stale_accessibility_restarts_once_then_resets() {
     refresh(&mut rt);
     let shown = texts(&rt);
     assert!(shown.iter().any(|text| text == "Still grey? Fix it"));
-    assert!(!shown.iter().any(|text| text == "Restart Hex"));
+    assert!(!shown.iter().any(|text| text == "Restart Appa"));
     tap(&mut rt, "permission-accessibility-allow");
     assert_eq!(
         asked(&rt),
@@ -2407,11 +2407,11 @@ fn macos_27_3_stale_accessibility_restarts_once_then_resets() {
     );
 
     // The reset clears the one-restart marker (host) and the person tries
-    // again, still untrusted: Restart Hex is offered once more.
+    // again, still untrusted: Restart Appa is offered once more.
     rt.state.platform.accessibility_restart_done = false;
     rt.state.platform.note_stale(PermissionKind::Accessibility);
     refresh(&mut rt);
-    assert!(texts(&rt).iter().any(|text| text == "Restart Hex"));
+    assert!(texts(&rt).iter().any(|text| text == "Restart Appa"));
     assert!(!texts(&rt).iter().any(|text| text == "Still grey? Fix it"));
 }
 
@@ -2439,7 +2439,7 @@ fn visible_untrusted_permission_rows_are_reported_for_legacy_cleanup() {
         [PermissionKind::SystemAudio]
     );
 
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     {
         let mut rt = runtime("mac-scrawl-permission", true, PANE_SIZE);
         refresh(&mut rt);
@@ -2498,7 +2498,7 @@ fn voice_filter_saves_the_mode_and_applies_the_tuning_live() {
     open_advanced(&mut rt, Pane::VoiceFilter);
     tap(&mut rt, "muted/apply");
     assert_eq!(
-        rt.state.settings.experimental.hex_microphone_mode,
+        rt.state.settings.experimental.appa_microphone_mode,
         VoiceFilterMode::Muted
     );
     assert!(matches!(
@@ -2518,7 +2518,7 @@ fn voice_filter_saves_the_mode_and_applies_the_tuning_live() {
 
 #[test]
 fn preview_each_effect_before_install_without_applying_it() {
-    use crate::audio::{hex_microphone::DemoPlaybackTrack, voice_filter::VoiceFilterMode};
+    use crate::audio::{appa_microphone::DemoPlaybackTrack, voice_filter::VoiceFilterMode};
     let mut rt = runtime("mac-voice-filter-driver-missing", false, PANE_SIZE);
     let tuning = rt.state.platform.tuning.clone();
     let saves = saved(&rt);
@@ -2529,7 +2529,7 @@ fn preview_each_effect_before_install_without_applying_it() {
     let expected: Vec<_> = VoiceFilterMode::ALL
         .into_iter()
         .map(|mode| {
-            PlatformRequest::HexMicrophoneDemo(platform::DemoRequest::Play(
+            PlatformRequest::AppaMicrophoneDemo(platform::DemoRequest::Play(
                 DemoPlaybackTrack::Effect(mode),
             ))
         })
@@ -2544,7 +2544,7 @@ fn voice_filter_setup_distinguishes_an_available_input_from_a_call() {
     let mut rt = runtime("mac-voice-filter", true, PANE_SIZE);
     rt.state
         .platform
-        .hex_microphone
+        .appa_microphone
         .as_mut()
         .unwrap()
         .mic_in_use = false;
@@ -2552,7 +2552,7 @@ fn voice_filter_setup_distinguishes_an_available_input_from_a_call() {
     assert!(
         texts(&rt)
             .iter()
-            .any(|s| s.contains("Select Hex Microphone"))
+            .any(|s| s.contains("Select Appa Microphone"))
     );
     assert!(!texts(&rt).iter().any(|s| s.contains("Slack")));
     let linux = runtime("voice-filter-unavailable", true, PANE_SIZE);
@@ -2621,14 +2621,14 @@ fn try_it_records_and_plays_through_the_host() {
     assert_eq!(
         asked(&rt),
         [
-            PlatformRequest::HexMicrophoneDemo(DemoRequest::Record),
-            PlatformRequest::HexMicrophoneDemo(DemoRequest::Play(
-                crate::audio::hex_microphone::DemoPlaybackTrack::Effect(
+            PlatformRequest::AppaMicrophoneDemo(DemoRequest::Record),
+            PlatformRequest::AppaMicrophoneDemo(DemoRequest::Play(
+                crate::audio::appa_microphone::DemoPlaybackTrack::Effect(
                     crate::audio::voice_filter::VoiceFilterMode::Robot
                 )
             )),
-            PlatformRequest::HexMicrophoneDemo(DemoRequest::SelectSource(
-                crate::audio::hex_microphone::DemoSourceKind::Recording
+            PlatformRequest::AppaMicrophoneDemo(DemoRequest::SelectSource(
+                crate::audio::appa_microphone::DemoSourceKind::Recording
             )),
         ]
     );
@@ -2636,7 +2636,7 @@ fn try_it_records_and_plays_through_the_host() {
     tap(&mut rt, "robot/play");
     assert_eq!(
         asked(&rt),
-        [PlatformRequest::HexMicrophoneDemo(
+        [PlatformRequest::AppaMicrophoneDemo(
             DemoRequest::StopPlayback
         )]
     );
@@ -2652,7 +2652,7 @@ fn hud_lab_and_activity_stay_out_of_the_window_sidebar() {
     assert!(rt.find("nav-activity").is_none());
     assert!(
         rt.find("nav-voice-filter").is_some(),
-        "Hex Microphone is on"
+        "Appa Microphone is on"
     );
     let rt = runtime("mac-hud-lab", true, PANE_SIZE);
     assert!(rt.find("nav-hud-lab").is_none());
@@ -2662,13 +2662,13 @@ fn hud_lab_and_activity_stay_out_of_the_window_sidebar() {
 #[test]
 fn voice_filter_shows_only_while_its_labs_toggle_is_on() {
     let mut rt = runtime("mac-settings", true, PANE_SIZE);
-    rt.state.settings.experimental.hex_microphone = false;
-    rt.state.platform.hex_microphone = None;
+    rt.state.settings.experimental.appa_microphone = false;
+    rt.state.platform.appa_microphone = None;
     refresh(&mut rt);
     assert!(rt.find("nav-voice-filter").is_none());
     open_labs(&mut rt);
     tap_lab(&mut rt, "lab-voice-filter");
-    assert!(rt.state.settings.experimental.hex_microphone);
+    assert!(rt.state.settings.experimental.appa_microphone);
     assert!(
         rt.find("nav-voice-filter").is_some(),
         "a top-level sidebar item"
@@ -2732,8 +2732,8 @@ fn hud_lab_picks_dot_scope_processing_placement_and_level() {
 #[test]
 fn labs_lists_every_toggle_off_by_default() {
     let mut rt = runtime("mac-production", true, (980.0, 2600.0));
-    rt.state.settings.experimental.hex_microphone = false;
-    rt.state.platform.hex_microphone = None;
+    rt.state.settings.experimental.appa_microphone = false;
+    rt.state.platform.appa_microphone = None;
     refresh(&mut rt);
     // Meetings stays in the sidebar while off on every OS, to offer itself.
     assert!(
@@ -2766,7 +2766,7 @@ fn labs_lists_every_toggle_off_by_default() {
     }
     let settings = &rt.state.settings;
     for (row, on) in [
-        ("lab-voice-filter", settings.experimental.hex_microphone),
+        ("lab-voice-filter", settings.experimental.appa_microphone),
         ("lab-live-text", settings.labs.live_text),
         ("lab-meeting-shortcut", settings.labs.meeting_shortcut),
         ("lab-vocabulary-files", settings.labs.vocabulary_files),
@@ -3032,10 +3032,10 @@ fn signature_shows_its_line_on_its_card_while_on() {
 
     // A valid draft saves, and an empty one saves too (it appends nothing).
     rt.update(|ui, _| {
-        ui.lab_store.signature = rune::TextEdit::new("Dax, from Hex".to_string());
+        ui.lab_store.signature = rune::TextEdit::new("Dax, from Appa".to_string());
     });
     rt.state.flush_drafts();
-    assert_eq!(rt.state.settings.labs.signature_text, "Dax, from Hex");
+    assert_eq!(rt.state.settings.labs.signature_text, "Dax, from Appa");
     refresh(&mut rt);
     assert!(rt.find("signature-text-error").is_none());
     rt.update(|ui, _| ui.lab_store.signature = rune::TextEdit::new(String::new()));
@@ -3535,8 +3535,8 @@ fn a_chosen_screenshots_folder_is_saved_and_says_why_a_chooser_failed() {
         .label
         .unwrap_or_default();
     assert_eq!(
-        shown, "~/Pictures/Hex",
-        "the default folder is ~/Pictures/Hex, never Desktop"
+        shown, "~/Pictures/Appa",
+        "the default folder is ~/Pictures/Appa, never Desktop"
     );
     let open_node = crate::rune_ui::accessibility_tests::node(&rt, "open-screenshot-folder");
     assert_eq!(open_node["role"], "button");
@@ -3552,7 +3552,7 @@ fn a_chosen_screenshots_folder_is_saved_and_says_why_a_chooser_failed() {
     assert!(open_rect[0] + open_rect[2] <= card[0] + card[2]);
 
     let home = crate::app_paths::home_dir().expect("a home folder");
-    let picked = home.join("Pictures/Hex Shots");
+    let picked = home.join("Pictures/Appa Shots");
     rt.update(|ui, _| {
         assert!(apply_chosen_folder(ui, Ok(Some(picked.clone()))));
     });
@@ -3560,7 +3560,7 @@ fn a_chosen_screenshots_folder_is_saved_and_says_why_a_chooser_failed() {
     assert_eq!(rt.state.settings.screenshots.folder, Some(picked.clone()));
     assert_eq!(
         element(&rt, "choose-screenshot-folder").label.as_deref(),
-        Some("~/Pictures/Hex Shots"),
+        Some("~/Pictures/Appa Shots"),
         "the card shows the folder it saves to, home-shortened"
     );
     assert!(rt.find("screenshot-folder-error").is_none());
@@ -3584,12 +3584,12 @@ fn a_chosen_screenshots_folder_is_saved_and_says_why_a_chooser_failed() {
     assert!(rt.find("screenshot-save-error").is_some(), "{shown}");
     assert!(shown.contains("~/Old Shots"), "{shown}");
     assert!(
-        !shown.contains("~/Pictures/Hex Shots: "),
+        !shown.contains("~/Pictures/Appa Shots: "),
         "the note names the folder that failed: {shown}"
     );
 
     // A pick that saves clears the note, and its own poll reports that.
-    let other = home.join("Pictures/Hex Shots 2");
+    let other = home.join("Pictures/Appa Shots 2");
     rt.update(|ui, _| {
         assert!(apply_chosen_folder(ui, Ok(Some(other.clone()))));
     });
@@ -3623,11 +3623,11 @@ fn open_screenshots_folder_creates_missing_folder_and_reports_errors() {
     use crate::rune_ui::labs::screenshots::apply_chosen_folder;
 
     let root = std::env::temp_dir().join(format!(
-        "hex-open-screenshots-folder-{}",
+        "appa-open-screenshots-folder-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
-    let target = root.join("Pictures").join("Hex");
+    let target = root.join("Pictures").join("Appa");
 
     let mut rt = runtime("mac-labs-screenshots", true, (860.0, 4000.0));
     let card = element(&rt, "lab-card-screenshots").rect;
@@ -3654,7 +3654,7 @@ fn open_screenshots_folder_creates_missing_folder_and_reports_errors() {
     // A file blocking the path surfaces the error note on the card.
     let blocked = root.join("blocked");
     std::fs::write(&blocked, b"file").unwrap();
-    let impossible = blocked.join("Hex");
+    let impossible = blocked.join("Appa");
     rt.update(|ui, _| {
         assert!(apply_chosen_folder(ui, Ok(Some(impossible))));
     });
@@ -3996,33 +3996,33 @@ fn a_managed_lock_holds_the_drop_transcribe_lab_off() {
 fn an_installed_driver_keeps_the_voice_filter_on() {
     let mut rt = runtime("mac-voice-filter", true, (980.0, 1400.0));
     assert!(fun_driver_installed(&rt));
-    rt.state.settings.experimental.hex_microphone = false;
+    rt.state.settings.experimental.appa_microphone = false;
     refresh(&mut rt);
     assert!(
         rt.find("nav-voice-filter").is_some(),
         "the driver keeps it in the sidebar"
     );
-    assert!(rt.find("fun-hex-microphone").is_some());
+    assert!(rt.find("fun-appa-microphone").is_some());
     tap(&mut rt, "uninstall");
     assert!(matches!(
         asked(&rt).last(),
-        Some(PlatformRequest::UninstallHexMicrophone)
+        Some(PlatformRequest::UninstallAppaMicrophone)
     ));
     open_labs(&mut rt);
     tap_lab(&mut rt, "lab-voice-filter");
     assert!(
-        !rt.state.settings.experimental.hex_microphone,
+        !rt.state.settings.experimental.appa_microphone,
         "the toggle is locked"
     );
     assert!(
         texts(&rt)
             .iter()
-            .any(|t| t.starts_with("On while the Hex Microphone driver is installed")),
+            .any(|t| t.starts_with("On while the Appa Microphone driver is installed")),
         "its card says why"
     );
     assert!(rt.find("nav-voice-filter").is_some());
 
-    if let Some(driver) = &mut rt.state.platform.hex_microphone {
+    if let Some(driver) = &mut rt.state.platform.appa_microphone {
         driver.driver_bundle_installed = false;
     }
     refresh(&mut rt);
@@ -4032,7 +4032,7 @@ fn an_installed_driver_keeps_the_voice_filter_on() {
     );
     tap_lab(&mut rt, "lab-voice-filter");
     assert!(
-        rt.state.settings.experimental.hex_microphone,
+        rt.state.settings.experimental.appa_microphone,
         "without the driver the toggle works"
     );
 }
@@ -4047,15 +4047,15 @@ fn a_stable_build_offers_only_uninstall_for_an_installed_driver() {
         rt.find("nav-voice-filter").is_some(),
         "the driver keeps its pane"
     );
-    assert!(rt.find("hex-mic-driver").is_some());
+    assert!(rt.find("appa-mic-driver").is_some());
     assert!(rt.find("fun-mode").is_none(), "but no filter to tune");
     assert!(rt.find("fun-try-it").is_none());
     tap(&mut rt, "uninstall");
     assert!(matches!(
         asked(&rt).last(),
-        Some(PlatformRequest::UninstallHexMicrophone)
+        Some(PlatformRequest::UninstallAppaMicrophone)
     ));
-    if let Some(driver) = &mut rt.state.platform.hex_microphone {
+    if let Some(driver) = &mut rt.state.platform.appa_microphone {
         driver.driver_bundle_installed = false;
     }
     refresh(&mut rt);
@@ -4069,7 +4069,7 @@ fn a_stable_build_offers_only_uninstall_for_an_installed_driver() {
 fn a_stable_build_has_no_dev_only_labs() {
     let _stable = crate::dev_build::pretend_stable();
     let mut rt = runtime("mac-settings", true, (980.0, 4000.0));
-    rt.state.settings.experimental.hex_microphone = true;
+    rt.state.settings.experimental.appa_microphone = true;
     refresh(&mut rt);
     open_labs(&mut rt);
     unfold_labs(&mut rt);
@@ -4080,7 +4080,7 @@ fn a_stable_build_has_no_dev_only_labs() {
 fn fun_driver_installed(rt: &rune::Runtime<Ui>) -> bool {
     rt.state
         .platform
-        .hex_microphone
+        .appa_microphone
         .as_ref()
         .is_some_and(|status| status.driver_bundle_installed)
 }

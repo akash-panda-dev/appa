@@ -1,4 +1,4 @@
-//! The keys the capsule takes from Hex's tap, and what the capture shortcut
+//! The keys the capsule takes from Appa's tap, and what the capture shortcut
 //! does over a finished capsule that shows Paste.
 use super::*;
 
@@ -15,7 +15,7 @@ impl Flow {
         self.shortcut_pastes = on;
     }
 
-    /// The keys the capsule takes from Hex's tap: the picker's, or, with
+    /// The keys the capsule takes from Appa's tap: the picker's, or, with
     /// Labs › Shortcut pastes a capture, the shortcut that presses Paste.
     pub(crate) fn keys(&self) -> Option<crate::capture_host::CapsuleKeys> {
         use crate::capture_host::CapsuleKeys;

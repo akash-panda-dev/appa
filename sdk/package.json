@@ -1,5 +1,5 @@
 {
-  "name": "hex-sdk-workspace",
+  "name": "appa-sdk-workspace",
   "private": true,
   "workspaces": [
     "typescript",

@@ -1,4 +1,4 @@
-//! Keeps Hex's annotation folder from growing forever.
+//! Keeps Appa's annotation folder from growing forever.
 //!
 //! A bundle's prompt (summary, manifest, WebP or legacy PNG sheet, `frames/`) is small;
 //! its video, audio and full-size frames are nearly all of its size. After `mediaDays` the heavy
@@ -23,7 +23,7 @@ pub const PINNED: &str = ".pinned";
 /// Written when the heavy media went to the Trash: when, and after how many days.
 pub const MEDIA_CLEANED: &str = ".media-cleaned";
 /// Where media waits, beside the bundles, while it moves to the Trash.
-const STAGING: &str = ".hex-annotation-staging";
+const STAGING: &str = ".appa-annotation-staging";
 
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 /// Made from the heavy media (`zoom` sheets and frame ranges), so it goes with it.
@@ -108,7 +108,7 @@ pub struct Shrunk {
 static BUSY: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 static RECORDING: AtomicUsize = AtomicUsize::new(0);
 
-/// Holds a bundle out of cleanup while Hex works on it.
+/// Holds a bundle out of cleanup while Appa works on it.
 pub struct Claim(PathBuf);
 
 /// Claims `dir` unless something else already has.
@@ -202,7 +202,7 @@ fn plan_packages(captures: &Path, policy: &Policy, now: SystemTime) -> Vec<Actio
         if dir.join(PINNED).exists() || is_claimed(&dir) {
             continue;
         }
-        // Neither the directory's age nor a partial/future manifest gives Hex ownership.
+        // Neither the directory's age nor a partial/future manifest gives Appa ownership.
         let Ok(manifest) = crate::bundle::read_manifest(&dir) else {
             continue;
         };
@@ -450,7 +450,7 @@ pub fn apply(actions: &[Action], policy: &Policy, trasher: Trasher) -> Report {
     report
 }
 
-/// Hex never consumes the legacy staging area, loose files, or `.scrawl`
+/// Appa never consumes the legacy staging area, loose files, or `.scrawl`
 /// bundles in a shared root. A full, supported manifest is required.
 pub fn clean_annotations(root: &Path, policy: &Policy, trash: Trasher) -> Report {
     let now = SystemTime::now();
@@ -469,7 +469,7 @@ pub fn missing_media_reason(dir: &Path) -> Option<String> {
     Some(if days > 0 {
         format!(
             "The bundle's video was cleaned up after {days} days and is in the Trash \
-             (Hex Settings › Annotate sets how long video is kept)"
+             (Appa Settings › Annotate sets how long video is kept)"
         )
     } else {
         "The bundle's video was cleaned up and is in the Trash".to_owned()
@@ -528,15 +528,15 @@ mod tests {
     }
 
     #[test]
-    fn hex_annotation_retention_never_claims_a_legacy_partial_or_future_package() {
-        let tmp = TempDir::new("hex-owners");
+    fn appa_annotation_retention_never_claims_a_legacy_partial_or_future_package() {
+        let tmp = TempDir::new("appa-owners");
         let b: crate::model::ScrawlBundle = serde_json::from_slice(include_bytes!(
             "../../../tests/fixtures/annotations/marked-v1.json"
         ))
         .unwrap();
-        let new = tmp.0.join("own.hexannotation");
-        let future = tmp.0.join("future.hexannotation");
-        let partial = tmp.0.join("partial.hexannotation");
+        let new = tmp.0.join("own.appaannotation");
+        let future = tmp.0.join("future.appaannotation");
+        let partial = tmp.0.join("partial.appaannotation");
         let old = tmp.0.join("old.scrawl");
         for dir in [&new, &future, &partial, &old] {
             std::fs::create_dir(dir).unwrap();

@@ -131,7 +131,7 @@ fn core_ml(
 ) -> Result<Vec<Vec<f32>>, String> {
     use std::ffi::{c_char, c_void};
     unsafe extern "C" {
-        fn hex_cleanup_tagger_v3_run(
+        fn appa_cleanup_tagger_v3_run(
             model: *mut c_void,
             ids: *const i32,
             length: i32,
@@ -152,7 +152,7 @@ fn core_ml(
     // SAFETY: each destination owns T*width writable floats for the duration
     // of the call; ids has T integers and model stays retained while borrowed.
     let ok = unsafe {
-        hex_cleanup_tagger_v3_run(
+        appa_cleanup_tagger_v3_run(
             model.as_ptr(),
             ids.as_ptr(),
             n,

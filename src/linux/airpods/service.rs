@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use color_eyre::eyre::{Result, eyre};
 
-use crate::audio::hex_microphone::{CaptureFeed, CaptureFeedSwitch, capture_feed};
+use crate::audio::appa_microphone::{CaptureFeed, CaptureFeedSwitch, capture_feed};
 use crate::audio::{CaptureInstant, StreamError};
 
 use super::TargetDevice;
@@ -42,7 +42,7 @@ pub(crate) struct StartedDoapStream {
     pub stream: AirPodsDoapStream,
     pub chunks: Receiver<(Vec<f32>, CaptureInstant)>,
     pub stream_errors: Receiver<StreamError>,
-    pub hex_microphone: CaptureFeedSwitch,
+    pub appa_microphone: CaptureFeedSwitch,
 }
 
 pub(crate) struct AirPodsDoapStream {
@@ -189,7 +189,7 @@ impl AirPodsService {
         let id = self.next_stream_id.fetch_add(1, Ordering::Relaxed);
         let (chunk_tx, chunks) = mpsc::channel();
         let (err_tx, stream_errors) = mpsc::sync_channel(1);
-        let (feed, hex_microphone) = capture_feed(SAMPLE_RATE);
+        let (feed, appa_microphone) = capture_feed(SAMPLE_RATE);
         self.commands
             .send(Command::OpenStream {
                 id,
@@ -207,7 +207,7 @@ impl AirPodsService {
             },
             chunks,
             stream_errors,
-            hex_microphone,
+            appa_microphone,
         })
     }
 

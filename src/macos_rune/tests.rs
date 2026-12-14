@@ -43,10 +43,10 @@ fn runtime_backs_off_tick_interval_when_idle() {
     assert!(fixture.runtime.tick_interval(false) >= Duration::from_secs(1));
 }
 
-/// ⌘Tab back to Hex opens its closed window (#1298), but never for a
-/// menu-bar-only Hex, an overlay that took the keyboard, or an open window.
+/// ⌘Tab back to Appa opens its closed window (#1298), but never for a
+/// menu-bar-only Appa, an overlay that took the keyboard, or an open window.
 #[test]
-fn switching_to_hex_opens_its_closed_window() {
+fn switching_to_appa_opens_its_closed_window() {
     assert!(reopen_on_activation(true, false, false));
     assert!(!reopen_on_activation(false, false, false));
     assert!(!reopen_on_activation(true, true, false));
@@ -54,8 +54,8 @@ fn switching_to_hex_opens_its_closed_window() {
 }
 
 /// Setup or a missing menu-bar item always opens the window; otherwise a
-/// shown Dock icon opens it unless macOS started Hex at login (#1321), and a
-/// hidden one never does. `hex app --hidden` opens it only without the
+/// shown Dock icon opens it unless macOS started Appa at login (#1321), and a
+/// hidden one never does. `appa app --hidden` opens it only without the
 /// menu-bar item.
 #[test]
 fn login_item_launch_starts_without_the_window() {
@@ -99,7 +99,7 @@ fn login_item_launch_starts_without_the_window() {
 
 /// Labs > Start in the menu bar keeps a set-up launch windowless even with
 /// the Dock icon shown, and still opens the window before setup and the
-/// first-run tour, where there is nothing else to open Hex from.
+/// first-run tour, where there is nothing else to open Appa from.
 #[test]
 fn start_in_menu_bar_keeps_a_set_up_launch_windowless() {
     for show_dock_icon in [false, true] {
@@ -338,7 +338,7 @@ fn a_modes_speech_choice_switches_when_its_app_comes_to_the_front() {
 }
 
 #[test]
-fn hexs_own_window_applies_nothing_and_an_edit_waits_for_another_app() {
+fn appas_own_window_applies_nothing_and_an_edit_waits_for_another_app() {
     let mut settings = AppSettings::default();
     settings.labs.app_model_switching = true;
     settings.dictation_processing.default_mode.speech = Some(KeyboardModelChoice {
@@ -346,13 +346,13 @@ fn hexs_own_window_applies_nothing_and_an_edit_waits_for_another_app() {
         language: "es".into(),
     });
     let mut fixture = Fixture::new(settings);
-    // Hex's own window names no mode, even though Global matches every app.
+    // Appa's own window names no mode, even though Global matches every app.
     fixture.app(None, true);
     assert!(
         fixture.started.try_recv().is_err(),
-        "Hex's own window switched the model"
+        "Appa's own window switched the model"
     );
-    // Editing Global while Hex is in front changes nothing yet.
+    // Editing Global while Appa is in front changes nothing yet.
     fixture
         .runtime
         .settings
@@ -380,7 +380,7 @@ fn hexs_own_window_applies_nothing_and_an_edit_waits_for_another_app() {
 }
 
 #[test]
-fn hex_model_use_with_the_current_model_and_language_loads_nothing_when_its_file_is_missing() {
+fn appa_model_use_with_the_current_model_and_language_loads_nothing_when_its_file_is_missing() {
     let mut fixture = Fixture::new(AppSettings::default());
     let same = fixture.runtime.settings.transcription.clone();
     fixture.runtime.handle(Request::UseInstalledSelection(same));

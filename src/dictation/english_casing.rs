@@ -861,7 +861,7 @@ mod tests {
             "Test the client. gRPC and eBay work.",
             "Inspect foo.rs bar and baz.ts qux.",
             "Done. foo.rs is clean.",
-            "Done. anoma.ly/hex is live.",
+            "Done. anoma.ly/appa is live.",
             "Done. https://a.b/c works.",
             "Done. v2.3 shipped.",
             "Done. --flag works.",

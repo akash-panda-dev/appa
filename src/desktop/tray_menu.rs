@@ -1,7 +1,7 @@
 //! What the tray menu offers: the downloaded models the macOS menu bar and
 //! the Linux and Windows trays list, and the tray menu those two share
-//! (status, Show Hex, Paste last dictation, the meeting items, the model
-//! picker, Enable / Disable Hex, Quit Hex). Each tray maps a picked [`TrayCommand`]
+//! (status, Show Appa, Paste last dictation, the meeting items, the model
+//! picker, Enable / Disable Appa, Quit Appa). Each tray maps a picked [`TrayCommand`]
 //! onto its own runtime.
 
 use crate::app_settings::AppSettings;
@@ -135,11 +135,11 @@ mod tray {
 
         pub(crate) fn tooltip(&self) -> &'static str {
             if self.recording() {
-                tr("Hex Dictation: recording")
+                tr("Appa Dictation: recording")
             } else if self.transcribing() {
-                tr("Hex Dictation: transcribing")
+                tr("Appa Dictation: transcribing")
             } else {
-                tr("Hex Dictation")
+                tr("Appa Dictation")
             }
         }
 
@@ -157,7 +157,7 @@ mod tray {
                 menu.push(TrayItem::action("status", status).enabled(false));
                 menu.push(TrayItem::Separator);
             }
-            menu.push(TrayItem::action("show", tr("Show Hex")));
+            menu.push(TrayItem::action("show", tr("Show Appa")));
             menu.push(
                 TrayItem::action("paste-last", tr("Paste last dictation")).enabled(self.listening),
             );
@@ -209,8 +209,8 @@ mod tray {
                 ));
             }
             menu.push(TrayItem::Separator);
-            menu.push(TrayItem::action("toggle", tr("Enable / Disable Hex")));
-            menu.push(TrayItem::action("quit", tr("Quit Hex")));
+            menu.push(TrayItem::action("toggle", tr("Enable / Disable Appa")));
+            menu.push(TrayItem::action("quit", tr("Quit Appa")));
             menu
         }
     }
@@ -318,7 +318,7 @@ mod tests {
             Some(TrayCommand::PasteLast)
         );
         assert_eq!(TrayCommand::from_id("status"), None);
-        assert_eq!(view.tooltip(), "Hex Dictation: recording");
+        assert_eq!(view.tooltip(), "Appa Dictation: recording");
         // Meetings on adds its items after Paste last dictation.
         let meeting = TrayView {
             meetings: Some(MeetingTray::Recording),
@@ -394,6 +394,6 @@ mod tests {
             assert!(!enabled.contains(&meeting_id(disabled)));
         }
         let stopped = TrayView::new(false, Some(VoiceState::Dictating), Vec::new());
-        assert_eq!(stopped.tooltip(), "Hex Dictation");
+        assert_eq!(stopped.tooltip(), "Appa Dictation");
     }
 }

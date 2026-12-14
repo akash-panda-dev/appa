@@ -723,51 +723,51 @@ mod tests {
         include_str!("../rune_ui/output.rs"),
         include_str!("../rune_ui/screenshot_thumbnail.rs"),
         include_str!("../rune_ui/screenshot_thumbnail/files.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/screenshot_thumbnail/card.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/screenshot_thumbnail/trash_zone.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/captures.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/screenshot_thumbnail/editor.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/screenshot_thumbnail/editor/layers.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/screenshot_thumbnail/editor/view.rs"),
         include_str!("../screenshots.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../screenshots/toolbar.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../screenshots/unified.rs"),
         include_str!("../rune_ui/picker.rs"),
         include_str!("../rune_ui/picker/compare.rs"),
         include_str!("../rune_ui/picker/facts.rs"),
         include_str!("../rune_ui/picker/list.rs"),
         include_str!("../rune_ui/platform_settings.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/scrawl.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/mod.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/flow.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/flow/step.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/flow/done.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/flow/press.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/flow/words.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/surface.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/view.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/picker.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/picker/unified.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/toolbar.rs"),
         include_str!("../rune_ui/settings.rs"),
         include_str!("../rune_ui/sidebar.rs"),

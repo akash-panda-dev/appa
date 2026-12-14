@@ -1,6 +1,6 @@
-//! The Hex mark: a thin single-hexagon outline matching Round 3 of the icon
-//! (`t573`, Hairline), built from one swappable [`HexGlyphSpec`], and the
-//! full three-hexagon logo `"Hex is ready"` builds.
+//! The Appa mark: a thin single-hexagon outline matching Round 3 of the icon
+//! (`t573`, Hairline), built from one swappable [`AppaGlyphSpec`], and the
+//! full three-hexagon logo `"Appa is ready"` builds.
 
 use rune::{El, LineCap, Shape, canvas};
 
@@ -9,14 +9,14 @@ use super::super::controls::Paint;
 type Point = [f32; 2];
 
 #[derive(Clone, Copy)]
-pub(crate) struct HexGlyphSpec {
+pub(crate) struct AppaGlyphSpec {
     pub(crate) vertices: [Point; 6],
     pub(crate) stroke_16: f32,
     pub(crate) stroke_max: f32,
     pub(crate) corner_radius: f32,
 }
 
-pub(crate) const HAIRLINE: HexGlyphSpec = HexGlyphSpec {
+pub(crate) const HAIRLINE: AppaGlyphSpec = AppaGlyphSpec {
     vertices: [
         [0.0, -0.88],
         [0.7621, -0.44],
@@ -31,7 +31,7 @@ pub(crate) const HAIRLINE: HexGlyphSpec = HexGlyphSpec {
 };
 
 #[allow(dead_code)]
-pub(crate) const SOFT_NUT: HexGlyphSpec = HexGlyphSpec {
+pub(crate) const SOFT_NUT: AppaGlyphSpec = AppaGlyphSpec {
     vertices: HAIRLINE.vertices,
     stroke_16: 1.5,
     stroke_max: 2.8,
@@ -39,7 +39,7 @@ pub(crate) const SOFT_NUT: HexGlyphSpec = HexGlyphSpec {
 };
 
 #[allow(dead_code)]
-pub(crate) const FLAT_TOP: HexGlyphSpec = HexGlyphSpec {
+pub(crate) const FLAT_TOP: AppaGlyphSpec = AppaGlyphSpec {
     vertices: [
         [-0.44, -0.7621],
         [0.44, -0.7621],
@@ -53,9 +53,9 @@ pub(crate) const FLAT_TOP: HexGlyphSpec = HexGlyphSpec {
     corner_radius: 0.06,
 };
 
-pub(crate) const ACTIVE_GLYPH: HexGlyphSpec = HAIRLINE;
+pub(crate) const ACTIVE_GLYPH: AppaGlyphSpec = HAIRLINE;
 
-impl HexGlyphSpec {
+impl AppaGlyphSpec {
     pub(crate) fn stroke_width(self, size: f32) -> f32 {
         let t = ((size - 16.0) / 120.0).clamp(0.0, 1.0);
         self.stroke_16 + (self.stroke_max - self.stroke_16) * t
@@ -144,14 +144,14 @@ fn disc_points(centre: Point, radius: f32) -> Vec<Point> {
         .collect()
 }
 
-pub(crate) fn hex_meter(p: Paint, key: &str, size: f32, progress: f32, closed: f32) -> El {
+pub(crate) fn appa_meter(p: Paint, key: &str, size: f32, progress: f32, closed: f32) -> El {
     canvas(meter_shape(p, size, progress, closed))
         .key(key)
         .size(size, size)
         .label(format!("{}%", (progress.clamp(0.0, 1.0) * 100.0).round()))
 }
 
-/// When each of the logo's hexagons lands on `"Hex is ready"`, outside in,
+/// When each of the logo's hexagons lands on `"Appa is ready"`, outside in,
 /// in seconds after the page appears; each sounds one rising note.
 pub(crate) const BUILD_AT: [f64; 3] = [0.0, 0.15, 0.30];
 /// When the last hexagon has settled.
@@ -213,12 +213,12 @@ fn rounded_hex(centre: Point, radius: f32, corner: f32) -> Vec<Point> {
     pts
 }
 
-/// The Hex logo for `"Hex is ready"`, built outside in `age` seconds after
+/// The Appa logo for `"Appa is ready"`, built outside in `age` seconds after
 /// the page appears: the outline, the middle line, then the filled centre,
 /// each springing in from just beyond its place. `handed`: the outline
 /// arrives from the download pill already drawn. Reduced Motion shows it
 /// built.
-pub(crate) fn hex_logo(
+pub(crate) fn appa_logo(
     p: Paint,
     key: &str,
     size: f32,
@@ -254,7 +254,7 @@ pub(crate) fn hex_logo(
         let core = rounded_hex(centre, INNER * half * scale, line * 0.75);
         shape = shape.fill(core, p.text().alpha(shown));
     }
-    canvas(shape).key(key).size(total, total).label("Hex")
+    canvas(shape).key(key).size(total, total).label("Appa")
 }
 
 fn meter_shape(p: Paint, size: f32, progress: f32, closed: f32) -> Shape {

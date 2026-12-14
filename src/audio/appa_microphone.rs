@@ -9,14 +9,14 @@ use std::time::Duration;
 use std::time::Instant;
 
 use crate::audio::voice_filter::{
-    DictationSpan, HexMicEngine, ModeSpec, StageSpec, VoiceFilterMode,
+    AppaMicEngine, DictationSpan, ModeSpec, StageSpec, VoiceFilterMode,
 };
 
-const HEX_MICROPHONE_NAME: &str = "Hex Microphone";
-const HEX_MICROPHONE_UID: &str = "anomaly.hex.microphone";
-const HEX_MICROPHONE_SINK_NAME: &str = "Hex Microphone (Internal Sink)";
-const HEX_MICROPHONE_SINK_UID: &str = "anomaly.hex.microphone.sink";
-const HEX_MICROPHONE_SAMPLE_RATE: u32 = 48_000;
+const APPA_MICROPHONE_NAME: &str = "Appa Microphone";
+const APPA_MICROPHONE_UID: &str = "io.github.akashpandadev.appa.microphone";
+const APPA_MICROPHONE_SINK_NAME: &str = "Appa Microphone (Internal Sink)";
+const APPA_MICROPHONE_SINK_UID: &str = "io.github.akashpandadev.appa.microphone.sink";
+const APPA_MICROPHONE_SAMPLE_RATE: u32 = 48_000;
 
 /// Capacity of the lock-free capture-to-sink ring buffer in 48 kHz mono samples (~341 ms).
 const RING_CAPACITY: usize = 16_384;
@@ -30,15 +30,15 @@ const MAX_PRODUCER_BURST_FRAMES: usize = RING_CAPACITY / 4;
 /// coalesced callback widens the latency cap for about a second, not for good.
 const BURST_DECAY_CALLBACKS: usize = 32;
 
-pub fn is_hex_virtual_device_name(name: &str) -> bool {
+pub fn is_appa_virtual_device_name(name: &str) -> bool {
     let trimmed = name.trim();
-    trimmed.eq_ignore_ascii_case(HEX_MICROPHONE_NAME)
-        || trimmed.eq_ignore_ascii_case(HEX_MICROPHONE_SINK_NAME)
-        || trimmed.to_ascii_lowercase().starts_with("hex microphone")
+    trimmed.eq_ignore_ascii_case(APPA_MICROPHONE_NAME)
+        || trimmed.eq_ignore_ascii_case(APPA_MICROPHONE_SINK_NAME)
+        || trimmed.to_ascii_lowercase().starts_with("appa microphone")
 }
 
 /// Lock-free single-producer single-consumer ring buffer for real-time audio handoff.
-struct HexMicRingBuffer {
+struct AppaMicRingBuffer {
     buffer: [UnsafeCell<f32>; RING_CAPACITY],
     write_pos: AtomicUsize,
     read_pos: AtomicUsize,
@@ -48,9 +48,9 @@ struct HexMicRingBuffer {
     producer_burst: AtomicUsize,
 }
 
-unsafe impl Sync for HexMicRingBuffer {}
+unsafe impl Sync for AppaMicRingBuffer {}
 
-impl HexMicRingBuffer {
+impl AppaMicRingBuffer {
     const fn new() -> Self {
         Self {
             buffer: [const { UnsafeCell::new(0.0) }; RING_CAPACITY],
@@ -175,12 +175,12 @@ impl HexMicRingBuffer {
     }
 }
 
-static CAPTURE_RING: HexMicRingBuffer = HexMicRingBuffer::new();
+static CAPTURE_RING: AppaMicRingBuffer = AppaMicRingBuffer::new();
 static SINK_STREAMING: AtomicBool = AtomicBool::new(false);
 static SUPERVISOR_STARTED: AtomicBool = AtomicBool::new(false);
 static SERVICE_HOSTED: AtomicBool = AtomicBool::new(false);
 static PENDING_ENGINE_SWAP: AtomicBool = AtomicBool::new(false);
-static PENDING_ENGINE: OnceLock<Mutex<Option<HexMicEngine>>> = OnceLock::new();
+static PENDING_ENGINE: OnceLock<Mutex<Option<AppaMicEngine>>> = OnceLock::new();
 
 // Tunable per-mode parameters for the live engine and Voice Filter pane sliders.
 #[derive(Debug, Clone, PartialEq)]
@@ -279,9 +279,9 @@ impl TunedFilterConfig {
         spec
     }
 
-    fn build_engine(&self) -> HexMicEngine {
+    fn build_engine(&self) -> AppaMicEngine {
         let spec = self.build_mode_spec();
-        let mut engine = HexMicEngine::new(f64::from(HEX_MICROPHONE_SAMPLE_RATE), &spec);
+        let mut engine = AppaMicEngine::new(f64::from(APPA_MICROPHONE_SAMPLE_RATE), &spec);
         engine.set_strength(f64::from(self.strength));
         engine
     }
@@ -293,7 +293,7 @@ fn tuned_config_lock() -> &'static Mutex<TunedFilterConfig> {
     TUNED_CONFIG.get_or_init(|| Mutex::new(TunedFilterConfig::default()))
 }
 
-fn pending_engine_lock() -> &'static Mutex<Option<HexMicEngine>> {
+fn pending_engine_lock() -> &'static Mutex<Option<AppaMicEngine>> {
     PENDING_ENGINE.get_or_init(|| Mutex::new(None))
 }
 
@@ -327,7 +327,7 @@ pub fn sync_from_settings(mode: VoiceFilterMode, comfort_noise: bool, strength: 
         cfg.comfort_noise = comfort_noise;
         cfg.strength = strength.clamp(0.0, 1.0);
     });
-    if crate::app_settings::hex_microphone_enabled() {
+    if crate::app_settings::appa_microphone_enabled() {
         ensure_service_started();
     }
 }
@@ -366,11 +366,11 @@ impl Drop for Dictation {
     }
 }
 
-/// Fills `out` with the next Hex Microphone audio, from the sink's
+/// Fills `out` with the next Appa Microphone audio, from the sink's
 /// real-time callback: adopts a retuned engine, follows the dictation, and
 /// filters the microphone audio queued in the ring.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn render(engine: &mut HexMicEngine, out: &mut [f32]) {
+fn render(engine: &mut AppaMicEngine, out: &mut [f32]) {
     if PENDING_ENGINE_SWAP.load(Ordering::Acquire)
         && let Ok(mut guard) = pending_engine_lock().try_lock()
     {
@@ -385,7 +385,7 @@ fn render(engine: &mut HexMicEngine, out: &mut [f32]) {
     engine.process_in_place(out);
 }
 
-/// One microphone stream's connection to Hex Microphone. Every capture stream
+/// One microphone stream's connection to Appa Microphone. Every capture stream
 /// has one, but only the dictation listener's current stream switches it on
 /// (`CaptureFeedSwitch`): the ring has a single producer, and a second stream
 /// on the same microphone, such as a meeting recording's, would interleave a
@@ -418,7 +418,7 @@ pub fn capture_feed(sample_rate: u32) -> (CaptureFeed, CaptureFeedSwitch) {
     let enabled = Arc::new(AtomicBool::new(false));
     let feed = CaptureFeed {
         enabled: enabled.clone(),
-        resampler: (sample_rate != HEX_MICROPHONE_SAMPLE_RATE && sample_rate > 0)
+        resampler: (sample_rate != APPA_MICROPHONE_SAMPLE_RATE && sample_rate > 0)
             .then(|| LinearResampler::new(sample_rate)),
         burst: 0,
     };
@@ -437,7 +437,7 @@ impl CaptureFeed {
         );
     }
 
-    fn push_to(&mut self, ring: Option<&HexMicRingBuffer>, demo: bool, samples: &[f32]) {
+    fn push_to(&mut self, ring: Option<&AppaMicRingBuffer>, demo: bool, samples: &[f32]) {
         if samples.is_empty() || !self.enabled.load(Ordering::Acquire) || (ring.is_none() && !demo)
         {
             if let Some(resampler) = &mut self.resampler {
@@ -487,7 +487,7 @@ struct LinearResampler {
 impl LinearResampler {
     fn new(sample_rate: u32) -> Self {
         Self {
-            step: f64::from(sample_rate) / f64::from(HEX_MICROPHONE_SAMPLE_RATE),
+            step: f64::from(sample_rate) / f64::from(APPA_MICROPHONE_SAMPLE_RATE),
             position: 0.0,
             previous: 0.0,
             primed: false,
@@ -543,12 +543,13 @@ impl LinearResampler {
 
 // ── Status, Bundled Driver Discovery, and Privileged Install/Uninstall ──────
 
-const INSTALLED_DRIVER_PATH: &str = "/Library/Audio/Plug-Ins/HAL/HexMicrophone.driver";
-const EXPECTED_DRIVER_BUNDLE_ID: &str = "anomaly.hex.microphone.driver";
-/// A Developer ID application from Anomaly's team (`5NZ4Q7NXJ4`) named
-/// `anomaly.hex.microphone.driver`, minus `notarized`, since notarization
+const INSTALLED_DRIVER_PATH: &str = "/Library/Audio/Plug-Ins/HAL/AppaMicrophone.driver";
+const EXPECTED_DRIVER_BUNDLE_ID: &str = "io.github.akashpandadev.appa.microphone.driver";
+/// A Developer ID application from the release signing team (`5NZ4Q7NXJ4`,
+/// upstream's; put your own team ID in the file before shipping signed builds) named
+/// `io.github.akashpandadev.appa.microphone.driver`, minus `notarized`, since notarization
 /// is the app's and a nested plug-in has no ticket of its own. The release build
-/// signs the driver with the same identity it signs `Hex.app` with.
+/// signs the driver with the same identity it signs `Appa.app` with.
 const DRIVER_REQUIREMENT: &str = include_str!("../../app/driver-requirement.txt");
 
 /// Fixed AppleScript for driver installation. Nothing from the machine is
@@ -567,15 +568,15 @@ const INSTALL_DRIVER_APPLESCRIPT: &str = r#"on run argv
     set srcPath to quoted form of (item 1 of argv)
     set requirement to quoted form of (item 2 of argv)
     set dstDir to "'/Library/Audio/Plug-Ins/HAL'"
-    set dstPath to "'/Library/Audio/Plug-Ins/HAL/HexMicrophone.driver'"
-    set tmpPath to "'/Library/Audio/Plug-Ins/HAL/.HexMicrophone.driver.staging'"
-    do shell script "/bin/mkdir -p " & dstDir & " && /bin/rm -rf " & tmpPath & " && if [ -d " & srcPath & " ] && [ ! -L " & srcPath & " ]; then :; else echo 'The bundled driver is not a directory' 1>&2; exit 1; fi && /usr/bin/ditto --noacl --noqtn " & srcPath & " " & tmpPath & " && /usr/sbin/chown -R root:wheel " & tmpPath & " && /bin/chmod -R u+rwX,go+rX,go-w " & tmpPath & " && if [ -n " & requirement & " ]; then /usr/bin/codesign --verify --deep --strict -R=" & requirement & " " & tmpPath & " || { echo \"The driver is not signed by Anomaly's Developer ID\" 1>&2; /bin/rm -rf " & tmpPath & "; exit 1; }; fi && /bin/rm -rf " & dstPath & " && /bin/mv " & tmpPath & " " & dstPath & " && (/bin/launchctl kickstart -k system/com.apple.audio.coreaudiod || /usr/bin/killall coreaudiod)" with administrator privileges
+    set dstPath to "'/Library/Audio/Plug-Ins/HAL/AppaMicrophone.driver'"
+    set tmpPath to "'/Library/Audio/Plug-Ins/HAL/.AppaMicrophone.driver.staging'"
+    do shell script "/bin/mkdir -p " & dstDir & " && /bin/rm -rf " & tmpPath & " && if [ -d " & srcPath & " ] && [ ! -L " & srcPath & " ]; then :; else echo 'The bundled driver is not a directory' 1>&2; exit 1; fi && /usr/bin/ditto --noacl --noqtn " & srcPath & " " & tmpPath & " && /usr/sbin/chown -R root:wheel " & tmpPath & " && /bin/chmod -R u+rwX,go+rX,go-w " & tmpPath & " && if [ -n " & requirement & " ]; then /usr/bin/codesign --verify --deep --strict -R=" & requirement & " " & tmpPath & " || { echo \"The driver is not signed by the release Developer ID\" 1>&2; /bin/rm -rf " & tmpPath & "; exit 1; }; fi && /bin/rm -rf " & dstPath & " && /bin/mv " & tmpPath & " " & dstPath & " && (/bin/launchctl kickstart -k system/com.apple.audio.coreaudiod || /usr/bin/killall coreaudiod)" with administrator privileges
 end run"#;
 
 /// Fixed AppleScript for driver removal. Takes no arguments and touches only
-/// `/Library/Audio/Plug-Ins/HAL/HexMicrophone.driver`.
+/// `/Library/Audio/Plug-Ins/HAL/AppaMicrophone.driver`.
 #[cfg(target_os = "macos")]
-const UNINSTALL_DRIVER_APPLESCRIPT: &str = r#"do shell script "/bin/rm -rf '/Library/Audio/Plug-Ins/HAL/HexMicrophone.driver' '/Library/Audio/Plug-Ins/HAL/.HexMicrophone.driver.staging' && (/bin/launchctl kickstart -k system/com.apple.audio.coreaudiod || /usr/bin/killall coreaudiod)" with administrator privileges"#;
+const UNINSTALL_DRIVER_APPLESCRIPT: &str = r#"do shell script "/bin/rm -rf '/Library/Audio/Plug-Ins/HAL/AppaMicrophone.driver' '/Library/Audio/Plug-Ins/HAL/.AppaMicrophone.driver.staging' && (/bin/launchctl kickstart -k system/com.apple.audio.coreaudiod || /usr/bin/killall coreaudiod)" with administrator privileges"#;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DriverActionState {
@@ -616,7 +617,7 @@ fn driver_action_in_progress() -> bool {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HexMicrophoneStatus {
+pub struct AppaMicrophoneStatus {
     pub driver_bundle_installed: bool,
     pub driver_loaded: bool,
     pub installed_version: Option<String>,
@@ -627,7 +628,7 @@ pub struct HexMicrophoneStatus {
     pub action_state: DriverActionState,
 }
 
-impl HexMicrophoneStatus {
+impl AppaMicrophoneStatus {
     pub fn needs_update(&self) -> bool {
         self.driver_bundle_installed
             && self.installed_version.as_deref() != Some(self.bundled_version.as_str())
@@ -664,10 +665,10 @@ fn read_driver_bundle_version(bundle_dir: &std::path::Path) -> Option<String> {
 }
 
 fn validate_driver_bundle(bundle_dir: &std::path::Path) -> Result<String, String> {
-    if bundle_dir.file_name().and_then(|s| s.to_str()) != Some("HexMicrophone.driver") {
+    if bundle_dir.file_name().and_then(|s| s.to_str()) != Some("AppaMicrophone.driver") {
         return Err("Invalid driver bundle name".into());
     }
-    let binary = bundle_dir.join("Contents/MacOS/HexMicrophoneDriver");
+    let binary = bundle_dir.join("Contents/MacOS/AppaMicrophoneDriver");
     if !binary.is_file() {
         return Err("Driver executable is missing from bundle".into());
     }
@@ -675,12 +676,12 @@ fn validate_driver_bundle(bundle_dir: &std::path::Path) -> Result<String, String
         .ok_or_else(|| "Driver Info.plist is missing or invalid".into())
 }
 
-/// Where an installable `HexMicrophone.driver` is.
+/// Where an installable `AppaMicrophone.driver` is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DriverLocation {
-    /// A copy inside an `Hex.app` bundle.
+    /// A copy inside an `Appa.app` bundle.
     Bundle,
-    /// `scripts/build-hex-microphone-driver.sh`'s output in the user's cache,
+    /// `scripts/build-appa-microphone-driver.sh`'s output in the user's cache,
     /// which any process running as this user may replace.
     Cache,
 }
@@ -689,16 +690,16 @@ enum DriverLocation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum DriverCandidate {
     Missing,
-    /// Present, but Hex will not install it, and why.
+    /// Present, but Appa will not install it, and why.
     Invalid(String),
     Installable,
 }
 
 /// Whether this build was published to a channel (stable or dev) rather than
 /// made on this machine. A published build requires the driver to carry
-/// Anomaly's Developer ID signature, and never installs the build script's
-/// cache output; a local build (debug, test, `HEX_LOCAL_BUILD`,
-/// `HEX_TEST_BUILD`, or an unmarked `-dev` checkout) keeps installing
+/// the release Developer ID signature, and never installs the build script's
+/// cache output; a local build (debug, test, `APPA_LOCAL_BUILD`,
+/// `APPA_TEST_BUILD`, or an unmarked `-dev` checkout) keeps installing
 /// whatever the script produced, ad-hoc signed or another team's included.
 /// The dev channel is published and signed, so it is not local.
 fn shipped_build() -> bool {
@@ -726,12 +727,12 @@ fn verify_driver_signature(bundle: &std::path::Path) -> Result<(), String> {
         // codesign can explain across lines; Settings shows one.
         let detail: String = detail.split_whitespace().collect::<Vec<_>>().join(" ");
         let detail: String = detail.chars().take(200).collect();
-        format!("code signature is not Anomaly's Developer ID: {detail}")
+        format!("code signature is not the release Developer ID: {detail}")
     })
 }
 
 /// What `path` holds. `verify_signature` also checks a bundle copy against
-/// Anomaly's requirement; only the install worker asks for it, so reading the
+/// the release requirement; only the install worker asks for it, so reading the
 /// bundled version never spawns `codesign`. The cache only ever reaches a
 /// local build.
 fn inspect_driver_candidate(
@@ -777,27 +778,27 @@ fn driver_candidate_paths() -> Vec<(DriverLocation, PathBuf)> {
     if let Some(contents_dir) = running_bundle_contents() {
         paths.push((
             DriverLocation::Bundle,
-            contents_dir.join("Library/HexMicrophone.driver"),
+            contents_dir.join("Library/AppaMicrophone.driver"),
         ));
         paths.push((
             DriverLocation::Bundle,
-            contents_dir.join("Resources/HexMicrophone.driver"),
+            contents_dir.join("Resources/AppaMicrophone.driver"),
         ));
     }
     if let Some(home) = crate::app_paths::home_dir() {
         paths.push((
             DriverLocation::Cache,
-            home.join("Library/Caches/hex-mic/HexMicrophone.driver"),
+            home.join("Library/Caches/appa-mic/AppaMicrophone.driver"),
         ));
     }
     paths.push((
         DriverLocation::Bundle,
-        PathBuf::from("/Applications/Hex.app/Contents/Library/HexMicrophone.driver"),
+        PathBuf::from("/Applications/Appa.app/Contents/Library/AppaMicrophone.driver"),
     ));
     paths
 }
 
-/// The `Contents` folder of the `Hex.app` this executable runs from, if it
+/// The `Contents` folder of the `Appa.app` this executable runs from, if it
 /// runs from one: a `.app` bundle with an `Info.plist`, never just any two
 /// folders up from the executable.
 fn running_bundle_contents() -> Option<PathBuf> {
@@ -816,7 +817,7 @@ fn running_bundle_contents() -> Option<PathBuf> {
 ///
 /// A bundle copy that is present but unusable fails the install instead of
 /// falling through: the cache is user-writable, so a damaged or tampered
-/// in-bundle driver must never make Hex install a different one with
+/// in-bundle driver must never make Appa install a different one with
 /// administrator privileges. A shipped (stable or dev channel) build never
 /// installs the cache at all.
 fn select_driver_candidate(
@@ -829,7 +830,7 @@ fn select_driver_candidate(
             (DriverLocation::Bundle, DriverCandidate::Installable) => return Ok(path),
             (DriverLocation::Bundle, DriverCandidate::Invalid(reason)) => {
                 return Err(format!(
-                    "Bundled HexMicrophone.driver is not installable: {reason}"
+                    "Bundled AppaMicrophone.driver is not installable: {reason}"
                 ));
             }
             (DriverLocation::Bundle, DriverCandidate::Missing) => {}
@@ -842,17 +843,17 @@ fn select_driver_candidate(
     }
     match cache_failure {
         Some(reason) => Err(format!(
-            "The cached HexMicrophone.driver is not installable: {reason}"
+            "The cached AppaMicrophone.driver is not installable: {reason}"
         )),
-        None if shipped => Err("Bundled HexMicrophone.driver was not found in Hex.app".into()),
-        None => {
-            Err("HexMicrophone.driver was not found in Hex.app or ~/Library/Caches/hex-mic".into())
-        }
+        None if shipped => Err("Bundled AppaMicrophone.driver was not found in Appa.app".into()),
+        None => Err(
+            "AppaMicrophone.driver was not found in Appa.app or ~/Library/Caches/appa-mic".into(),
+        ),
     }
 }
 
 /// The candidate paths, inspected in the install's order.
-/// `verify_signatures` checks bundle copies against Anomaly's requirement (a
+/// `verify_signatures` checks bundle copies against the release requirement (a
 /// `codesign` spawn); only the install worker sets it.
 fn driver_candidates(
     verify_signatures: bool,
@@ -866,7 +867,7 @@ fn driver_candidates(
 }
 
 /// The driver bundle `install_driver_async` copies into the HAL folder, or why
-/// there is none Hex will install. This is the one path that checks code
+/// there is none Appa will install. This is the one path that checks code
 /// signatures, on the install worker and before the admin prompt.
 fn bundled_driver_path() -> Result<PathBuf, String> {
     let shipped = shipped_build();
@@ -918,7 +919,7 @@ fn classify_osascript_failure(stderr: &str, stdout: &str) -> DriverActionState {
 fn run_driver_osascript(
     script: &str,
     args: &[&std::ffi::OsStr],
-    settled: impl Fn(&HexMicrophoneStatus) -> bool,
+    settled: impl Fn(&AppaMicrophoneStatus) -> bool,
     done: impl FnOnce() -> DriverActionState,
 ) -> DriverActionState {
     let mut command = std::process::Command::new("/usr/bin/osascript");
@@ -953,14 +954,14 @@ pub fn install_driver_async() {
         }
         set_driver_action_state(DriverActionState::Installing);
         let _ = thread::Builder::new()
-            .name("hex-mic-install".into())
+            .name("appa-mic-install".into())
             .spawn(|| {
                 let src_bundle = match bundled_driver_path() {
                     Ok(path) => path,
                     Err(reason) => {
                         tracing::warn!(
                             error = %reason,
-                            "refusing to install the Hex Microphone driver"
+                            "refusing to install the Appa Microphone driver"
                         );
                         set_driver_action_state(DriverActionState::Failed(reason));
                         return;
@@ -1001,7 +1002,7 @@ pub fn uninstall_driver_async() {
         }
         set_driver_action_state(DriverActionState::Uninstalling);
         let _ = thread::Builder::new()
-            .name("hex-mic-uninstall".into())
+            .name("appa-mic-uninstall".into())
             .spawn(|| {
                 let state = run_driver_osascript(
                     UNINSTALL_DRIVER_APPLESCRIPT,
@@ -1015,9 +1016,9 @@ pub fn uninstall_driver_async() {
 }
 
 #[cfg(target_os = "macos")]
-pub fn status() -> HexMicrophoneStatus {
-    let mic_id = macos_hal::translate_uid_to_device(HEX_MICROPHONE_UID);
-    let sink_id = macos_hal::translate_uid_to_device(HEX_MICROPHONE_SINK_UID);
+pub fn status() -> AppaMicrophoneStatus {
+    let mic_id = macos_hal::translate_uid_to_device(APPA_MICROPHONE_UID);
+    let sink_id = macos_hal::translate_uid_to_device(APPA_MICROPHONE_SINK_UID);
     let driver_loaded = mic_id.is_some() && sink_id.is_some();
     let mic_in_use = mic_id.is_some_and(macos_hal::device_is_running_somewhere);
     let my_pid = std::process::id() as i32;
@@ -1026,11 +1027,11 @@ pub fn status() -> HexMicrophoneStatus {
         .and_then(|id| crate::microphone_activity::applications_using_input(id).ok())
         .unwrap_or_default()
         .into_iter()
-        .filter(|proc| proc.pid != my_pid && !proc.name.eq_ignore_ascii_case("hex"))
+        .filter(|proc| proc.pid != my_pid && !proc.name.eq_ignore_ascii_case("appa"))
         .map(|proc| proc.name)
         .collect();
 
-    HexMicrophoneStatus {
+    AppaMicrophoneStatus {
         driver_bundle_installed: driver_bundle_installed(),
         driver_loaded,
         installed_version: installed_driver_version(),
@@ -1042,12 +1043,12 @@ pub fn status() -> HexMicrophoneStatus {
     }
 }
 
-/// Linux has no driver: Hex Microphone exists while the Voice Filter runs
+/// Linux has no driver: Appa Microphone exists while the Voice Filter runs
 /// (`pipewire_source`).
 #[cfg(target_os = "linux")]
-pub fn status() -> HexMicrophoneStatus {
+pub fn status() -> AppaMicrophoneStatus {
     let streaming = SINK_STREAMING.load(Ordering::Acquire);
-    HexMicrophoneStatus {
+    AppaMicrophoneStatus {
         driver_bundle_installed: false,
         driver_loaded: streaming,
         installed_version: None,
@@ -1060,8 +1061,8 @@ pub fn status() -> HexMicrophoneStatus {
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub fn status() -> HexMicrophoneStatus {
-    HexMicrophoneStatus {
+pub fn status() -> AppaMicrophoneStatus {
+    AppaMicrophoneStatus {
         driver_bundle_installed: false,
         driver_loaded: false,
         installed_version: None,
@@ -1073,8 +1074,8 @@ pub fn status() -> HexMicrophoneStatus {
     }
 }
 
-/// Makes this process the Hex Microphone host, starting the sink whenever
-/// the Voice Filter is on (`app_settings::hex_microphone_enabled`). Only the listener hosts it, so CLI commands that load
+/// Makes this process the Appa Microphone host, starting the sink whenever
+/// the Voice Filter is on (`app_settings::appa_microphone_enabled`). Only the listener hosts it, so CLI commands that load
 /// settings never start the pipeline.
 pub fn host_service() {
     SERVICE_HOSTED.store(true, Ordering::Release);
@@ -1084,7 +1085,8 @@ pub fn host_service() {
 fn ensure_service_started() {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     {
-        if !SERVICE_HOSTED.load(Ordering::Acquire) || !crate::app_settings::hex_microphone_enabled()
+        if !SERVICE_HOSTED.load(Ordering::Acquire)
+            || !crate::app_settings::appa_microphone_enabled()
         {
             return;
         }
@@ -1096,14 +1098,14 @@ fn ensure_service_started() {
         #[cfg(target_os = "linux")]
         let supervisor = pipewire_source::run_supervisor;
         let _ = thread::Builder::new()
-            .name("hex-mic-sink".to_string())
+            .name("appa-mic-sink".to_string())
             .spawn(supervisor);
     }
 }
 
 // ── "Try it" Demo Recording & Playback (in-memory only) ──────────────────────
 
-const DEMO_RECORD_MAX_SAMPLES: usize = (HEX_MICROPHONE_SAMPLE_RATE as usize) * 5; // 5.0 seconds
+const DEMO_RECORD_MAX_SAMPLES: usize = (APPA_MICROPHONE_SAMPLE_RATE as usize) * 5; // 5.0 seconds
 const WAVEFORM_BARS: usize = 48;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1158,7 +1160,7 @@ fn schedule_demo_recompute() {
         return;
     }
     let _ = thread::Builder::new()
-        .name("hex-mic-demo-dsp".into())
+        .name("appa-mic-demo-dsp".into())
         .spawn(|| {
             while DEMO_RECOMPUTE_DIRTY.swap(false, Ordering::AcqRel) {
                 let cfg = current_tuned_config();
@@ -1180,7 +1182,7 @@ fn schedule_demo_recompute() {
                 let spec = cfg.build_mode_spec();
                 let processed_samples = crate::audio::voice_filter::render(
                     &active_samples,
-                    f64::from(HEX_MICROPHONE_SAMPLE_RATE),
+                    f64::from(APPA_MICROPHONE_SAMPLE_RATE),
                     &spec,
                     &[span],
                     f64::from(cfg.strength),
@@ -1246,7 +1248,7 @@ fn decode_bundled_example() -> Vec<f32> {
         "/resources/audio/funDemo.mp3"
     ));
     let Ok(decoder) = rodio::Decoder::new(Cursor::new(bytes.as_slice())) else {
-        return vec![0.0; HEX_MICROPHONE_SAMPLE_RATE as usize * 5];
+        return vec![0.0; APPA_MICROPHONE_SAMPLE_RATE as usize * 5];
     };
     let channels = usize::from(decoder.channels().get()).max(1);
     let sr = decoder.sample_rate().get();
@@ -1256,10 +1258,10 @@ fn decode_bundled_example() -> Vec<f32> {
         let sum: f32 = frame.iter().copied().sum();
         mono.push(sum / (channels as f32));
     }
-    if sr == HEX_MICROPHONE_SAMPLE_RATE || mono.is_empty() {
+    if sr == APPA_MICROPHONE_SAMPLE_RATE || mono.is_empty() {
         return mono;
     }
-    let ratio = f64::from(HEX_MICROPHONE_SAMPLE_RATE) / f64::from(sr);
+    let ratio = f64::from(APPA_MICROPHONE_SAMPLE_RATE) / f64::from(sr);
     let out_len = ((mono.len() as f64) * ratio).round() as usize;
     (0..out_len)
         .map(|i| {
@@ -1273,7 +1275,7 @@ fn decode_bundled_example() -> Vec<f32> {
 }
 
 fn span_for_source(source: DemoSourceKind, sample_len: usize) -> DictationSpan {
-    let duration_ms = (sample_len as f64) * 1000.0 / f64::from(HEX_MICROPHONE_SAMPLE_RATE);
+    let duration_ms = (sample_len as f64) * 1000.0 / f64::from(APPA_MICROPHONE_SAMPLE_RATE);
     match source {
         DemoSourceKind::Example => DictationSpan {
             start_ms: 5921.0_f64.min(duration_ms),
@@ -1310,7 +1312,7 @@ fn recompute_demo_cache(buffers: &mut DemoBuffers) {
     let spec = cfg.build_mode_spec();
     let processed_samples = crate::audio::voice_filter::render(
         active_samples,
-        f64::from(HEX_MICROPHONE_SAMPLE_RATE),
+        f64::from(APPA_MICROPHONE_SAMPLE_RATE),
         &spec,
         &[span],
         f64::from(cfg.strength),
@@ -1357,7 +1359,7 @@ pub fn stop_demo_recording() {
         return;
     }
     if let Ok(mut guard) = demo_buffers_lock().lock()
-        && guard.recorded_samples.len() >= (HEX_MICROPHONE_SAMPLE_RATE as usize / 4)
+        && guard.recorded_samples.len() >= (APPA_MICROPHONE_SAMPLE_RATE as usize / 4)
     {
         guard.source = DemoSourceKind::Recording;
         guard.cached_mode = None;
@@ -1387,7 +1389,7 @@ pub fn demo_snapshot() -> DemoSnapshot {
     let recording_progress = if is_recording {
         let start = DEMO_RECORDING_START_NS.load(Ordering::Acquire);
         let max_ns = (DEMO_RECORD_MAX_SAMPLES as u64) * 1_000_000_000
-            / u64::from(HEX_MICROPHONE_SAMPLE_RATE);
+            / u64::from(APPA_MICROPHONE_SAMPLE_RATE);
         if max_ns > 0 && start > 0 {
             let elapsed = demo_now_ns().saturating_sub(start);
             ((elapsed as f64) / (max_ns as f64)).clamp(0.0, 1.0) as f32
@@ -1426,7 +1428,7 @@ pub fn demo_snapshot() -> DemoSnapshot {
 
     let sample_len = guard.active_samples().len();
     let duration_ms =
-        ((sample_len as f64) * 1000.0 / f64::from(HEX_MICROPHONE_SAMPLE_RATE)).round() as u32;
+        ((sample_len as f64) * 1000.0 / f64::from(APPA_MICROPHONE_SAMPLE_RATE)).round() as u32;
     let span = span_for_source(guard.source, sample_len);
 
     DemoSnapshot {
@@ -1457,7 +1459,7 @@ mod tests {
 
     #[test]
     fn ring_buffer_transfers_samples_and_handles_underflow_and_overflow() {
-        let ring = HexMicRingBuffer::new();
+        let ring = AppaMicRingBuffer::new();
         let input: Vec<f32> = (0..512).map(|i| (i as f32) / 512.0).collect();
         ring.push_slice(&input);
         assert_eq!(ring.queued_frames(), 512);
@@ -1505,8 +1507,8 @@ mod tests {
         sink_frames: usize,
         seconds: f64,
     ) -> PassThrough {
-        let ring = HexMicRingBuffer::new();
-        let rate = f64::from(HEX_MICROPHONE_SAMPLE_RATE);
+        let ring = AppaMicRingBuffer::new();
+        let rate = f64::from(APPA_MICROPHONE_SAMPLE_RATE);
         let capture_period = capture_frames as f64 / rate;
         let sink_period = sink_frames as f64 / rate;
         let (mut capture_at, mut sink_at) = (0.003, 0.0);
@@ -1594,7 +1596,7 @@ mod tests {
 
     #[test]
     fn switching_to_a_smaller_callback_microphone_lowers_the_latency_cap() {
-        let ring = HexMicRingBuffer::new();
+        let ring = AppaMicRingBuffer::new();
         let (mut headset, headset_switch) = capture_feed(48_000);
         let (mut built_in, built_in_switch) = capture_feed(48_000);
         headset_switch.set(true);
@@ -1621,7 +1623,7 @@ mod tests {
 
     #[test]
     fn one_coalesced_callback_does_not_widen_the_cap_for_good() {
-        let ring = HexMicRingBuffer::new();
+        let ring = AppaMicRingBuffer::new();
         let mut feed = switched_on_feed(48_000);
         feed.push_to(Some(&ring), false, &[0.1; 480]);
         feed.push_to(Some(&ring), false, &[0.1; MAX_PRODUCER_BURST_FRAMES]);
@@ -1679,11 +1681,13 @@ mod tests {
 
     #[test]
     fn virtual_device_names_are_excluded_from_self_capture() {
-        assert!(is_hex_virtual_device_name("Hex Microphone"));
-        assert!(is_hex_virtual_device_name("Hex Microphone (Internal Sink)"));
-        assert!(is_hex_virtual_device_name("hex microphone"));
-        assert!(!is_hex_virtual_device_name("MacBook Pro Microphone"));
-        assert!(!is_hex_virtual_device_name("Shure MV7"));
+        assert!(is_appa_virtual_device_name("Appa Microphone"));
+        assert!(is_appa_virtual_device_name(
+            "Appa Microphone (Internal Sink)"
+        ));
+        assert!(is_appa_virtual_device_name("appa microphone"));
+        assert!(!is_appa_virtual_device_name("MacBook Pro Microphone"));
+        assert!(!is_appa_virtual_device_name("Shure MV7"));
     }
 
     #[test]
@@ -1698,7 +1702,7 @@ mod tests {
 
     #[test]
     fn driver_plist_version_and_status_mismatch_are_detected() {
-        let plist = include_str!("../../macos/HexMicrophoneDriver/Info.plist");
+        let plist = include_str!("../../macos/AppaMicrophoneDriver/Info.plist");
         assert_eq!(
             plist_string_value(plist, "CFBundleIdentifier").as_deref(),
             Some(EXPECTED_DRIVER_BUNDLE_ID)
@@ -1706,7 +1710,7 @@ mod tests {
         // The build script stamps the version, so the source plist's value
         // never ships; `driver_plugin_loopback_*` checks the built bundle.
 
-        let mismatch_status = HexMicrophoneStatus {
+        let mismatch_status = AppaMicrophoneStatus {
             driver_bundle_installed: true,
             driver_loaded: true,
             installed_version: Some("1.0.0".into()),
@@ -1719,7 +1723,7 @@ mod tests {
         assert!(mismatch_status.needs_update());
         assert!(!mismatch_status.is_up_to_date());
 
-        let current_status = HexMicrophoneStatus {
+        let current_status = AppaMicrophoneStatus {
             installed_version: Some(env!("CARGO_PKG_VERSION").into()),
             ..mismatch_status
         };
@@ -1729,8 +1733,8 @@ mod tests {
 
     #[test]
     fn a_shipped_build_installs_only_a_valid_bundle_copy() {
-        let bundle = PathBuf::from("/Applications/Hex.app/Contents/Library/HexMicrophone.driver");
-        let cache = PathBuf::from("/Users/example/Library/Caches/hex-mic/HexMicrophone.driver");
+        let bundle = PathBuf::from("/Applications/Appa.app/Contents/Library/AppaMicrophone.driver");
+        let cache = PathBuf::from("/Users/example/Library/Caches/appa-mic/AppaMicrophone.driver");
         let select = |candidates: Vec<(DriverLocation, PathBuf, DriverCandidate)>, shipped| {
             select_driver_candidate(candidates, shipped)
         };
@@ -1765,7 +1769,7 @@ mod tests {
             true,
         )
         .unwrap_err();
-        assert!(error.contains("not found in Hex.app"), "{error}");
+        assert!(error.contains("not found in Appa.app"), "{error}");
         // A bundle copy that is there but does not validate fails the install
         // rather than falling through to the cache, in any build.
         for shipped in [true, false] {
@@ -1775,7 +1779,7 @@ mod tests {
                         DriverLocation::Bundle,
                         bundle.clone(),
                         DriverCandidate::Invalid(
-                            "code signature is not Anomaly's Developer ID".into(),
+                            "code signature is not the release Developer ID".into(),
                         ),
                     ),
                     (
@@ -1788,7 +1792,7 @@ mod tests {
             )
             .unwrap_err();
             assert!(
-                error.contains("Bundled HexMicrophone.driver is not installable"),
+                error.contains("Bundled AppaMicrophone.driver is not installable"),
                 "{error}"
             );
             assert!(error.contains("Developer ID"), "{error}");
@@ -1838,7 +1842,7 @@ mod tests {
     fn minimal_driver_bundle(root: &std::path::Path, name: &str) -> PathBuf {
         let bundle = root.join(name);
         std::fs::create_dir_all(bundle.join("Contents/MacOS")).unwrap();
-        std::fs::write(bundle.join("Contents/MacOS/HexMicrophoneDriver"), []).unwrap();
+        std::fs::write(bundle.join("Contents/MacOS/AppaMicrophoneDriver"), []).unwrap();
         std::fs::write(
             bundle.join("Contents/Info.plist"),
             format!(
@@ -1853,8 +1857,8 @@ mod tests {
 
     #[test]
     fn a_driver_without_anomalys_signature_is_refused_only_when_verified() {
-        let root = std::env::temp_dir().join(format!("hex-mic-candidate-{}", std::process::id()));
-        let bundle = minimal_driver_bundle(&root, "HexMicrophone.driver");
+        let root = std::env::temp_dir().join(format!("appa-mic-candidate-{}", std::process::id()));
+        let bundle = minimal_driver_bundle(&root, "AppaMicrophone.driver");
 
         // The bundle looks right and carries no signature at all: reading it
         // without a signature check (a local build, and the version read on
@@ -1878,7 +1882,7 @@ mod tests {
             ),
             DriverCandidate::Missing
         );
-        std::fs::remove_file(bundle.join("Contents/MacOS/HexMicrophoneDriver")).unwrap();
+        std::fs::remove_file(bundle.join("Contents/MacOS/AppaMicrophoneDriver")).unwrap();
         assert!(matches!(
             inspect_driver_candidate(DriverLocation::Bundle, &bundle, false),
             DriverCandidate::Invalid(_)
@@ -1888,11 +1892,11 @@ mod tests {
 
     #[test]
     fn a_symlinked_or_non_directory_driver_candidate_fails_closed() {
-        let root = std::env::temp_dir().join(format!("hex-mic-links-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("appa-mic-links-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
 
         // A regular file named like the bundle is not one.
-        let file = root.join("file/HexMicrophone.driver");
+        let file = root.join("file/AppaMicrophone.driver");
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(&file, []).unwrap();
         assert!(matches!(
@@ -1902,10 +1906,10 @@ mod tests {
 
         #[cfg(unix)]
         {
-            let real = minimal_driver_bundle(&root.join("real"), "HexMicrophone.driver");
+            let real = minimal_driver_bundle(&root.join("real"), "AppaMicrophone.driver");
             // A symlink to a valid bundle is refused, so a link swapped into
             // the app bundle is never followed.
-            let link = root.join("link/HexMicrophone.driver");
+            let link = root.join("link/AppaMicrophone.driver");
             std::fs::create_dir_all(link.parent().unwrap()).unwrap();
             std::os::unix::fs::symlink(&real, &link).unwrap();
             assert!(matches!(
@@ -1914,7 +1918,7 @@ mod tests {
             ));
             // A dangling symlink fails closed instead of reading as missing,
             // so it cannot fall through to the cache.
-            let dangling = root.join("dangling/HexMicrophone.driver");
+            let dangling = root.join("dangling/AppaMicrophone.driver");
             std::fs::create_dir_all(dangling.parent().unwrap()).unwrap();
             std::os::unix::fs::symlink(root.join("nowhere"), &dangling).unwrap();
             assert!(matches!(
@@ -1978,21 +1982,21 @@ mod tests {
         use std::process::Command;
 
         let out_dir =
-            std::env::temp_dir().join(format!("hex-mic-driver-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-mic-driver-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out_dir);
         let script = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("scripts/build-hex-microphone-driver.sh");
+            .join("scripts/build-appa-microphone-driver.sh");
         let status = Command::new("/bin/sh")
             .arg(&script)
             .arg(&out_dir)
             .status()
-            .expect("run build-hex-microphone-driver.sh");
+            .expect("run build-appa-microphone-driver.sh");
         assert!(status.success(), "driver build script must succeed");
 
-        let dylib_path = out_dir.join("HexMicrophone.driver/Contents/MacOS/HexMicrophoneDriver");
+        let dylib_path = out_dir.join("AppaMicrophone.driver/Contents/MacOS/AppaMicrophoneDriver");
         assert!(dylib_path.exists(), "built driver binary must exist");
         assert_eq!(
-            read_driver_bundle_version(&out_dir.join("HexMicrophone.driver")).as_deref(),
+            read_driver_bundle_version(&out_dir.join("AppaMicrophone.driver")).as_deref(),
             Some(env!("CARGO_PKG_VERSION")),
             "the build script stamps the crate version into the driver"
         );
@@ -2036,13 +2040,13 @@ mod tests {
 
         let c_path = CString::new(dylib_path.to_str().unwrap()).unwrap();
         let handle = unsafe { libc::dlopen(c_path.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
-        assert!(!handle.is_null(), "dlopen HexMicrophone must succeed");
+        assert!(!handle.is_null(), "dlopen AppaMicrophone must succeed");
 
-        let sym_name = CString::new("HexMicrophoneDriverCreate").unwrap();
+        let sym_name = CString::new("AppaMicrophoneDriverCreate").unwrap();
         let sym = unsafe { libc::dlsym(handle, sym_name.as_ptr()) };
         assert!(
             !sym.is_null(),
-            "HexMicrophoneDriverCreate symbol must exist"
+            "AppaMicrophoneDriverCreate symbol must exist"
         );
 
         // StartIO on Sink (4) and Mic (2), write 256 frames (5.33 ms at 48 kHz), read 256 frames.

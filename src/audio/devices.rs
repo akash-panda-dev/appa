@@ -8,7 +8,7 @@ use super::open::{InputTarget, current_route, default_input_of, input_devices_of
 use super::routes::watch_input_devices;
 use super::transport::{Transport, transport};
 
-/// The inputs Settings offers, without Hex Microphone, and what System
+/// The inputs Settings offers, without Appa Microphone, and what System
 /// default currently resolves to.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct InputDevices {
@@ -16,8 +16,8 @@ pub struct InputDevices {
     /// The input System default captures from. Linux's ALSA default has no
     /// useful name, so it is `None` there.
     pub system_default: Option<String>,
-    /// The OS default is Hex Microphone, so `system_default` stands in.
-    pub default_is_hex_microphone: bool,
+    /// The OS default is Appa Microphone, so `system_default` stands in.
+    pub default_is_appa_microphone: bool,
     /// The internal microphone, listed but off because the lid is closed. A
     /// headphone-jack microphone stays usable and is never named here.
     pub off_with_lid_closed: Option<String>,
@@ -30,7 +30,7 @@ pub struct InputDevices {
     /// Linux, ALSA's devices while the sound server's microphones are
     /// listed instead, so one saved before stays chosen, not "not connected".
     pub also_opens: Vec<String>,
-    /// Linux: ALSA's default device, which Hex records through, goes to a
+    /// Linux: ALSA's default device, which Appa records through, goes to a
     /// sound card directly instead of the sound server whose microphones
     /// are listed (no `pipewire-alsa`), so neither a pick nor System default
     /// reaches the microphone named (#3970).
@@ -43,9 +43,9 @@ pub fn input_devices() -> Result<InputDevices> {
     let host = cpal::default_host();
     let (devices, listed) = input_devices_of(&host)?;
     let default = default_input_of(&host).map(|(_, name)| name);
-    let default_is_hex_microphone = default
+    let default_is_appa_microphone = default
         .as_deref()
-        .is_some_and(crate::audio::hex_microphone::is_hex_virtual_device_name);
+        .is_some_and(crate::audio::appa_microphone::is_appa_virtual_device_name);
     let transports = devices.iter().map(transport).collect::<Vec<_>>();
     let route = current_route();
     let off_with_lid_closed = (0..devices.len())
@@ -104,7 +104,7 @@ pub fn input_devices() -> Result<InputDevices> {
     let (also_opens, default_bypasses_sound_server) = (Vec::new(), false);
     let mut names = listed
         .into_iter()
-        .filter(|name| !crate::audio::hex_microphone::is_hex_virtual_device_name(name))
+        .filter(|name| !crate::audio::appa_microphone::is_appa_virtual_device_name(name))
         .collect::<Vec<_>>();
     names.sort_by_key(|name| name.to_lowercase());
     names.dedup();
@@ -112,7 +112,7 @@ pub fn input_devices() -> Result<InputDevices> {
     let mut devices = InputDevices {
         names,
         system_default,
-        default_is_hex_microphone,
+        default_is_appa_microphone,
         off_with_lid_closed,
         default_is_off_with_lid_closed,
         bluetooth_default_passed_over,

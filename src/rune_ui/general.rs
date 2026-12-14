@@ -123,7 +123,7 @@ fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         }
         // Annotate's shortcut beside dictation's on Linux, where the desktop
         // lists both and a lone F9 is otherwise easy to miss (#723).
-        #[cfg(all(target_os = "linux", hex_capture))]
+        #[cfg(all(target_os = "linux", appa_capture))]
         if ui.platform.scrawl.is_some() && ui.settings.capture.enabled {
             rows.extend(shortcut_rows(
                 ui,
@@ -164,7 +164,7 @@ fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     };
     let (description, control) = match (missing_model(ui), checking) {
         (Some(_), Some(label)) => (Some((label.to_string(), p.muted())), picker_button),
-        // Hex can't listen without the selected model: say so, with the
+        // Appa can't listen without the selected model: say so, with the
         // download's progress, or Download and Add model file… when none
         // runs, as after Continue without a model (#894).
         (Some(progress), _) => {
@@ -173,7 +173,7 @@ fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
                 super::model_import::download_failure(ui),
             ) {
                 (Some(_), _) => (
-                    tr("Hex can't listen until the speech model has downloaded").to_string(),
+                    tr("Appa can't listen until the speech model has downloaded").to_string(),
                     p.muted(),
                 ),
                 (None, Some(error)) => {
@@ -229,13 +229,13 @@ fn basics(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
 }
 
 /// The selected speech model's download, while it is not installed, so
-/// Hex can't listen yet. Fixtures that name no installed models say nothing,
+/// Appa can't listen yet. Fixtures that name no installed models say nothing,
 /// so their rows never depend on this machine's models.
 pub(super) fn missing_model(ui: &Ui) -> Option<crate::desktop::onboarding::ModelProgress> {
     if !ui.live() && ui.picker.installed.is_none() {
         return None;
     }
-    // A saved import that is missing or changed: Hex listens with a
+    // A saved import that is missing or changed: Appa listens with a
     // downloaded model in its place, and the row's notice says how to fix it.
     if ui.settings.transcription.model.is_labs_gated()
         && super::model_import::selection_notice(ui).is_some()
@@ -262,7 +262,7 @@ fn configure_shortcuts_row(ui: &Ui, p: Paint) -> Option<El> {
                 "configure-shortcuts",
                 &KEYBOARD,
                 tr("Desktop shortcuts"),
-                Some(tr("Change the keys your desktop gave Hex")),
+                Some(tr("Change the keys your desktop gave Appa")),
                 row_button(
                     p,
                     "configure-shortcuts-control",
@@ -306,7 +306,7 @@ fn microphone_release_row(ui: &Ui, p: Paint) -> CardRow {
 }
 
 /// Labs › Also pause the browser's permission, under Pause media on macOS:
-/// Hex hears the browser through System Audio Recording, asked for here,
+/// Appa hears the browser through System Audio Recording, asked for here,
 /// never while you dictate.
 fn pause_browser_rows(ui: &Ui, p: Paint) -> Vec<El> {
     let on = ui.settings.pause_browser_media;
@@ -324,7 +324,7 @@ fn pause_browser_rows(ui: &Ui, p: Paint) -> Vec<El> {
             "pause-browser-audio",
             &SPEAKER,
             tr("Screen & System Audio Recording"),
-            Some(tr("Lets Hex hear whether a tab is playing")),
+            Some(tr("Lets Appa hear whether a tab is playing")),
             permission_control(
                 p,
                 "pause-browser-allow",
@@ -400,7 +400,7 @@ fn microphone_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     let mac = ui.platform.caps.os == super::platform::Os::Macos;
     let lid_note = |built_in: &str| match default_name {
         Some(name) => tr_named(
-            "{built_in} is off while the lid is closed, so Hex listens to {input}",
+            "{built_in} is off while the lid is closed, so Appa listens to {input}",
             &[("built_in", built_in), ("input", name)],
         ),
         None => tr_fill("{} is off while the lid is closed", built_in),
@@ -409,7 +409,7 @@ fn microphone_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
         // Linux records through ALSA's default device, which here goes to a
         // sound card directly, so no listed microphone is reached (#3970).
         _ if devices.default_bypasses_sound_server => Some(
-            tr("Hex is recording from another sound card, not this microphone. Install pipewire-alsa, then restart Hex.")
+            tr("Appa is recording from another sound card, not this microphone. Install pipewire-alsa, then restart Appa.")
                 .to_owned(),
         ),
         Some(_) if saved_off.is_some() => saved_off.map(lid_note),
@@ -420,9 +420,9 @@ fn microphone_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
                 tr_fill("{} isn't connected. Using the system input.", saved)
             }
         }),
-        None if devices.default_is_hex_microphone => default_name.map(|name| {
+        None if devices.default_is_appa_microphone => default_name.map(|name| {
             tr_fill(
-                "Hex Microphone is the system default, so Hex listens to {}",
+                "Appa Microphone is the system default, so Appa listens to {}",
                 name,
             )
         }),
@@ -433,7 +433,7 @@ fn microphone_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
             .zip(default_name)
             .map(|(bluetooth, input)| {
                 tr_named(
-                    "{bluetooth} is Bluetooth, so Hex listens to {input}",
+                    "{bluetooth} is Bluetooth, so Appa listens to {input}",
                     &[("bluetooth", bluetooth), ("input", input)],
                 )
             }),
@@ -534,7 +534,7 @@ fn shown_level(level: f32) -> f32 {
     f32::from(level_step(level)) / LEVEL_STEPS
 }
 const MIC_LEVEL: f32 = 14.0;
-/// Three short bars, as tall as Hex hears it.
+/// Three short bars, as tall as Appa hears it.
 fn mic_bars(p: Paint, level: f32, tint: Color) -> El {
     const WEIGHTS: [f32; 3] = [0.6, 1.0, 0.75];
     let mut bars = row()
@@ -557,7 +557,7 @@ fn mic_bars(p: Paint, level: f32, tint: Color) -> El {
 
 const LEVEL_FRAME: Duration = Duration::from_millis(33);
 
-/// What the microphone row's level shows: the audio Hex receives from the
+/// What the microphone row's level shows: the audio Appa receives from the
 /// microphone in use, or nothing while none arrives (released while idle,
 /// failed, or not allowed), as flat, dimmed bars.
 pub(super) struct MicLevel {
@@ -780,7 +780,7 @@ fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
                 "screen-vocabulary",
                 &PANEL,
                 tr("Words on screen"),
-                tr("Names in the window you're dictating into help Hex spell them. Never saved"),
+                tr("Names in the window you're dictating into help Appa spell them. Never saved"),
                 settings.screen_vocabulary,
                 |ui: &mut Ui| {
                     let enabled = !ui.settings.screen_vocabulary;
@@ -797,7 +797,7 @@ fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
                 "learn-from-corrections",
                 &PEN,
                 tr("Learn from corrections"),
-                tr("When you fix a name in text Hex just pasted, Hex adds the corrected spelling to Vocabulary"),
+                tr("When you fix a name in text Appa just pasted, Appa adds the corrected spelling to Vocabulary"),
                 settings.learn_from_corrections,
                 |ui: &mut Ui| {
                     let enabled = !ui.settings.learn_from_corrections;
@@ -958,7 +958,7 @@ fn pasting(ui: &Ui, p: Paint) -> Vec<CardRow> {
     }
     if clipboard_note_shown(ui) {
         let copy = tr(
-            "This desktop doesn't let Hex put your clipboard back after a paste. Turn on Labs › Restore clipboard on GNOME to try it.",
+            "This desktop doesn't let Appa put your clipboard back after a paste. Turn on Labs › Restore clipboard on GNOME to try it.",
         );
         rows.push(note("clipboard-restore-note", copy, p.muted()).into());
     }
@@ -983,7 +983,7 @@ pub(super) fn application(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow
                 p,
                 "enable-on-launch",
                 &PLAY,
-                tr("Start listening when Hex opens"),
+                tr("Start listening when Appa opens"),
                 None,
                 settings.enable_on_launch,
                 |ui: &mut Ui| {
@@ -1207,30 +1207,30 @@ fn speech_engine_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> CardRow {
     #[cfg(target_os = "linux")]
     let vulkan_missing = false;
     let vulkan_note = (ui.live() && vulkan_missing).then(|| {
-        tr("Hex uses the CPU because the graphics driver's Vulkan is missing or too old. Update the GPU driver to use the GPU.")
+        tr("Appa uses the CPU because the graphics driver's Vulkan is missing or too old. Update the GPU driver to use the GPU.")
             .to_owned()
     });
-    // Launched on CPU, Hex loaded no GPU driver (#1253).
+    // Launched on CPU, Appa loaded no GPU driver (#1253).
     let restart_note = (ui.live() && crate::transcription::local_transcriber::gpu_after_restart())
-        .then(|| tr("Turns on when Hex restarts").to_owned());
+        .then(|| tr("Turns on when Appa restarts").to_owned());
     // The last two launches crashed starting the GPU. Re-picking Auto or GPU
     // retries, even though the setting may already say GPU (#662).
     let crash_note = (ui.live()
         && device != TranscriptionDevice::Cpu
         && crate::transcription::gpu_health::crash_fallback())
     .then(|| {
-        tr("Hex crashed twice starting the GPU, so speech runs on the CPU. Choose Auto or GPU to try it again.")
+        tr("Appa crashed twice starting the GPU, so speech runs on the CPU. Choose Auto or GPU to try it again.")
             .to_owned()
     });
     // This process fell back after the GPU ran out of memory (#1984). The
-    // record is not saved, so it goes away when a GPU loads again or Hex
+    // record is not saved, so it goes away when a GPU loads again or Appa
     // restarts.
     let out_of_memory_note = (ui.live() && device != TranscriptionDevice::Cpu)
         .then(crate::transcription::gpu_health::out_of_memory_fallback)
         .flatten()
         .map(|failure| {
             tr_named(
-                "Hex switched to the CPU because {device} failed during transcription (out of memory). Restart Hex to use the GPU again.",
+                "Appa switched to the CPU because {device} failed during transcription (out of memory). Restart Appa to use the GPU again.",
                 &[("device", failure.device.as_str())],
             )
         });

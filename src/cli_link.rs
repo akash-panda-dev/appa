@@ -1,6 +1,6 @@
-//! `hex` on PATH: a Hex.app links its own executable into /opt/homebrew/bin,
+//! `appa` on PATH: an Appa.app links its own executable into /opt/homebrew/bin,
 //! /usr/local/bin, or ~/.local/bin at launch (macOS), so the command-line
-//! tool works from a terminal. A hex another program owns is never touched.
+//! tool works from a terminal. An appa another program owns is never touched.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -48,15 +48,15 @@ impl Environment {
 pub(crate) enum State {
     NotInstalled,
     Installed,
-    /// A regular file, or a link to anything but Hex.
+    /// A regular file, or a link to anything but Appa.
     OwnedByAnother,
 }
 
-/// The hex link and the folder it is (or would be) in.
+/// The appa link and the folder it is (or would be) in.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Status {
     pub(crate) state: State,
-    /// The link path, folder/hex.
+    /// The link path, folder/appa.
     pub(crate) path: PathBuf,
     /// The folder is ~/.local/bin and $PATH doesn't name it.
     pub(crate) off_path: bool,
@@ -65,15 +65,15 @@ pub(crate) struct Status {
 /// Why an install didn't happen.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum LinkError {
-    /// macOS runs Hex from a temporary App Translocation folder; a link
+    /// macOS runs Appa from a temporary App Translocation folder; a link
     /// to it would stop working when that folder goes.
     Translocation,
     Io(String),
 }
 
-/// The link as this computer has it: an existing hex in any candidate
+/// The link as this computer has it: an existing appa in any candidate
 /// folder wins, else the folder an install would use is named. A link
-/// whose target is gone is Hex's own only when it names a Hex app; one
+/// whose target is gone is Appa's own only when it names an Appa app; one
 /// to anything else stays another program's.
 pub(crate) fn status(env: &Environment) -> Status {
     for folder in env.candidates() {
@@ -85,11 +85,11 @@ pub(crate) fn status(env: &Environment) -> Status {
     status_in(env, &target(env))
 }
 
-/// Links hex into the first folder that takes it. A folder holding
-/// another program's hex is left alone, and the status returned says so.
+/// Links appa into the first folder that takes it. A folder holding
+/// another program's appa is left alone, and the status returned says so.
 /// A system folder that exists but refuses the link (a root-owned
 /// /usr/local/bin) falls through to ~/.local/bin. A dangling link to a
-/// Hex that was deleted is replaced; one to anything else is not.
+/// Appa that was deleted is replaced; one to anything else is not.
 pub(crate) fn install(env: &Environment) -> Result<Status, LinkError> {
     if env.exe.to_string_lossy().contains("/AppTranslocation/") {
         return Err(LinkError::Translocation);
@@ -105,7 +105,7 @@ pub(crate) fn install(env: &Environment) -> Result<Status, LinkError> {
                 Err(error) => {
                     return Err(LinkError::Io(format!(
                         "{}: {}",
-                        folder.join("hex").display(),
+                        folder.join("appa").display(),
                         error
                     )));
                 }
@@ -118,7 +118,7 @@ pub(crate) fn install(env: &Environment) -> Result<Status, LinkError> {
         std::fs::create_dir_all(&folder)
             .map_err(|error| LinkError::Io(format!("{}: {}", folder.display(), error)))?;
         link(env, &folder).map_err(|error| {
-            LinkError::Io(format!("{}: {}", folder.join("hex").display(), error))
+            LinkError::Io(format!("{}: {}", folder.join("appa").display(), error))
         })?;
     }
     Ok(status_in(env, &folder))
@@ -142,17 +142,17 @@ fn writable(folder: &Path) -> bool {
 }
 
 fn status_in(env: &Environment, folder: &Path) -> Status {
-    let path = folder.join("hex");
+    let path = folder.join("appa");
     let state = match std::fs::symlink_metadata(&path) {
         Ok(meta) if meta.file_type().is_symlink() => match std::fs::read_link(&path) {
             Ok(target) => {
                 let target = resolve(folder, &target);
-                if !is_hex(&target, env) {
+                if !is_appa(&target, env) {
                     State::OwnedByAnother
                 } else if target.exists() {
                     State::Installed
                 } else {
-                    // A link to a Hex that is gone is ours to replace.
+                    // A link to an Appa that is gone is ours to replace.
                     State::NotInstalled
                 }
             }
@@ -180,14 +180,14 @@ fn resolve(folder: &Path, target: &Path) -> PathBuf {
     }
 }
 
-/// This Hex's own executable, or any Hex.app's: a link to another build's
-/// app still is Hex.
-fn is_hex(target: &Path, env: &Environment) -> bool {
-    target == env.exe || is_bundle_hex(target)
+/// This Appa's own executable, or any Appa.app's: a link to another build's
+/// app still is Appa.
+fn is_appa(target: &Path, env: &Environment) -> bool {
+    target == env.exe || is_bundle_appa(target)
 }
 
-fn is_bundle_hex(target: &Path) -> bool {
-    target.file_name().is_some_and(|name| name == "hex")
+fn is_bundle_appa(target: &Path) -> bool {
+    target.file_name().is_some_and(|name| name == "appa")
         && target
             .parent()
             .and_then(Path::file_name)
@@ -206,46 +206,46 @@ fn on_path(path: &std::ffi::OsStr, folder: &Path) -> bool {
 /// What a launch's quiet link came to ([`auto_install`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum AutoLink {
-    /// Not a Hex.app's own executable: cargo run, a test, a bare binary.
+    /// Not an Appa.app's own executable: cargo run, a test, a bare binary.
     NotAnApp,
     /// The app runs from App Translocation or a mounted disk image, which
     /// a link would outlive.
     Temporary,
-    /// Another program's hex is on this computer; it is left alone.
+    /// Another program's appa is on this computer; it is left alone.
     Foreign(PathBuf),
-    /// Hex's link was already there.
+    /// Appa's link was already there.
     Present(PathBuf),
-    /// An earlier launch linked hex and the link is gone since: someone
+    /// An earlier launch linked appa and the link is gone since: someone
     /// removed it, so it stays removed.
     Removed,
     Linked(Status),
     Failed(String),
 }
 
-/// The file in Hex's data folder that says a launch linked hex once.
+/// The file in Appa's data folder that says a launch linked appa once.
 #[cfg(target_os = "macos")]
 pub(crate) const LINKED_MARKER: &str = "cli-linked";
 
-/// Folders under the home where another program's hex may live without
+/// Folders under the home where another program's appa may live without
 /// being on a Finder launch's short PATH.
 const USER_BIN_FOLDERS: [&str; 4] = [".cargo/bin", "bin", "go/bin", ".bun/bin"];
 
-/// Links hex onto PATH for a Hex.app nobody has linked yet, without
+/// Links appa onto PATH for an Appa.app nobody has linked yet, without
 /// asking: what [`auto_install_for_app_bundle`] runs at launch. It links
-/// only when `env.exe` is a Hex.app's own executable in a lasting place,
-/// no other program's hex is in any folder it can see (the three it
+/// only when `env.exe` is an Appa.app's own executable in a lasting place,
+/// no other program's appa is in any folder it can see (the three it
 /// links into, `$PATH`, and the home's usual bin folders), and there is
-/// no link yet or only one to a Hex that is gone. `marker` remembers that
-/// a launch linked hex, so a link someone removed since is not made
+/// no link yet or only one to an Appa that is gone. `marker` remembers that
+/// a launch linked appa, so a link someone removed since is not made
 /// again; Install in the window still makes it.
 pub(crate) fn auto_install(env: &Environment, marker: &Path) -> AutoLink {
-    if !is_app_bundle_hex(&env.exe) || env.home.as_os_str().is_empty() {
+    if !is_app_bundle_appa(&env.exe) || env.home.as_os_str().is_empty() {
         return AutoLink::NotAnApp;
     }
     if temporary(&env.exe) {
         return AutoLink::Temporary;
     }
-    if let Some(foreign) = foreign_hex(env) {
+    if let Some(foreign) = foreign_appa(env) {
         return AutoLink::Foreign(foreign);
     }
     let current = status(env);
@@ -272,17 +272,17 @@ pub(crate) fn auto_install(env: &Environment, marker: &Path) -> AutoLink {
 }
 
 /// Runs [`auto_install`] for this launch on a thread of its own, so the
-/// window never waits on it, and logs what it did. Only a Hex.app's own
+/// window never waits on it, and logs what it did. Only an Appa.app's own
 /// executable gets as far as the thread: cargo run, tests, and headless
-/// renders stop at the first line. A Hex Test.app and a launch with its
-/// own data folder (`HEX_APPLICATION_SUPPORT_DIR`: a benchmark, a
+/// renders stop at the first line. An Appa Test.app and a launch with its
+/// own data folder (`APPA_APPLICATION_SUPPORT_DIR`: a benchmark, a
 /// rehearsal) leave PATH alone too.
 #[cfg(target_os = "macos")]
 pub(crate) fn auto_install_for_app_bundle() {
     let env = Environment::current();
-    if !is_app_bundle_hex(&env.exe)
+    if !is_app_bundle_appa(&env.exe)
         || crate::app_paths::is_macos_test_build()
-        || std::env::var_os("HEX_APPLICATION_SUPPORT_DIR").is_some()
+        || std::env::var_os("APPA_APPLICATION_SUPPORT_DIR").is_some()
     {
         return;
     }
@@ -291,33 +291,33 @@ pub(crate) fn auto_install_for_app_bundle() {
     };
     let marker = support.join(LINKED_MARKER);
     let spawned = std::thread::Builder::new()
-        .name("hex-cli-link".into())
+        .name("appa-cli-link".into())
         .spawn(move || match auto_install(&env, &marker) {
             AutoLink::Linked(linked) => tracing::info!(
                 path = %linked.path.display(),
                 off_path = linked.off_path,
-                "linked the hex command-line tool"
+                "linked the appa command-line tool"
             ),
             AutoLink::Present(path) => {
-                tracing::debug!(path = %path.display(), "hex is already linked");
+                tracing::debug!(path = %path.display(), "appa is already linked");
             }
             AutoLink::Foreign(path) => tracing::debug!(
                 path = %path.display(),
-                "another program's hex is here, so hex was not linked"
+                "another program's appa is here, so appa was not linked"
             ),
             AutoLink::Failed(error) => {
-                tracing::debug!(%error, "could not link the hex command-line tool");
+                tracing::debug!(%error, "could not link the appa command-line tool");
             }
-            outcome => tracing::debug!(?outcome, "left the hex command-line tool as it is"),
+            outcome => tracing::debug!(?outcome, "left the appa command-line tool as it is"),
         });
     if let Err(error) = spawned {
         tracing::debug!(%error, "could not start the command-line link thread");
     }
 }
 
-/// `…/<name>.app/Contents/MacOS/hex`: an app bundle's own executable.
-fn is_app_bundle_hex(exe: &Path) -> bool {
-    is_bundle_hex(exe)
+/// `…/<name>.app/Contents/MacOS/appa`: an app bundle's own executable.
+fn is_app_bundle_appa(exe: &Path) -> bool {
+    is_bundle_appa(exe)
         && exe
             .ancestors()
             .nth(3)
@@ -331,8 +331,8 @@ fn temporary(exe: &Path) -> bool {
     exe.to_string_lossy().contains("/AppTranslocation/") || exe.starts_with("/Volumes")
 }
 
-/// The first hex that isn't Hex's, in any folder a shell may find it.
-fn foreign_hex(env: &Environment) -> Option<PathBuf> {
+/// The first appa that isn't Appa's, in any folder a shell may find it.
+fn foreign_appa(env: &Environment) -> Option<PathBuf> {
     let listed = env
         .path
         .as_deref()
@@ -349,10 +349,10 @@ fn foreign_hex(env: &Environment) -> Option<PathBuf> {
         .map(|found| found.path)
 }
 
-/// Whether a folder Hex links into holds a link to a Hex that is gone.
+/// Whether a folder Appa links into holds a link to an Appa that is gone.
 fn stale_link(env: &Environment) -> bool {
     env.candidates().iter().any(|folder| {
-        std::fs::symlink_metadata(folder.join("hex")).is_ok()
+        std::fs::symlink_metadata(folder.join("appa")).is_ok()
             && status_in(env, folder).state == State::NotInstalled
     })
 }
@@ -371,8 +371,8 @@ fn remember(marker: &Path) {
 
 #[cfg(unix)]
 pub(super) fn link(env: &Environment, folder: &Path) -> std::io::Result<()> {
-    let path = folder.join("hex");
-    // Only a dangling link to a Hex that is gone is ours to replace. A
+    let path = folder.join("appa");
+    // Only a dangling link to an Appa that is gone is ours to replace. A
     // live link, a link to anything else, or a regular file is never
     // removed, even if a caller reaches this directly.
     match std::fs::symlink_metadata(&path) {
@@ -380,11 +380,11 @@ pub(super) fn link(env: &Environment, folder: &Path) -> std::io::Result<()> {
             let replaceable = meta.file_type().is_symlink()
                 && std::fs::read_link(&path).is_ok_and(|target| {
                     let target = resolve(folder, &target);
-                    is_hex(&target, env) && !target.exists()
+                    is_appa(&target, env) && !target.exists()
                 });
             if !replaceable {
                 return Err(std::io::Error::other(format!(
-                    "{} is not a dangling Hex link",
+                    "{} is not a dangling Appa link",
                     path.display()
                 )));
             }
@@ -400,7 +400,7 @@ pub(super) fn link(env: &Environment, folder: &Path) -> std::io::Result<()> {
 fn link(_: &Environment, folder: &Path) -> std::io::Result<()> {
     Err(std::io::Error::new(
         std::io::ErrorKind::Unsupported,
-        format!("linking hex is not supported here: {}", folder.display()),
+        format!("linking appa is not supported here: {}", folder.display()),
     ))
 }
 
@@ -421,7 +421,7 @@ mod tests {
             static SEQUENCE: AtomicU32 = AtomicU32::new(0);
             let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
             let path = std::env::temp_dir().join(format!(
-                "hex-cli-link-{}-{tag}-{sequence}",
+                "appa-cli-link-{}-{tag}-{sequence}",
                 std::process::id()
             ));
             let _ = std::fs::remove_dir_all(&path);
@@ -449,9 +449,9 @@ mod tests {
         );
         std::fs::create_dir_all(&home).unwrap();
         // A real file, as the running app's executable is.
-        let exe = base.join("Applications/Hex.app/Contents/MacOS/hex");
+        let exe = base.join("Applications/Appa.app/Contents/MacOS/appa");
         std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
-        std::fs::write(&exe, "hex").unwrap();
+        std::fs::write(&exe, "appa").unwrap();
         let env = Environment {
             home,
             exe,
@@ -463,14 +463,14 @@ mod tests {
 
     fn link_to(target: &Path, folder: &Path) {
         std::fs::create_dir_all(folder).unwrap();
-        std::os::unix::fs::symlink(target, folder.join("hex")).unwrap();
+        std::os::unix::fs::symlink(target, folder.join("appa")).unwrap();
     }
 
     /// A real file a link can point at, so it isn't dangling.
-    fn fake_hex(root: &TempDir, name: &str) -> PathBuf {
+    fn fake_appa(root: &TempDir, name: &str) -> PathBuf {
         let path = root.path().join(name);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, "hex").unwrap();
+        std::fs::write(&path, "appa").unwrap();
         path
     }
 
@@ -479,46 +479,46 @@ mod tests {
         let root = TempDir::new("choose");
         let (env, homebrew, usr_local) = environment(&root, "env");
         assert_eq!(status(&env).state, State::NotInstalled);
-        assert_eq!(status(&env).path, env.home.join(".local/bin/hex"));
+        assert_eq!(status(&env).path, env.home.join(".local/bin/appa"));
 
         std::fs::create_dir_all(&usr_local).unwrap();
         assert_eq!(
             status(&env).path,
-            usr_local.join("hex"),
+            usr_local.join("appa"),
             "the first existing writable system folder"
         );
         std::fs::create_dir_all(&homebrew).unwrap();
-        assert_eq!(status(&env).path, homebrew.join("hex"));
+        assert_eq!(status(&env).path, homebrew.join("appa"));
     }
 
     #[test]
-    fn installing_links_this_hex_into_the_first_folder() {
+    fn installing_links_this_appa_into_the_first_folder() {
         let root = TempDir::new("install");
         let (env, homebrew, _) = environment(&root, "env");
         std::fs::create_dir_all(&homebrew).unwrap();
         let installed = install(&env).unwrap();
         assert_eq!(installed.state, State::Installed);
-        assert_eq!(installed.path, homebrew.join("hex"));
-        assert_eq!(std::fs::read_link(homebrew.join("hex")).unwrap(), env.exe);
+        assert_eq!(installed.path, homebrew.join("appa"));
+        assert_eq!(std::fs::read_link(homebrew.join("appa")).unwrap(), env.exe);
         assert_eq!(status(&env).state, State::Installed);
     }
 
     #[test]
-    fn a_hex_another_program_owns_is_never_replaced() {
+    fn a_appa_another_program_owns_is_never_replaced() {
         let root = TempDir::new("foreign");
         let (env, homebrew, _) = environment(&root, "file");
         std::fs::create_dir_all(&homebrew).unwrap();
-        std::fs::write(homebrew.join("hex"), "another program").unwrap();
+        std::fs::write(homebrew.join("appa"), "another program").unwrap();
         let installed = install(&env).unwrap();
         assert_eq!(installed.state, State::OwnedByAnother);
         assert_eq!(
-            std::fs::read_to_string(homebrew.join("hex")).unwrap(),
+            std::fs::read_to_string(homebrew.join("appa")).unwrap(),
             "another program"
         );
 
-        // A link to something that isn't Hex is foreign too.
+        // A link to something that isn't Appa is foreign too.
         let (env, homebrew, _) = environment(&root, "link");
-        let other = fake_hex(&root, "other-bin/hex");
+        let other = fake_appa(&root, "other-bin/appa");
         link_to(&other, &homebrew);
         assert_eq!(status(&env).state, State::OwnedByAnother);
         assert_eq!(install(&env).unwrap().state, State::OwnedByAnother);
@@ -529,12 +529,12 @@ mod tests {
         let root = TempDir::new("no-clobber");
         let (env, homebrew, _) = environment(&root, "env");
 
-        // A live link to something that isn't Hex.
-        let other = fake_hex(&root, "other-bin/hex");
+        // A live link to something that isn't Appa.
+        let other = fake_appa(&root, "other-bin/appa");
         link_to(&other, &homebrew);
         assert!(link(&env, &homebrew).is_err());
         assert_eq!(
-            std::fs::read_link(homebrew.join("hex")).unwrap(),
+            std::fs::read_link(homebrew.join("appa")).unwrap(),
             other,
             "the live foreign link is still there"
         );
@@ -542,81 +542,81 @@ mod tests {
         // A regular file.
         let regular = root.path().join("regular");
         std::fs::create_dir_all(&regular).unwrap();
-        std::fs::write(regular.join("hex"), "another program").unwrap();
+        std::fs::write(regular.join("appa"), "another program").unwrap();
         assert!(link(&env, &regular).is_err());
         assert_eq!(
-            std::fs::read_to_string(regular.join("hex")).unwrap(),
+            std::fs::read_to_string(regular.join("appa")).unwrap(),
             "another program",
             "the regular file is still there"
         );
     }
 
     #[test]
-    fn a_link_to_another_hex_build_is_hex_s_own() {
+    fn a_link_to_another_appa_build_is_appa_s_own() {
         let root = TempDir::new("other-build");
         let (env, homebrew, _) = environment(&root, "env");
-        let other = fake_hex(&root, "Hex 2.app/Contents/MacOS/hex");
+        let other = fake_appa(&root, "Appa 2.app/Contents/MacOS/appa");
         link_to(&other, &homebrew);
         assert_eq!(status(&env).state, State::Installed);
         assert_eq!(install(&env).unwrap().state, State::Installed);
         assert_eq!(
-            std::fs::read_link(homebrew.join("hex")).unwrap(),
+            std::fs::read_link(homebrew.join("appa")).unwrap(),
             other,
             "another build's link is kept"
         );
     }
 
     #[test]
-    fn a_dangling_link_to_a_hex_app_is_ours_to_replace() {
-        let root = TempDir::new("dangling-hex");
+    fn a_dangling_link_to_a_appa_app_is_ours_to_replace() {
+        let root = TempDir::new("dangling-appa");
         let (env, homebrew, _) = environment(&root, "env");
         link_to(
-            Path::new("/Applications/Gone.app/Contents/MacOS/hex"),
+            Path::new("/Applications/Gone.app/Contents/MacOS/appa"),
             &homebrew,
         );
         assert_eq!(status(&env).state, State::NotInstalled);
         let installed = install(&env).unwrap();
         assert_eq!(installed.state, State::Installed);
-        assert_eq!(std::fs::read_link(homebrew.join("hex")).unwrap(), env.exe);
+        assert_eq!(std::fs::read_link(homebrew.join("appa")).unwrap(), env.exe);
     }
 
     #[test]
     fn a_dangling_link_elsewhere_stays_foreign() {
         let root = TempDir::new("dangling-other");
         let (env, homebrew, _) = environment(&root, "env");
-        let gone = root.path().join("gone/hex");
+        let gone = root.path().join("gone/appa");
         link_to(&gone, &homebrew);
         assert_eq!(status(&env).state, State::OwnedByAnother);
         assert_eq!(install(&env).unwrap().state, State::OwnedByAnother);
         assert_eq!(
-            std::fs::read_link(homebrew.join("hex")).unwrap(),
+            std::fs::read_link(homebrew.join("appa")).unwrap(),
             gone,
             "the foreign link was left alone"
         );
     }
 
     #[test]
-    fn a_translocated_hex_is_never_linked() {
+    fn a_translocated_appa_is_never_linked() {
         let root = TempDir::new("translocation");
         let (mut env, homebrew, _) = environment(&root, "env");
         env.exe = PathBuf::from(
-            "/private/var/folders/x/AppTranslocation/ABC/d/Hex.app/Contents/MacOS/hex",
+            "/private/var/folders/x/AppTranslocation/ABC/d/Appa.app/Contents/MacOS/appa",
         );
         std::fs::create_dir_all(&homebrew).unwrap();
         assert_eq!(install(&env), Err(LinkError::Translocation));
         assert!(
-            !homebrew.join("hex").exists(),
+            !homebrew.join("appa").exists(),
             "nothing was linked to a temporary folder"
         );
     }
 
     /// Where a test's launches keep their marker.
     fn marker(env: &Environment) -> PathBuf {
-        env.home.join("Library/Application Support/hex/cli-linked")
+        env.home.join("Library/Application Support/appa/cli-linked")
     }
 
-    /// Every hex under `root`, so a test can say nothing was linked.
-    fn every_hex(root: &Path) -> Vec<PathBuf> {
+    /// Every appa under `root`, so a test can say nothing was linked.
+    fn every_appa(root: &Path) -> Vec<PathBuf> {
         let mut found = Vec::new();
         let mut pending = vec![root.to_path_buf()];
         while let Some(folder) = pending.pop() {
@@ -625,7 +625,7 @@ mod tests {
                 let meta = std::fs::symlink_metadata(&path).unwrap();
                 if meta.is_dir() {
                     pending.push(path);
-                } else if path.file_name().is_some_and(|name| name == "hex") {
+                } else if path.file_name().is_some_and(|name| name == "appa") {
                     found.push(path);
                 }
             }
@@ -641,13 +641,13 @@ mod tests {
         std::fs::create_dir_all(&homebrew).unwrap();
         let bundled = env.exe.clone();
         for exe in [
-            "/Users/you/code/hex/target/debug/hex",
-            "/Users/you/code/hex/target/release/hex",
-            "/Users/you/code/hex/target/debug/deps/hex-0123456789abcdef",
-            "/usr/local/bin/hex",
-            "/opt/hex/Contents/MacOS/hex",
-            "/Applications/Hex.app/Contents/MacOS/hex-service",
-            "/Applications/Hex.app/Contents/Helpers/hex",
+            "/Users/you/code/appa/target/debug/appa",
+            "/Users/you/code/appa/target/release/appa",
+            "/Users/you/code/appa/target/debug/deps/appa-0123456789abcdef",
+            "/usr/local/bin/appa",
+            "/opt/appa/Contents/MacOS/appa",
+            "/Applications/Appa.app/Contents/MacOS/appa-service",
+            "/Applications/Appa.app/Contents/Helpers/appa",
         ] {
             env.exe = PathBuf::from(exe);
             assert_eq!(
@@ -657,7 +657,7 @@ mod tests {
             );
         }
         assert_eq!(
-            every_hex(root.path()),
+            every_appa(root.path()),
             [bundled],
             "only the app's own executable is here: nothing was linked"
         );
@@ -665,69 +665,69 @@ mod tests {
     }
 
     #[test]
-    fn an_app_s_first_launch_links_hex_and_later_launches_keep_it() {
+    fn an_app_s_first_launch_links_appa_and_later_launches_keep_it() {
         let root = TempDir::new("auto-first");
         let (env, homebrew, _) = environment(&root, "env");
         std::fs::create_dir_all(&homebrew).unwrap();
         let AutoLink::Linked(linked) = auto_install(&env, &marker(&env)) else {
-            panic!("the first launch links hex");
+            panic!("the first launch links appa");
         };
         assert_eq!(linked.state, State::Installed);
-        assert_eq!(linked.path, homebrew.join("hex"));
-        assert_eq!(std::fs::read_link(homebrew.join("hex")).unwrap(), env.exe);
+        assert_eq!(linked.path, homebrew.join("appa"));
+        assert_eq!(std::fs::read_link(homebrew.join("appa")).unwrap(), env.exe);
         assert!(marker(&env).is_file(), "the launch remembers it linked");
         assert_eq!(
             auto_install(&env, &marker(&env)),
-            AutoLink::Present(homebrew.join("hex"))
+            AutoLink::Present(homebrew.join("appa"))
         );
     }
 
     #[test]
-    fn a_launch_never_touches_another_program_s_hex() {
+    fn a_launch_never_touches_another_program_s_appa() {
         let root = TempDir::new("auto-foreign");
 
-        // A regular file in a folder Hex links into.
+        // A regular file in a folder Appa links into.
         let (env, homebrew, usr_local) = environment(&root, "file");
         std::fs::create_dir_all(&homebrew).unwrap();
         std::fs::create_dir_all(&usr_local).unwrap();
-        std::fs::write(usr_local.join("hex"), "another program").unwrap();
+        std::fs::write(usr_local.join("appa"), "another program").unwrap();
         assert_eq!(
             auto_install(&env, &marker(&env)),
-            AutoLink::Foreign(usr_local.join("hex"))
+            AutoLink::Foreign(usr_local.join("appa"))
         );
         assert_eq!(
-            std::fs::read_to_string(usr_local.join("hex")).unwrap(),
+            std::fs::read_to_string(usr_local.join("appa")).unwrap(),
             "another program"
         );
         assert!(
-            !homebrew.join("hex").exists() && !env.home.join(".local/bin/hex").exists(),
-            "no second hex was put in front of it"
+            !homebrew.join("appa").exists() && !env.home.join(".local/bin/appa").exists(),
+            "no second appa was put in front of it"
         );
         assert!(!marker(&env).exists());
 
-        // A live link to something that isn't Hex.
+        // A live link to something that isn't Appa.
         let (env, homebrew, _) = environment(&root, "link");
-        let other = fake_hex(&root, "other-bin/hex");
+        let other = fake_appa(&root, "other-bin/appa");
         link_to(&other, &homebrew);
         assert_eq!(
             auto_install(&env, &marker(&env)),
-            AutoLink::Foreign(homebrew.join("hex"))
+            AutoLink::Foreign(homebrew.join("appa"))
         );
-        assert_eq!(std::fs::read_link(homebrew.join("hex")).unwrap(), other);
+        assert_eq!(std::fs::read_link(homebrew.join("appa")).unwrap(), other);
 
-        // A dangling link to something that isn't Hex.
+        // A dangling link to something that isn't Appa.
         let (env, homebrew, _) = environment(&root, "dangling");
-        let gone = root.path().join("gone/hex");
+        let gone = root.path().join("gone/appa");
         link_to(&gone, &homebrew);
         assert_eq!(
             auto_install(&env, &marker(&env)),
-            AutoLink::Foreign(homebrew.join("hex"))
+            AutoLink::Foreign(homebrew.join("appa"))
         );
-        assert_eq!(std::fs::read_link(homebrew.join("hex")).unwrap(), gone);
+        assert_eq!(std::fs::read_link(homebrew.join("appa")).unwrap(), gone);
     }
 
     #[test]
-    fn a_launch_links_nothing_when_another_hex_is_elsewhere_on_path() {
+    fn a_launch_links_nothing_when_another_appa_is_elsewhere_on_path() {
         let root = TempDir::new("auto-path");
 
         // In a folder $PATH names.
@@ -735,16 +735,16 @@ mod tests {
         std::fs::create_dir_all(&homebrew).unwrap();
         let tools = root.path().join("listed/tools");
         std::fs::create_dir_all(&tools).unwrap();
-        std::fs::write(tools.join("hex"), "another program").unwrap();
+        std::fs::write(tools.join("appa"), "another program").unwrap();
         env.path = Some(std::ffi::OsString::from(format!(
             "/usr/bin:{}",
             tools.display()
         )));
         assert_eq!(
             auto_install(&env, &marker(&env)),
-            AutoLink::Foreign(tools.join("hex"))
+            AutoLink::Foreign(tools.join("appa"))
         );
-        assert!(!homebrew.join("hex").exists());
+        assert!(!homebrew.join("appa").exists());
 
         // In a bin folder under the home that a Finder launch's PATH
         // doesn't name.
@@ -752,15 +752,15 @@ mod tests {
         std::fs::create_dir_all(&homebrew).unwrap();
         let cargo = env.home.join(".cargo/bin");
         std::fs::create_dir_all(&cargo).unwrap();
-        std::fs::write(cargo.join("hex"), "a hex dump tool").unwrap();
+        std::fs::write(cargo.join("appa"), "an appa dump tool").unwrap();
         assert_eq!(
             auto_install(&env, &marker(&env)),
-            AutoLink::Foreign(cargo.join("hex"))
+            AutoLink::Foreign(cargo.join("appa"))
         );
-        assert!(!homebrew.join("hex").exists());
+        assert!(!homebrew.join("appa").exists());
         assert_eq!(
-            std::fs::read_to_string(cargo.join("hex")).unwrap(),
-            "a hex dump tool"
+            std::fs::read_to_string(cargo.join("appa")).unwrap(),
+            "an appa dump tool"
         );
     }
 
@@ -773,22 +773,22 @@ mod tests {
             auto_install(&env, &marker(&env)),
             AutoLink::Linked(_)
         ));
-        std::fs::remove_file(homebrew.join("hex")).unwrap();
+        std::fs::remove_file(homebrew.join("appa")).unwrap();
         assert_eq!(auto_install(&env, &marker(&env)), AutoLink::Removed);
-        assert!(!homebrew.join("hex").exists());
+        assert!(!homebrew.join("appa").exists());
         // Install in the window still makes it.
         assert_eq!(install(&env).unwrap().state, State::Installed);
     }
 
     #[test]
-    fn a_launch_repairs_a_link_to_a_hex_that_is_gone() {
+    fn a_launch_repairs_a_link_to_a_appa_that_is_gone() {
         let root = TempDir::new("auto-stale");
         let (env, homebrew, _) = environment(&root, "env");
         link_to(
-            Path::new("/Applications/Gone.app/Contents/MacOS/hex"),
+            Path::new("/Applications/Gone.app/Contents/MacOS/appa"),
             &homebrew,
         );
-        // Even after an earlier launch linked hex: the app moved, and
+        // Even after an earlier launch linked appa: the app moved, and
         // nobody removed the link.
         std::fs::create_dir_all(marker(&env).parent().unwrap()).unwrap();
         std::fs::write(marker(&env), "").unwrap();
@@ -796,20 +796,20 @@ mod tests {
             auto_install(&env, &marker(&env)),
             AutoLink::Linked(_)
         ));
-        assert_eq!(std::fs::read_link(homebrew.join("hex")).unwrap(), env.exe);
+        assert_eq!(std::fs::read_link(homebrew.join("appa")).unwrap(), env.exe);
     }
 
     #[test]
-    fn a_launch_keeps_a_link_to_another_hex_build() {
+    fn a_launch_keeps_a_link_to_another_appa_build() {
         let root = TempDir::new("auto-other-build");
         let (env, homebrew, _) = environment(&root, "env");
-        let other = fake_hex(&root, "Hex Dev.app/Contents/MacOS/hex");
+        let other = fake_appa(&root, "Appa Dev.app/Contents/MacOS/appa");
         link_to(&other, &homebrew);
         assert_eq!(
             auto_install(&env, &marker(&env)),
-            AutoLink::Present(homebrew.join("hex"))
+            AutoLink::Present(homebrew.join("appa"))
         );
-        assert_eq!(std::fs::read_link(homebrew.join("hex")).unwrap(), other);
+        assert_eq!(std::fs::read_link(homebrew.join("appa")).unwrap(), other);
     }
 
     #[test]
@@ -818,8 +818,8 @@ mod tests {
         let (mut env, homebrew, _) = environment(&root, "env");
         std::fs::create_dir_all(&homebrew).unwrap();
         for exe in [
-            "/private/var/folders/x/AppTranslocation/ABC/d/Hex.app/Contents/MacOS/hex",
-            "/Volumes/Hex/Hex.app/Contents/MacOS/hex",
+            "/private/var/folders/x/AppTranslocation/ABC/d/Appa.app/Contents/MacOS/appa",
+            "/Volumes/Appa/Appa.app/Contents/MacOS/appa",
         ] {
             env.exe = PathBuf::from(exe);
             assert_eq!(
@@ -828,7 +828,7 @@ mod tests {
                 "{exe}"
             );
         }
-        assert!(!homebrew.join("hex").exists());
+        assert!(!homebrew.join("appa").exists());
         assert!(!env.home.join(".local/bin").exists());
     }
 
@@ -840,7 +840,7 @@ mod tests {
         let AutoLink::Linked(linked) = auto_install(&env, &marker(&env)) else {
             panic!("the launch links into ~/.local/bin");
         };
-        assert_eq!(linked.path, env.home.join(".local/bin/hex"));
+        assert_eq!(linked.path, env.home.join(".local/bin/appa"));
         assert!(linked.off_path);
     }
 
@@ -857,7 +857,7 @@ mod tests {
         std::fs::set_permissions(&homebrew, original).unwrap();
         let installed = installed.unwrap();
         assert_eq!(installed.state, State::Installed);
-        assert_eq!(installed.path, env.home.join(".local/bin/hex"));
+        assert_eq!(installed.path, env.home.join(".local/bin/appa"));
         assert!(installed.off_path, "~/.local/bin is not on this PATH");
     }
 
@@ -867,8 +867,8 @@ mod tests {
         let (mut env, _, _) = environment(&root, "env");
         let local = env.home.join(".local/bin");
         std::fs::create_dir_all(&local).unwrap();
-        let hex = fake_hex(&root, "Hex.app/Contents/MacOS/hex");
-        link_to(&hex, &local);
+        let appa = fake_appa(&root, "Appa.app/Contents/MacOS/appa");
+        link_to(&appa, &local);
         assert!(status(&env).off_path);
         env.path = Some(std::ffi::OsString::from(format!(
             "/usr/bin:{}",
@@ -877,6 +877,6 @@ mod tests {
         assert!(!status(&env).off_path, "the folder is on PATH");
         let installed = status(&env);
         assert_eq!(installed.state, State::Installed);
-        assert_eq!(installed.path, local.join("hex"));
+        assert_eq!(installed.path, local.join("appa"));
     }
 }

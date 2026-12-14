@@ -49,14 +49,14 @@ const EVENT_LEFT_MOUSE_DRAGGED: u32 = 6;
 const EVENT_RIGHT_MOUSE_DRAGGED: u32 = 7;
 const EVENT_OTHER_MOUSE_DRAGGED: u32 = 27;
 const MOUSE_EVENT_BUTTON_NUMBER: u32 = 3;
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 const EVENT_MOUSE_MOVED: u32 = 5;
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 const EVENT_SCROLL_WHEEL: u32 = 22;
 const KEYBOARD_EVENT_AUTOREPEAT: u32 = 8;
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 const SCROLL_WHEEL_DELTA_AXIS_1: u32 = 11;
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 const SCROLL_WHEEL_DELTA_AXIS_2: u32 = 12;
 const EVENT_TAP_DISABLED_BY_TIMEOUT: u32 = u32::MAX - 1;
 const EVENT_TAP_DISABLED_BY_USER_INPUT: u32 = u32::MAX;
@@ -110,7 +110,7 @@ unsafe extern "C" {
     fn CGEventGetTimestamp(event: EventRef) -> u64;
     fn CGEventGetIntegerValueField(event: EventRef, field: u32) -> i64;
     fn CGEventGetLocation(event: EventRef) -> CgPoint;
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     fn CGEventKeyboardGetUnicodeString(
         event: EventRef,
         max_length: usize,
@@ -285,7 +285,7 @@ impl PendingInputEvents {
     }
 }
 
-/// Extra keys the session tap keeps from the app in front besides Hex's
+/// Extra keys the session tap keeps from the app in front besides Appa's
 /// always-bound shortcuts. Published as one policy so Escape and Toggle's
 /// cancel shortcut cannot disagree across a listener pass, and a programmatic
 /// dictation claims neither.
@@ -641,8 +641,8 @@ unsafe extern "C" fn physical_event_callback(
     event
 }
 
-/// Whether a HID key press can reveal a chord Hex would otherwise miss.
-/// Escape ends no dictation, and Hex's own shortcuts act through their session events.
+/// Whether a HID key press can reveal a chord Appa would otherwise miss.
+/// Escape ends no dictation, and Appa's own shortcuts act through their session events.
 fn is_chord_evidence(code: u16, flags: u64, hotkeys: RuntimeHotkeys) -> bool {
     // The Globe key's own event is the shortcut itself for the dictation
     // shortcuts that can hold Fn: the main, second, raw, and extra ones. Any
@@ -721,7 +721,7 @@ unsafe extern "C" fn event_callback(
         reenable_disabled_taps(context, event_type, "session");
         // A middle-button or screenshot release may have gone missing with the tap.
         crate::middle_mouse_dictation::reset();
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         crate::screenshots::reset_tap();
         send_input(context, InputEvent::TapDisabled, CaptureInstant::ZERO);
         return event;
@@ -770,7 +770,7 @@ unsafe extern "C" fn event_callback(
             _ => crate::middle_mouse_dictation::reset(),
         }
     }
-    // Labs › Caps Lock dictation: every AlphaShift change, including Hex's
+    // Labs › Caps Lock dictation: every AlphaShift change, including Appa's
     // own lock reset, reaches the gate; no IOKit runs on this thread.
     if event_type == EVENT_FLAGS_CHANGED {
         // SAFETY: CoreGraphics supplied a valid event to this callback.
@@ -782,22 +782,22 @@ unsafe extern "C" fn event_callback(
             crate::caps_lock_dictation::alpha_shift(shift, at);
         }
     }
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     let screenshot_swallows = match screenshot_tap(event_type, event) {
         crate::screenshots::Take::No => false,
         crate::screenshots::Take::Only => return ptr::null_mut(),
         crate::screenshots::Take::AfterListener => true,
     };
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     let list_swallows = screenshot_swallows
         || match list_tap(event_type, event) {
             ListSwallow::No => false,
             ListSwallow::Only => return ptr::null_mut(),
             ListSwallow::AfterListener => true,
         };
-    #[cfg(not(hex_capture))]
+    #[cfg(not(appa_capture))]
     let list_swallows = false;
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     let capture_key = if crate::capture_host::wants_input() {
         match report_capture_input(event_type, event) {
             CaptureTap::Only => return event,
@@ -918,8 +918,8 @@ unsafe extern "C" fn event_callback(
     hotkeys.cancel_any_mode = policy.cancel_by_key();
     let suppress = suppression.process_all(input, hotkeys, delivered, policy.takes_escape());
     context.activity.observe(input, suppress);
-    // A key Hex consumed (its shortcuts, Escape) was never the app's chord.
-    #[cfg(hex_capture)]
+    // A key Appa consumed (its shortcuts, Escape) was never the app's chord.
+    #[cfg(appa_capture)]
     if let Some(key) = capture_key
         && !suppress
         && !list_swallows
@@ -935,7 +935,7 @@ unsafe extern "C" fn event_callback(
 
 /// What the session tap does with a key while the Paste Last browser is
 /// open (`paste::browse::active`).
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 enum ListSwallow {
     /// Not the list's.
     No,
@@ -949,7 +949,7 @@ enum ListSwallow {
 
 /// Hands Labs › Screenshots its keys (`screenshots::key`): its shortcut,
 /// and Escape and Space while its picker shows.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 fn screenshot_tap(event_type: u32, event: EventRef) -> crate::screenshots::Take {
     if event_type == EVENT_FLAGS_CHANGED {
         // SAFETY: CoreGraphics supplied a valid flags-changed event.
@@ -982,7 +982,7 @@ fn screenshot_tap(event_type: u32, event: EventRef) -> crate::screenshots::Take 
 }
 
 /// What a key press types in the active layout.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 fn typed_text(event: EventRef) -> String {
     let mut typed = [0u16; 8];
     let mut length = 0usize;
@@ -995,7 +995,7 @@ fn typed_text(event: EventRef) -> String {
 
 /// Hands the Paste Last browser its keys on the tap's thread; their releases
 /// stay with it even after it closes.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 fn list_tap(event_type: u32, event: EventRef) -> ListSwallow {
     static TAKEN: Mutex<u128> = Mutex::new(0);
     if !matches!(event_type, EVENT_KEY_DOWN | EVENT_KEY_UP) {
@@ -1066,7 +1066,7 @@ fn list_tap(event_type: u32, event: EventRef) -> ListSwallow {
 }
 
 /// What the session tap does with an event while a capture records.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 enum CaptureTap {
     /// Reported; only a capture wants it, so the listener never sees it.
     Only,
@@ -1080,7 +1080,7 @@ enum CaptureTap {
 
 /// Reports a pointer or modifier event to a recording capture
 /// (`capture_host::report_input`) and says what else happens to the event.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 fn report_capture_input(event_type: u32, event: EventRef) -> CaptureTap {
     use crate::capture_host::{Tapped, modifiers, report_input};
     use scrawl_capture::hosted_input::HostInput;
@@ -1194,8 +1194,8 @@ impl ShortcutSuppression {
         self.key_presses.clear();
     }
 
-    /// Whether the tap keeps `input` from the app in front: Hex's shortcuts,
-    /// Escape while Hex takes it, and `hotkeys.cancel`, which the caller
+    /// Whether the tap keeps `input` from the app in front: Appa's shortcuts,
+    /// Escape while Appa takes it, and `hotkeys.cancel`, which the caller
     /// leaves set only while a recording runs. `hotkeys.cancel_any_mode` also
     /// claims the cancel key by its key alone, for a held capture whose
     /// trigger's modifiers are still down.
@@ -1270,7 +1270,7 @@ fn paste_action(input: InputEvent, hotkeys: RuntimeHotkeys) -> Option<HotkeyActi
         .map(|_| HotkeyAction::PasteLast)
 }
 
-/// Labs › Model switch shortcut, matched like Paste Last: its press is Hex's
+/// Labs › Model switch shortcut, matched like Paste Last: its press is Appa's
 /// and nothing else acts on it.
 fn model_switch_action(input: InputEvent, hotkeys: RuntimeHotkeys) -> Option<HotkeyAction> {
     let InputEvent::Key {
@@ -1287,7 +1287,7 @@ fn model_switch_action(input: InputEvent, hotkeys: RuntimeHotkeys) -> Option<Hot
         .map(|_| HotkeyAction::ModelSwitch)
 }
 
-/// Labs › Meeting shortcut, matched like Paste Last: its press is Hex's and
+/// Labs › Meeting shortcut, matched like Paste Last: its press is Appa's and
 /// toggles meeting recording.
 fn meeting_action(input: InputEvent, hotkeys: RuntimeHotkeys) -> Option<HotkeyAction> {
     let InputEvent::Key {

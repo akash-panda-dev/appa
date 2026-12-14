@@ -360,9 +360,9 @@ mod tests {
 
     #[test]
     fn duplicate_phrases_use_settings_order_deterministically() {
-        let replacements = ReplacementSet::new(&[rule("hex", "first"), rule("HEX", "second")]);
+        let replacements = ReplacementSet::new(&[rule("appa", "first"), rule("APPA", "second")]);
 
-        assert_eq!(replacements.replace("hex"), "first");
+        assert_eq!(replacements.replace("appa"), "first");
     }
 
     #[test]

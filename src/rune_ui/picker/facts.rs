@@ -84,7 +84,7 @@ fn state(ui: &Ui, def: &ModelDefinition, language: &str) -> State {
         State::Preparing { label, fraction }
     } else if picker::transcription_selection_is_active(&ui.settings.transcription, def, ready)
         && ui.settings.transcription.language == language
-        // A selected import that is missing or changed isn't what Hex runs.
+        // A selected import that is missing or changed isn't what Appa runs.
         && (!def.id.is_custom() || def.available())
     {
         State::InUse
@@ -165,7 +165,7 @@ pub(super) fn errors_heading(metric: ErrorMetric) -> &'static str {
     }
 }
 
-/// The languages Hex offers with `def`.
+/// The languages Appa offers with `def`.
 pub(super) fn language_count(def: &ModelDefinition) -> usize {
     def.language_choices()
         .iter()

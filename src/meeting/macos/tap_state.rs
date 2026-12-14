@@ -30,10 +30,10 @@ pub(super) fn next_rebuild_wait(wait: Duration) -> Duration {
     (wait * 2).clamp(NEVER_DELIVERED_REBUILD, NEVER_DELIVERED_REBUILD_MAX)
 }
 
-/// Combines CoreAudio's per-process output activity (excluding Hex itself)
+/// Combines CoreAudio's per-process output activity (excluding Appa itself)
 /// with hardware output-device activity (excluding our own tap aggregate).
 ///
-/// - If no non-Hex process is running output, returns `false` even when Hex's
+/// - If no non-Appa process is running output, returns `false` even when Appa's
 ///   own warm feedback tone keeps the hardware device running.
 /// - If no hardware output device is running anywhere, returns `false` even if
 ///   a suspended process still reports a stale flag.
@@ -267,7 +267,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn combine_output_running_ignores_hex_feedback_tones_and_fails_safe() {
+    fn combine_output_running_ignores_appa_feedback_tones_and_fails_safe() {
         assert!(combine_output_running(Some(true), Some(true)));
         assert!(!combine_output_running(Some(false), Some(true)));
         assert!(!combine_output_running(Some(false), Some(false)));

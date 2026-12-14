@@ -37,7 +37,7 @@ impl InputSource {
     }
 }
 
-/// A native layout's 32 bits as the stable source ID Hex shows and stores,
+/// A native layout's 32 bits as the stable source ID Appa shows and stores,
 /// `04190419`.
 #[cfg(any(target_os = "windows", test))]
 pub(crate) fn source_id(layout: u32) -> String {
@@ -45,7 +45,7 @@ pub(crate) fn source_id(layout: u32) -> String {
 }
 
 /// The source a window names from the layout of the process that owns it:
-/// Hex's own windows name none, so focusing Settings is not a keyboard change,
+/// Appa's own windows name none, so focusing Settings is not a keyboard change,
 /// and a window reporting no layout (a console) names none either. The Windows
 /// observer reads the window; this decides what it means.
 #[cfg(any(target_os = "windows", test))]
@@ -346,7 +346,7 @@ mod tests {
     }
 
     #[test]
-    fn keyboard_source_ignores_hexs_own_window() {
+    fn keyboard_source_ignores_appas_own_window() {
         assert_eq!(source_from_window(7, 7, 0x0419_0419), None);
     }
 

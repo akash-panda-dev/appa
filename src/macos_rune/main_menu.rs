@@ -8,7 +8,7 @@ use objc2_foundation::{MainThreadMarker, NSString};
 
 use super::MenuTarget;
 
-/// The menu bar while the window is active: Hex, File, Window.
+/// The menu bar while the window is active: Appa, File, Window.
 /// Rune draws no Edit menu items, so ⌘C/⌘V reach its text fields as keys.
 pub(super) fn install_main_menu(target: &MenuTarget, mtm: MainThreadMarker) {
     let main = NSMenu::new(mtm);
@@ -17,9 +17,9 @@ pub(super) fn install_main_menu(target: &MenuTarget, mtm: MainThreadMarker) {
     let application = vec![
         Some(("Settings…", sel!(showSettings:), ",")),
         None,
-        Some((hide.as_str(), sel!(hideHex:), "h")),
+        Some((hide.as_str(), sel!(hideAppa:), "h")),
         None,
-        Some((quit.as_str(), sel!(quitHex:), "q")),
+        Some((quit.as_str(), sel!(quitAppa:), "q")),
     ];
     let menus = [
         (name, application),

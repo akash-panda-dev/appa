@@ -1,7 +1,7 @@
 //! The macOS window's host: the runtime thread `macos_rune` starts in this
 //! process, which owns model preparation and publishes the listener, model,
 //! update, and settings state, plus the OS-only work the panes ask for
-//! (permissions, the login item, Hex Microphone, meetings).
+//! (permissions, the login item, Appa Microphone, meetings).
 //!
 //! Shortcut capture stays in the window: an AppKit local event
 //! monitor records the chord, because a modifier-only binding such as Option
@@ -52,7 +52,7 @@ pub(super) use crate::macos_rune::{Request, ShortcutTarget};
 pub(super) const HOST_SAVES_SHORTCUTS: bool = false;
 pub(super) const RECORDS_KEY_EVENTS: bool = false;
 pub(super) const TERMINAL_PASTE: bool = false;
-/// Quit Hex lives in the menu bar and the app menu (⌘Q).
+/// Quit Appa lives in the menu bar and the app menu (⌘Q).
 pub(super) const QUIT_IN_WINDOW: bool = false;
 
 /// How often the native host re-reads permissions and driver state.
@@ -101,7 +101,7 @@ impl Backend {
             }
             request => match &self.runtime {
                 Some(runtime) => runtime.send(request),
-                None => Err(eyre!("Hex's runtime is not running")),
+                None => Err(eyre!("Appa's runtime is not running")),
             },
         }
     }
@@ -134,7 +134,7 @@ impl Backend {
     pub(super) fn error(&self) -> Option<String> {
         self.runtime
             .is_none()
-            .then(|| "Hex's runtime is not running".into())
+            .then(|| "Appa's runtime is not running".into())
     }
 
     pub(super) fn state(&self) -> Option<HostState> {
@@ -440,7 +440,7 @@ pub(super) fn validate_hotkey(
     {
         return Err(tr("Add a key"));
     }
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     if matches!(
         target,
         ShortcutTarget::Capture | ShortcutTarget::CaptureReplay
@@ -507,13 +507,13 @@ struct MacHost {
     /// Tracks System Settings return timing for Accessibility, System Audio,
     /// and Screen Recording.
     stale: [StalePermissionTracker; 3],
-    /// Brings Hex back once an asked permission is granted in System Settings.
+    /// Brings Appa back once an asked permission is granted in System Settings.
     returning: ReturnFromSettings,
     /// In-flight `"Still grey? Fix it"` resets, indexed by [`stale_slot`].
     resetting: [bool; 3],
     reset_tx: mpsc::Sender<PermissionKind>,
     reset_rx: Receiver<PermissionKind>,
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     scrawl: ScrawlHost,
 }
 
@@ -538,7 +538,7 @@ impl MacHost {
             resetting: [false; 3],
             reset_tx,
             reset_rx,
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             scrawl: ScrawlHost::default(),
         };
         let _ = host.request_login(LoginItemRequest::Status);
@@ -563,7 +563,7 @@ impl MacHost {
                 {
                     let _ = crate::desktop::permission_guide::prompt_accessibility_trust();
                     // macOS 27.3 moved posting key events to System & App
-                    // Protection Override, which lists Hex only after it asks.
+                    // Protection Override, which lists Appa only after it asks.
                     crate::desktop::permission_guide::request_post_event_access();
                     crate::desktop::permission_guide::show(PermissionKind::Accessibility);
                 }
@@ -577,7 +577,7 @@ impl MacHost {
                 }
             }
             PermissionKind::ScreenRecording => {
-                #[cfg(hex_capture)]
+                #[cfg(appa_capture)]
                 crate::capture_host::invalidate_screen_access();
                 if !crate::meeting::screen_recording_permitted() {
                     let _ = crate::meeting::request_screen_recording();
@@ -602,7 +602,7 @@ impl MacHost {
     }
 
     fn runtime(&self) -> Result<RuntimeHandle, String> {
-        crate::macos_rune::runtime().ok_or_else(|| "Hex's runtime is not running".into())
+        crate::macos_rune::runtime().ok_or_else(|| "Appa's runtime is not running".into())
     }
 
     fn meeting(&mut self, request: MeetingRequest) -> Result<(), String> {
@@ -710,7 +710,7 @@ impl NativeHost for MacHost {
             }
             PlatformRequest::Permission(PermissionAction::Restart) => {
                 if !crate::desktop::onboarding::spawn_relaunch() {
-                    return Err("could not restart Hex".into());
+                    return Err("could not restart Appa".into());
                 }
                 crate::macos_rune::quit();
             }
@@ -734,10 +734,10 @@ impl NativeHost for MacHost {
             PlatformRequest::RefreshLoginItem => {
                 let _ = self.request_login(LoginItemRequest::Status);
             }
-            PlatformRequest::InstallHexMicrophone
-            | PlatformRequest::UninstallHexMicrophone
+            PlatformRequest::InstallAppaMicrophone
+            | PlatformRequest::UninstallAppaMicrophone
             | PlatformRequest::SetTuning(_)
-            | PlatformRequest::HexMicrophoneDemo(_) => voice_filter_request(request),
+            | PlatformRequest::AppaMicrophoneDemo(_) => voice_filter_request(request),
             PlatformRequest::Meeting(request) => self.meeting(request)?,
             PlatformRequest::Calendar(CalendarRequest::Connect) => self.calendar.connect(),
             PlatformRequest::Calendar(CalendarRequest::OpenPrivacySettings) => {
@@ -751,7 +751,7 @@ impl NativeHost for MacHost {
                     tracing::warn!(%error, "could not record the onboarding relaunch");
                 }
                 if !crate::desktop::onboarding::spawn_relaunch() {
-                    return Err("could not relaunch Hex".into());
+                    return Err("could not relaunch Appa".into());
                 }
                 crate::macos_rune::quit();
             }
@@ -763,7 +763,7 @@ impl NativeHost for MacHost {
             PlatformRequest::SaveDotScope(tuning) => {
                 tuning.save().map_err(|error| format!("{error:#}"))?;
             }
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             PlatformRequest::Scrawl(request) => self.scrawl.send(request),
         }
         // Show the result of an action at once, not on the next refresh.
@@ -820,7 +820,7 @@ impl NativeHost for MacHost {
         }
         let refresh = Instant::now() >= self.refresh_at;
         changed |= poll_voice_filter(state, refresh);
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         {
             changed |= self.scrawl.poll(state, Instant::now() >= self.refresh_at);
         }
@@ -882,7 +882,7 @@ impl NativeHost for MacHost {
                 crate::desktop::onboarding::post_event_restart_recorded(),
             );
         }
-        // A Screen Recording guide has nothing left to point at once Hex can
+        // A Screen Recording guide has nothing left to point at once Appa can
         // record, or knows it must restart to: the guide's own preflight
         // keeps the answer it read at launch, so the read that saw the grant
         // closes it. It is watched while it shows, like the pane's row.
@@ -942,7 +942,7 @@ impl NativeHost for MacHost {
             }
         }
         if self.returning.poll(now, focus) {
-            tracing::info!("permission granted in System Settings; bringing Hex back");
+            tracing::info!("permission granted in System Settings; bringing Appa back");
             crate::macos_rune::bring_window_forward();
         }
         changed |= update(&mut state.permissions_stale, next_stale);
@@ -987,12 +987,12 @@ struct CalendarFeed {
     reader: Option<CalendarReader>,
     connect_error: Option<String>,
     /// macOS's last answer in this process. EventKit's status can keep
-    /// saying "not determined" after it until Hex relaunches; once the reader
+    /// saying "not determined" after it until Appa relaunches; once the reader
     /// sees a decision, that is current and this is forgotten.
     answered: Option<CalendarAccess>,
-    /// The person asked Hex to connect (Connect, or Open settings from the
+    /// The person asked Appa to connect (Connect, or Open settings from the
     /// blocked card) and it is not saved yet, so full access granted in System
-    /// Settings afterwards connects. A grant Hex did not start never does.
+    /// Settings afterwards connects. A grant Appa did not start never does.
     asked: bool,
 }
 
@@ -1068,7 +1068,7 @@ impl CalendarFeed {
         self.asked = true;
         let (sender, receiver) = mpsc::sync_channel(1);
         let spawned = std::thread::Builder::new()
-            .name("hex-calendar-connect".into())
+            .name("appa-calendar-connect".into())
             .spawn(move || {
                 let _ = sender.send(crate::calendar::request_access());
             });
@@ -1084,7 +1084,7 @@ impl CalendarFeed {
         }
     }
 
-    /// Open settings on the blocked card: switching Hex on there connects.
+    /// Open settings on the blocked card: switching Appa on there connects.
     fn opening_privacy_settings(&mut self) {
         tracing::info!("calendar: opening Privacy & Security › Calendars");
         self.asked = true;
@@ -1132,7 +1132,7 @@ impl CalendarFeed {
 
     /// Takes a reader snapshot: forgets the answer once EventKit reports a
     /// decision, and connects when full access arrives after the person asked
-    /// Hex to connect (refused the prompt, then switched Hex on in System
+    /// Appa to connect (refused the prompt, then switched Appa on in System
     /// Settings).
     fn read(
         &mut self,
@@ -1186,7 +1186,7 @@ impl CalendarFeed {
             let (sender, snapshots) = mpsc::sync_channel(1);
             let (stop, stopped) = mpsc::sync_channel(1);
             let spawned = std::thread::Builder::new()
-                .name("hex-calendar-read".into())
+                .name("appa-calendar-read".into())
                 .spawn(move || calendar_reader(sender, stopped));
             match spawned {
                 Ok(_) => {
@@ -1267,14 +1267,14 @@ fn choose_folder() -> crate::desktop::file_dialog::Pending {
 
 /// The Scrawl pane's OS work: Scrawl's own app and the captures folder.
 /// Its Screen Recording Allow opens the permission guide.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 #[derive(Default)]
 struct ScrawlHost {
     folder_choice: Option<crate::desktop::file_dialog::Pending>,
     folder_error: Option<String>,
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 impl ScrawlHost {
     fn send(&mut self, request: super::platform::ScrawlRequest) {
         use super::platform::ScrawlRequest;
@@ -1356,7 +1356,7 @@ impl ScrawlHost {
 
 /// Saves one change to the settings; the runtime publishes it to the
 /// window.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub(in crate::rune_ui) fn save_settings(
     change: impl FnOnce(&mut crate::app_settings::AppSettings),
 ) -> Result<(), String> {
@@ -1979,7 +1979,7 @@ mod tests {
     }
 
     #[test]
-    fn a_grant_hex_did_not_ask_for_never_connects() {
+    fn a_grant_appa_did_not_ask_for_never_connects() {
         let mut feed = CalendarFeed::default();
         let shown = feed.read(full_access(), false, &CalendarView::default(), 0, || {
             panic!("connecting needs the person's click")

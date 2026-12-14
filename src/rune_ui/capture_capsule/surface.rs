@@ -196,7 +196,7 @@ pub(crate) enum Id {
     Why,
     /// Pastes the capture.
     Paste,
-    /// The one thing to do (Allow, Restart Hex, Try again, Annotate).
+    /// The one thing to do (Allow, Restart Appa, Try again, Annotate).
     Ask,
     Inspect,
     /// The recording's pen, lit while drawing; a click toggles drawing.
@@ -253,13 +253,13 @@ impl Id {
     /// capsule's label stands clear of its actions, and the actions and ✕
     /// sit together as one cluster.
     /// `self_active` / `next_active` distinguish a filled pill `Id::Ask`
-    /// (Allow, Restart Hex, Try again) from plain text asks.
+    /// (Allow, Restart Appa, Try again) from plain text asks.
     fn gap_before(self, self_active: bool, next: Id, next_active: bool) -> f32 {
         let next_button = next == Id::Paste || (next == Id::Ask && next_active);
         let self_button = self == Id::Paste || (self == Id::Ask && self_active);
         match (self, next) {
             (Id::Done, Id::Why) => CHIP_GAP,
-            // Button fills (Paste, Allow, Restart Hex, Try again)
+            // Button fills (Paste, Allow, Restart Appa, Try again)
             // start 16 pt after the words, as far as the lead sits from the
             // wall and ✕ from the other: the words' trail, this, and the
             // box's 2 pt inset in its chip.
@@ -423,7 +423,7 @@ fn done_row(done: &Done, cap: f32, raw: &mut Vec<(Id, String, f32, bool)>) {
             false,
         ));
     }
-    // A filled primary ask (Allow, Restart Hex, Try again) sits in
+    // A filled primary ask (Allow, Restart Appa, Try again) sits in
     // Paste's slot before any icon button (Inspect).
     if let Some(ask) = done.ask.as_ref().filter(|_| done.ask_button) {
         let width = keyed_width(&[], ask, medium()).max(44.0);
@@ -1146,6 +1146,6 @@ mod tests {
             cut.ends_with('…') && measure(&cut, medium()) <= 120.0,
             "{cut}"
         );
-        assert_eq!(ellipsize("HEX", medium(), 120.0), "HEX");
+        assert_eq!(ellipsize("APPA", medium(), 120.0), "APPA");
     }
 }

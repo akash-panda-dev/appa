@@ -1,6 +1,6 @@
-//! The capsule's states at rest (goldens, and `HEX_CAPSULE_SNAPS` stills)
+//! The capsule's states at rest (goldens, and `APPA_CAPSULE_SNAPS` stills)
 //! and its changes played frame by frame (motion checks, and with
-//! `HEX_CAPSULE_MOTION` the frames and motion-lint traces).
+//! `APPA_CAPSULE_MOTION` the frames and motion-lint traces).
 
 use std::sync::Arc;
 #[cfg(target_os = "macos")]
@@ -580,13 +580,13 @@ fn the_capsule_draws_keycaps_only_on_its_shortcut_ask() {
     }
 }
 
-/// `HEX_CAPSULE_RENDERS=<folder>` draws a recording that shows its
+/// `APPA_CAPSULE_RENDERS=<folder>` draws a recording that shows its
 /// microphone's level, quiet and speaking, light and dark. No golden checks
 /// it; the plain recording's golden covers the capsule without one.
 #[test]
 #[ignore = "writes stills only when asked"]
 fn renders_the_recording_level() {
-    let Some(folder) = std::env::var_os("HEX_CAPSULE_RENDERS") else {
+    let Some(folder) = std::env::var_os("APPA_CAPSULE_RENDERS") else {
         return;
     };
     let folder = std::path::PathBuf::from(folder);
@@ -622,7 +622,7 @@ fn renders_the_recording_level() {
 /// Labs › Unified capture: an Annotate recording's pen as the pill that
 /// names its mode ([`super::badge`]), resting and drawing, against
 /// `tests/golden/capture-capsule-recording-annotate*.png`.
-/// `HEX_UPDATE_GOLDENS=1` rewrites them. Without a GPU adapter it skips.
+/// `APPA_UPDATE_GOLDENS=1` rewrites them. Without a GPU adapter it skips.
 #[test]
 #[cfg(target_os = "macos")]
 fn the_annotate_pill_goldens() {
@@ -729,7 +729,7 @@ const GOLDENS: &[&str] = &[
 const GOLDENS: &[&str] = &["saved"];
 
 /// States against `tests/golden/capture-capsule-*.png`;
-/// `HEX_UPDATE_GOLDENS=1` rewrites them. Without a GPU adapter they skip.
+/// `APPA_UPDATE_GOLDENS=1` rewrites them. Without a GPU adapter they skip.
 #[test]
 fn capture_capsule_goldens() {
     super::surface::FIXTURE_SHORTCUT.set(true);
@@ -757,15 +757,15 @@ fn capture_capsule_goldens() {
     assert!(misses.is_empty(), "{}", misses.join("\n"));
 }
 
-/// `HEX_CAPSULE_SNAPS=<folder>` writes every state, light and dark;
-/// `HEX_CAPSULE_LANGUAGE=de` (any interface language code) in that language.
+/// `APPA_CAPSULE_SNAPS=<folder>` writes every state, light and dark;
+/// `APPA_CAPSULE_LANGUAGE=de` (any interface language code) in that language.
 #[test]
 fn capture_capsule_snapshots() {
     super::surface::FIXTURE_SHORTCUT.set(true);
-    let Some(folder) = std::env::var_os("HEX_CAPSULE_SNAPS") else {
+    let Some(folder) = std::env::var_os("APPA_CAPSULE_SNAPS") else {
         return;
     };
-    if let Ok(language) = std::env::var("HEX_CAPSULE_LANGUAGE") {
+    if let Ok(language) = std::env::var("APPA_CAPSULE_LANGUAGE") {
         crate::desktop::i18n::apply(Some(&language));
     }
     let Ok(gpu) = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None) else {

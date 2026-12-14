@@ -53,7 +53,7 @@ pub(super) struct StartedStream {
     pub stream: InputStream,
     pub chunks: Receiver<(Vec<f32>, CaptureInstant)>,
     pub stream_errors: Receiver<StreamError>,
-    pub hex_microphone: crate::audio::hex_microphone::CaptureFeedSwitch,
+    pub appa_microphone: crate::audio::appa_microphone::CaptureFeedSwitch,
     pub sample_rate: u32,
 }
 
@@ -155,7 +155,7 @@ pub(super) fn start_stream_with_fallback(
     let _ = renegotiate_rate;
     // A Windows device can open cpal's stream in its default format and
     // deliver only zeros while its mix format captures (#3228). One whose
-    // dictation came back silent through cpal opens through Hex's direct
+    // dictation came back silent through cpal opens through Appa's direct
     // WASAPI path first, since reopening cpal's stream as it was would only
     // bring the zeros back.
     #[cfg(target_os = "windows")]
@@ -213,7 +213,7 @@ pub(super) fn start_stream_with_fallback(
         }
     }
     // Intel Smart Sound refused every stream cpal built, at any format and
-    // buffer, so Hex tries its own WASAPI paths next (#988).
+    // buffer, so Appa tries its own WASAPI paths next (#988).
     #[cfg(target_os = "windows")]
     if wasapi_error.is_none() {
         match super::wasapi_capture::start(device, device_name) {
@@ -269,7 +269,7 @@ pub(super) fn start_stream_with_fallback(
     let error = error
         .or(configuration_error)
         .unwrap_or_else(|| eyre!("the microphone lists no format it will open"));
-    // The direct WASAPI attempt is the most specific path Hex tries, so name
+    // The direct WASAPI attempt is the most specific path Appa tries, so name
     // its failure in the surfaced error instead of leaving it in the log alone.
     #[cfg(target_os = "windows")]
     if let Some(wasapi_error) = wasapi_error {
@@ -299,7 +299,7 @@ pub(super) fn start_voice_processing(uid: &str, device_name: &str) -> Result<Sta
         },
         chunks: started.chunks,
         stream_errors: started.stream_errors,
-        hex_microphone: started.hex_microphone,
+        appa_microphone: started.appa_microphone,
         sample_rate: started.sample_rate,
     })
 }
@@ -417,7 +417,7 @@ fn start_stream(
         sender: error_sender,
         default_name,
     };
-    let (feed, hex_microphone) = crate::audio::hex_microphone::capture_feed(sample_rate);
+    let (feed, appa_microphone) = crate::audio::appa_microphone::capture_feed(sample_rate);
     let stream = match sample_format {
         SampleFormat::F32 => build_stream(
             device,
@@ -475,7 +475,7 @@ fn start_stream(
         stream: InputStream::Cpal { _stream: stream },
         chunks,
         stream_errors,
-        hex_microphone,
+        appa_microphone,
         sample_rate,
     })
 }
@@ -619,7 +619,7 @@ mod tests {
             range(SampleFormat::I16, 48_000, 48_000),
             // Neither standard rate fits, so the range keeps its top.
             range(SampleFormat::I32, 8_000, 16_000),
-            // Hex cannot decode 64-bit floats, so that range is skipped.
+            // Appa cannot decode 64-bit floats, so that range is skipped.
             range(SampleFormat::F64, 48_000, 48_000),
             // The first range again, at the rate it resolved to.
             range(SampleFormat::F32, 48_000, 48_000),

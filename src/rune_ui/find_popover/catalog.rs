@@ -93,7 +93,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
             "raw-dictation",
             None,
             tr("Dictate without processing"),
-            tr("Pastes your words as Hex heard them"),
+            tr("Pastes your words as Appa heard them"),
         );
     }
     add(
@@ -165,7 +165,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
             "screen-vocabulary",
             Some(tr("Dictation")),
             tr("Words on screen"),
-            tr("Names in the window you're dictating into help Hex spell them. Never saved"),
+            tr("Names in the window you're dictating into help Appa spell them. Never saved"),
         );
     }
     if caps.learn_from_corrections {
@@ -175,7 +175,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
             Some(tr("Dictation")),
             tr("Learn from corrections"),
             tr(
-                "When you fix a name in text Hex just pasted, Hex adds the corrected spelling to Vocabulary",
+                "When you fix a name in text Appa just pasted, Appa adds the corrected spelling to Vocabulary",
             ),
         );
     }
@@ -226,7 +226,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
             g,
             "enable-on-launch",
             Some(tr("Application")),
-            tr("Start listening when Hex opens"),
+            tr("Start listening when Appa opens"),
             tr("Enable on launch"),
         );
     }
@@ -251,7 +251,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
         "sound-set",
         Some(tr("Application")),
         tr("Sounds"),
-        tr("Preview the tones Hex plays when you dictate."),
+        tr("Preview the tones Appa plays when you dictate."),
     );
     add(
         g,
@@ -370,7 +370,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
             );
         }
     }
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     if Pane::Annotate.shown(ui)
         && ui.settings.capture.enabled
         && !crate::policy::Policy::current().locks(crate::policy::Lock::Annotate)
@@ -407,7 +407,7 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
                 a,
                 "capture-show-in-recordings",
                 section,
-                tr("Show Hex in screen recordings"),
+                tr("Show Appa in screen recordings"),
                 tr("Include the capsule, ink, and HUD"),
             );
             if Feature::AnnotateReplay.on_this_os() && Feature::AnnotateReplay.on(&ui.settings) {

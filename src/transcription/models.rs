@@ -24,7 +24,7 @@ pub(crate) use super::model_benchmarks::most_accurate_is_comparable;
 pub use super::model_benchmarks::{BenchmarkRecord, benchmark};
 
 /// A catalog model, or one imported or found on this computer.
-/// Saved as its wire name (`parakeet_v3`, `custom-<16 hex digits>`); a name
+/// Saved as its wire name (`parakeet_v3`, `custom-<16 appa digits>`); a name
 /// this build doesn't know fails to decode, so the lenient settings loader
 /// keeps the default for it without rewriting the file (#744).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -298,16 +298,16 @@ pub(crate) fn choices_for_runtime(language: &str) -> Vec<ModelChoice> {
             (WhisperLargeV3Turbo, Vocabulary),
         ],
         // FLEURS Russian test: 5.37% WER against Parakeet v3's 6.52%, and
-        // Whisper turbo's 5.36% at a fifth of its speed (Hex's run).
+        // Whisper turbo's 5.36% at a fifth of its speed (Appa's run).
         "ru" => &[(GigaAmV3, Recommended), (WhisperLargeV3Turbo, Vocabulary)],
         // FLEURS Norwegian test: 6.68% WER against Whisper turbo's 8.94%, at
-        // 0.89 times its speed and 60% of its download (Hex's run).
+        // 0.89 times its speed and 60% of its download (Appa's run).
         "no" => &[
             (NbWhisperMedium, Recommended),
             (WhisperLargeV3Turbo, Vocabulary),
         ],
         // KBLab's model card figure for the default (standard) checkpoint on
-        // the FLEURS Swedish test at 6.6% WER (Hex hasn't measured any of the
+        // the FLEURS Swedish test at 6.6% WER (Appa hasn't measured any of the
         // three in Swedish); Parakeet v3 is the faster, less accurate pick.
         "sv" => &[
             (KbWhisperMedium, Recommended),
@@ -373,13 +373,13 @@ const WHISPER_LANGUAGES: &[&str] = &[
     "ha", "ba", "jw", "su", "yue",
 ];
 
-/// Whether `language` is a code Hex knows: one Settings lists, or one of
+/// Whether `language` is a code Appa knows: one Settings lists, or one of
 /// Whisper's, which only models that accept any language support.
 pub fn is_known_language(language: &str) -> bool {
     known_language(language).is_some()
 }
 
-/// `language` as Hex's own `'static` code, when Hex knows it.
+/// `language` as Appa's own `'static` code, when Appa knows it.
 pub(crate) fn known_language(language: &str) -> Option<&'static str> {
     LANGUAGES
         .iter()
@@ -411,7 +411,7 @@ pub fn validate(selection: &TranscriptionSelection) -> Result<ModelRef> {
 }
 
 /// [`validate`] against `k_quants` and `parakeet_ultra` rather than this
-/// process's Labs switches, so a test or `hex settings apply` can decide
+/// process's Labs switches, so a test or `appa settings apply` can decide
 /// them from settings.
 pub(crate) fn validate_where(
     selection: &TranscriptionSelection,
@@ -491,7 +491,7 @@ pub fn is_in_place(model: &ModelDefinition) -> bool {
     !model.id.is_custom() && model_path(model).is_ok_and(|path| in_place(&path) && path.is_file())
 }
 
-/// Whether `path` is outside Hex's own models folder: a found file Hex
+/// Whether `path` is outside Appa's own models folder: a found file Appa
 /// reads in place and never writes, moves, or deletes.
 fn in_place(path: &Path) -> bool {
     models_dir().is_ok_and(|directory| !path.starts_with(directory))
@@ -525,7 +525,7 @@ pub fn verify_installed(model: &ModelDefinition, canceled: &AtomicBool) -> Resul
         return super::custom_models::verify(id, canceled);
     }
     let path = model_path(model)?;
-    // Receipts for found files live with Hex, never beside the file.
+    // Receipts for found files live with Appa, never beside the file.
     if in_place(&path) {
         return super::found_models::adopt_catalog(model, &path, canceled);
     }
@@ -667,7 +667,7 @@ fn delete_set_aside_in(directory: &Path) {
 }
 
 /// Takes the models folder's download lock. While another process holds it
-/// (`hex model install` in a terminal, or another Hex), `waiting` hears every
+/// (`appa model install` in a terminal, or another Appa), `waiting` hears every
 /// attempt, so a caller can report that process's progress.
 fn lock_downloads(directory: &Path, canceled: &AtomicBool, waiting: impl Fn()) -> Result<File> {
     let lock = File::create(directory.join(".download.lock"))?;
@@ -704,7 +704,7 @@ fn artifact_receipt_matches(path: &Path, artifact: &GgufArtifact) -> bool {
         && modified_ns(&metadata).is_some_and(|modified| modified == receipt.modified_ns)
 }
 
-/// `hex model install` on Linux and Windows, and tests.
+/// `appa model install` on Linux and Windows, and tests.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub fn download_with_progress(
     model: &ModelDefinition,
@@ -726,7 +726,7 @@ pub fn download_with_stage_progress(
     stage: &AtomicU8,
 ) -> Result<PathBuf> {
     let ModelRuntime::Gguf(artifact) = &model.runtime;
-    // An import has nothing to download: Hex checks its own copy. A catalog
+    // An import has nothing to download: Appa checks its own copy. A catalog
     // model another app already downloaded is checked and used where it is.
     let path = if model.id.is_custom() || model_path(model).is_ok_and(|path| in_place(&path)) {
         ModelPreparationStage::Verifying.store(stage);
@@ -842,7 +842,7 @@ fn download_artifact(
     let fetched = crate::net::download(
         &crate::net::Download {
             url: &url,
-            user_agent: &format!("hex/{}", crate::VERSION),
+            user_agent: &format!("appa/{}", crate::VERSION),
             size: Some(artifact.bytes),
             canceled: Some(canceled),
         },
@@ -943,7 +943,7 @@ pub(crate) fn write_json_atomically(path: &Path, value: &impl Serialize) -> Resu
     Ok(())
 }
 
-/// Stream `path` through SHA-256 and return the lowercase hex digest,
+/// Stream `path` through SHA-256 and return the lowercase appa digest,
 /// honoring `canceled` between chunks.
 pub(crate) fn sha256_hex(path: &Path, canceled: Option<&AtomicBool>) -> Result<String> {
     let mut file = File::open(path)?;
@@ -1406,7 +1406,7 @@ mod tests {
         assert_eq!(nb.local_name(), &*nb.filename);
     }
 
-    /// Every GGUF Hex downloads must carry its notice with the exact
+    /// Every GGUF Appa downloads must carry its notice with the exact
     /// repository and pinned revision, so a catalog addition cannot ship
     /// undisclosed weights.
     #[test]
@@ -1934,7 +1934,7 @@ mod tests {
     fn artifact_verification_checks_size_and_checksum() {
         let model = fixture_model();
         let path = std::env::temp_dir().join(format!(
-            "hex-model-verification-{}-{}",
+            "appa-model-verification-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -1961,7 +1961,7 @@ mod tests {
     fn artifact_verification_names_the_artifact_it_rejects() {
         let ModelRuntime::Gguf(artifact) = &fixture_model().runtime;
         let path = std::env::temp_dir().join(format!(
-            "hex-artifact-verification-{}-{}",
+            "appa-artifact-verification-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -1981,7 +1981,7 @@ mod tests {
     fn verification_receipt_is_invalidated_when_the_artifact_changes() {
         let model = fixture_model();
         let path = std::env::temp_dir().join(format!(
-            "hex-model-receipt-{}-{}",
+            "appa-model-receipt-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -1999,7 +1999,7 @@ mod tests {
     fn readiness_needs_the_pinned_files_verification_receipt() {
         let model = fixture_model();
         let directory = std::env::temp_dir().join(format!(
-            "hex-model-ready-{}-{}",
+            "appa-model-ready-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -2007,7 +2007,7 @@ mod tests {
         set_test_models_dir(Some(directory.clone()));
         let path = directory.join("fixture.gguf");
         fs::write(&path, b"hello").unwrap();
-        // A file at the pinned size is installed, but not ready until Hex
+        // A file at the pinned size is installed, but not ready until Appa
         // has checked it once and written the receipt.
         assert!(is_installed(&model));
         assert!(!is_verified(&model));
@@ -2021,7 +2021,7 @@ mod tests {
     #[test]
     fn an_installed_model_does_not_wait_for_the_speech_detector() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-installed-download-{}-{}",
+            "appa-installed-download-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2061,7 +2061,7 @@ mod tests {
     fn installed_only_verification_never_downloads_or_replaces_an_invalid_model() {
         let model = fixture_model();
         let directory = std::env::temp_dir().join(format!(
-            "hex-installed-model-{}-{}",
+            "appa-installed-model-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2093,7 +2093,7 @@ mod tests {
     )]
     fn removing_a_model_deletes_its_artifacts_unless_a_download_is_active() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-remove-model-{}-{}",
+            "appa-remove-model-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2132,7 +2132,7 @@ mod tests {
     #[test]
     fn removing_a_model_moves_its_artifacts_to_the_trash() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-trash-model-{}-{}",
+            "appa-trash-model-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2184,7 +2184,7 @@ mod tests {
         }
 
         let directory = std::env::temp_dir().join(format!(
-            "hex-external-download-{}-{}",
+            "appa-external-download-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2194,7 +2194,7 @@ mod tests {
             .with_extension("gguf.partial");
         fs::write(&partial, b"hel").unwrap();
         let canceled = Arc::new(AtomicBool::new(false));
-        // Another process (`hex model install` in a terminal) owns the lock
+        // Another process (`appa model install` in a terminal) owns the lock
         // and is still writing the partial file.
         let held = Held {
             canceled: canceled.clone(),
@@ -2252,7 +2252,7 @@ mod tests {
     #[test]
     fn set_aside_models_are_swept_and_replacing_keeps_the_new_file() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-set-aside-{}-{}",
+            "appa-set-aside-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));
@@ -2309,7 +2309,7 @@ mod tests {
             (mapping, view)
         }
         let directory = std::env::temp_dir().join(format!(
-            "hex-mapped-model-{}-{}",
+            "appa-mapped-model-{}-{}",
             std::process::id(),
             NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed),
         ));

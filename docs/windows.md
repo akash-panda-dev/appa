@@ -14,7 +14,7 @@ The default shortcut is the left **Alt** key alone, the key under your thumb
 where Option sits on a Mac ([#2278](https://github.com/anomalyco/hex/issues/2278)).
 In **Hold** mode, hold Alt while speaking and release it to transcribe and
 paste. In **Toggle** mode, press Alt to start and again to finish, or press
-the **Cancel** shortcut (Escape by default) to throw the recording away; Hex
+the **Cancel** shortcut (Escape by default) to throw the recording away; Appa
 takes that key only while a recording runs. Hold mode has no cancel shortcut
 (releasing the hold transcribes and pastes). Alt is the shortcut only while it is held
 alone: another key, or a modifier the shortcut doesn't include, joining it
@@ -22,19 +22,19 @@ makes an ordinary chord for the app in front (Alt-tab, Alt+F4, Alt+Shift for
 the input language, or Ctrl on the way to Ctrl+Alt+V), which cancels the
 press before anything is transcribed, and AltGr keeps typing on the layouts
 that use it. A mouse click or a modifier joining a hold that is already 300 ms
-old keeps recording instead, as on macOS (a modifier that starts another Hex
+old keeps recording instead, as on macOS (a modifier that starts another Appa
 shortcut, such as Ctrl toward Paste Last, still hands the hold over), and a
 click keeps Alt's release swallowed. With Labs › Hold through other keys, a hold that is already a
 second old keeps recording through other keys too. Windows opens its
-menus on an Alt tap, so Hex swallows Alt's release when nothing joined it,
+menus on an Alt tap, so Appa swallows Alt's release when nothing joined it,
 the way macOS keeps Option from opening its menus. A hold another key or
-modifier joined leaves the release to the app, unless Hex swallowed a key of
+modifier joined leaves the release to the app, unless Appa swallowed a key of
 that chord too (Paste Last's V, say), which brings the mask back. Rebind it in
 Settings if you rely on a bare Alt elsewhere. To let another app use the same
 key, such as a Discord push-to-talk key, turn on **Share dictation shortcut
-with other apps** in General: Hex still reacts to it but passes its
+with other apps** in General: Appa still reacts to it but passes its
 key-down and key-up on, which can also trigger that binding in other apps. A
-key Hex swallows while Alt or Windows is held (Paste Last, Annotate, the model
+key Appa swallows while Alt or Windows is held (Paste Last, Annotate, the model
 switch, or another dictation shortcut) still masks that release when shared.
 In Hold mode, tap the shortcut twice within
 300 ms to lock recording, then press it again to finish. Paste Last defaults to
@@ -46,61 +46,51 @@ app and **Disabled** when it does nothing.
 
 ## Install
 
-x86_64 PCs need a 2013 or newer processor with AVX2 (Intel Haswell / AMD Excavator or later); on an older processor Hex shows a message and quits instead of starting.
+x86_64 PCs need a 2013 or newer processor with AVX2 (Intel Haswell / AMD Excavator or later); on an older processor Appa shows a message and quits instead of starting.
 
-Hex has no published builds: build it from this repository (see
+Appa has no published builds: build it from this repository (see
 [Requirements For Source Builds](#requirements-for-source-builds)). In Git
-Bash, `scripts/build-windows.sh` builds `hex.exe` and `hex.com` for x64 or
+Bash, `scripts/build-windows.sh` builds `appa.exe` and `appa.com` for x64 or
 ARM64, and `scripts/build-windows-installer.ps1` wraps them in a per-user
-Inno Setup installer (`packaging/windows/hex.iss`). The
+Inno Setup installer (`packaging/windows/appa.iss`). The
 installer needs no administrator rights: it installs for the current user,
-adds Hex to the Start menu, to **Settings › Apps** for uninstalling, and
-`hex` to PATH for terminals, and opens Hex, whose first run downloads a speech
+adds Appa to the Start menu, to **Settings › Apps** for uninstalling, and
+`appa` to PATH for terminals, and opens Appa, whose first run downloads a speech
 model. An unsigned installer may trigger SmartScreen; choose **More info**,
 then **Run anyway**.
 
 **x64** decodes on the GPU through Vulkan 1.2, which a current NVIDIA, AMD, or
 Intel graphics driver supplies (`vulkan-1.dll`). With a missing or older
-driver Hex still starts and decodes on the CPU, and Settings › Speech engine
+driver Appa still starts and decodes on the CPU, and Settings › Speech engine
 says so. **ARM64** decodes on the CPU. Both are
 self-contained: no Visual C++ Redistributable is required. Install a newer
 build by running a newer installer. Uninstalling removes every
 installed version, the shortcut, and Launch at login, and keeps settings and
-history in `%APPDATA%\hex` and logs and models in `%LOCALAPPDATA%\hex`.
+history in `%APPDATA%\appa` and logs and models in `%LOCALAPPDATA%\appa`.
 
-The managed layout is `%APPDATA%\hex\versions\<version>\` holding `hex.exe`,
-the app, a GUI program so launching Hex opens no console window, and
-`hex.com`, its console entry point, which runs `hex.exe` with the same
-arguments, waits for it, and returns its exit code (`hex` and `hex app` only
+The managed layout is `%APPDATA%\appa\versions\<version>\` holding `appa.exe`,
+the app, a GUI program so launching Appa opens no console window, and
+`appa.com`, its console entry point, which runs `appa.exe` with the same
+arguments, waits for it, and returns its exit code (`appa` and `appa app` only
 start the app and return). Shortcuts, Launch at login,
-and the Start menu open `hex.exe`. `%APPDATA%\hex\bin\hex.com`, a copy that
+and the Start menu open `appa.exe`. `%APPDATA%\appa\bin\appa.com`, a copy that
 runs the version `current-version` names, is on the user's PATH, and a
-terminal resolves `hex` to it before any `hex.exe` because PATHEXT lists
+terminal resolves `appa` to it before any `appa.exe` because PATHEXT lists
 `.COM` first. Terminals opened before the install need reopening to see PATH.
 
 ## Known Issues
 
-**Discord shows "Playing HEX: Shards of Fate"**
-([#445](https://github.com/anomalyco/hex/issues/445)). With game activity
-detection on, Discord Desktop matches the running `hex.exe` to the verified game
-*HEX: Shards of Fate*. It then shows that game on your profile for as long as
-Hex runs. The reporter's local test suggests Discord matches on the executable
-name. Hex keeps the name `hex.exe` because the installer, Start Menu
-shortcut, and Launch at login all use the managed
-`%APPDATA%\hex\versions\<version>\hex.exe` path. The problem has been reported
-to Discord. Until Discord fixes its game list, open Discord's
-**Settings › Registered Games** (or **Activity Privacy**) and hide the detected
-entry, or turn off activity sharing there. Hex works the same either way.
+None known.
 
 ## Streaming Dictation
 
-With a streaming model (Nemotron 3.5 ASR) on a GPU, Hex streams audio into the model while
+With a streaming model (Nemotron 3.5 ASR) on a GPU, Appa streams audio into the model while
 the shortcut is held, so release only decodes the last one to two seconds. The
 same engine streams on macOS (Metal) and Linux (Vulkan). Each dictation logs
 `source=stream` or `source=fallback` in `logs\process.log`; a stream that fails,
 stalls past its deadline, or returns nothing falls back to transcribing the
 whole clip. CPU devices (including ARM64) always use the whole-clip path. Set
-`HEX_STREAMING=0` to force the whole-clip path.
+`APPA_STREAMING=0` to force the whole-clip path.
 
 ## Requirements For Source Builds
 
@@ -123,7 +113,7 @@ AVX2) can still build from source. In PowerShell:
 
 ```powershell
 $env:TRANSCRIBE_CMAKE_ARGS = "-DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=ON -DGGML_F16C=ON -DGGML_AVX2=OFF -DGGML_BMI2=OFF -DGGML_FMA=OFF"
-$env:HEX_X86_BASELINE = "ivybridge"
+$env:APPA_X86_BASELINE = "ivybridge"
 cargo build --release
 ```
 
@@ -150,7 +140,7 @@ cargo run -- devices
 cargo run -- model devices
 ```
 
-Install the selected model (with Hex stopped, `model install` downloads and
+Install the selected model (with Appa stopped, `model install` downloads and
 selects it in this process), load it, and transcribe a WAV file:
 
 ```powershell
@@ -175,7 +165,7 @@ cargo run -- app
 
 The Settings card reads **Enabled** when the shortcut works system-wide in every
 app and **Disabled** when it does nothing; its button and the tray's
-**Enable / Disable Hex** switch between them. Hex enables itself on launch by
+**Enable / Disable Appa** switch between them. Appa enables itself on launch by
 default (**Enable on launch**). The microphone records only while you dictate.
 Changing the
 transcription model, microphone, dictation shortcut, double-tap behavior, or
@@ -194,15 +184,15 @@ cargo run -- listen --model parakeet_v3 --language pl
 Press Enter once to start, then again to stop. Captures shorter than 300 ms are
 discarded. `--device` accepts a case-insensitive fragment from `devices`.
 
-Runtime data is stored under `%APPDATA%\hex`, except logs and speech models,
-which belong to this computer and live in `%LOCALAPPDATA%\hex`: on managed
+Runtime data is stored under `%APPDATA%\appa`, except logs and speech models,
+which belong to this computer and live in `%LOCALAPPDATA%\appa`: on managed
 networks Windows copies the Roaming folder to a server at every sign-in, which
-hundreds of megabytes of models would slow down. An older Hex's `logs` and
-`models` move there once (`app_paths::machine_local`); while a running Hex
+hundreds of megabytes of models would slow down. An older Appa's `logs` and
+`models` move there once (`app_paths::machine_local`); while a running Appa
 holds them, the Roaming copy stays in use. Observations are in
 `logs\live.ndjson`, and native/runtime diagnostics are in `logs\process.log`,
 including every panic with its thread and backtrace. A worker that stops
-unexpectedly leaves its cause there. `hex.exe` is a GUI program, so a launch
+unexpectedly leaves its cause there. `appa.exe` is a GUI program, so a launch
 from Explorer, the Start menu, or login opens no console window. Run from a
 terminal, it prints startup errors there, then the app leaves the terminal and
 has no stdout or stderr.
@@ -212,24 +202,24 @@ by default.
 
 ## Control commands
 
-The `hex` control commands ([docs/cli.md](cli.md)) drive the running tray app
+The `appa` control commands ([docs/cli.md](cli.md)) drive the running tray app
 as they do on macOS: `status`, `start`, `quit`, `restart`, `dictation
 start|stop|cancel|toggle` (with `stop --print`), `paste-last`, `settings`,
 `model`, `window`, `vocabulary`, `history clear`,
 `launch-at-login` (the Run key), `onboarding reset`, `logs`, and `commands
 init|check`, `annotate`, `meetings record|stop|copy-last`, `history`, and
 `mcp`. They reach it through its local API (`local-api.json` in
-`%APPDATA%\hex` and the bearer-authenticated `POST /control`). Dictation commands go
+`%APPDATA%\appa` and the bearer-authenticated `POST /control`). Dictation commands go
 to the listener's own loop as a shortcut press would, and `annotate`
 start, stop, cancel, and status wait for its capture host. `history`,
-`meetings`, and `mcp` work as on macOS. `hex restart`
-quits, waits for the drain, and starts `hex app --hidden` again.
+`meetings`, and `mcp` work as on macOS. `appa restart`
+quits, waits for the drain, and starts `appa app --hidden` again.
 
 ## Custom Transformations
 
 The Transformations card in Modes always offers the built-in transformations.
-Choose **Set up** there to create `~/.config/hex/hex.config.ts` and load any
-transformations registered by that config. Hex runs the config in its embedded
+Choose **Set up** there to create `~/.config/appa/appa.config.ts` and load any
+transformations registered by that config. Appa runs the config in its embedded
 JavaScript engine (QuickJS), so nothing else needs installing.
 
 Transformations run in the displayed order after mode corrections. Reordering, adding, or removing them persists in the
@@ -241,11 +231,11 @@ the card.
 
 ## The App
 
-`hex app` (`--hidden` for a login launch) runs the tray app on Rune. Snapshot
-fixtures without starting anything: `hex app -- --snap out.png --scene modes`.
+`appa app` (`--hidden` for a login launch) runs the tray app on Rune. Snapshot
+fixtures without starting anything: `appa app -- --snap out.png --scene modes`.
 
 ```ts
-hex app
+appa app
 ├── named event already held -> signal it (the running app shows its window) -> exit
 └── becomes the app                                   // windows::rune::open
     ├── the local API's POST /control -> control::host::answer
@@ -256,7 +246,7 @@ hex app
     └── tray Quit / Ctrl-C -> AppHandle::quit -> runtime stops the listener
 ```
 
-- Quit Hex in the window or the tray stops the listener and ends the app;
+- Quit Appa in the window or the tray stops the listener and ends the app;
   closing the window only hides it.
 - The window uses the shared Rune panes (General, Modes,
   History, the transcription picker, first-run setup) with Windows rows:
@@ -275,18 +265,18 @@ hex app
   same model, shaders, and overlay run on Linux; on Windows it is only
   type-checked.
 - The same `App::on_window` hook drops the raw keyboard input winit's event
-  loop registers (`windows/raw_input.rs`): Hex reads no device events, and
-  raw keyboard input plus Hex's own `WH_KEYBOARD_LL` hook made Windows stop
-  calling every app's low-level keyboard hook while a Hex window was in
+  loop registers (`windows/raw_input.rs`): Appa reads no device events, and
+  raw keyboard input plus Appa's own `WH_KEYBOARD_LL` hook made Windows stop
+  calling every app's low-level keyboard hook while an Appa window was in
   front, so NVDA's Insert and Caps Lock commands did nothing there (#3348).
 - The listener's watchdog (`windows/input/watchdog.rs`) re-arms the
   keyboard and mouse hooks when the session's input stops reaching them.
   A streak's first line logs the app in front (file name only), whether it
-  is elevated (`yes`, `no`, `refused` when Windows will not show Hex its
+  is elevated (`yes`, `no`, `refused` when Windows will not show Appa its
   token, or `unknown`), and how long the hooks were silent; the recovery
   line logs the streak's length. Only when the window's token says
-  elevated and Hex's says not does the watchdog log that once and skip the
-  re-arm, since Windows keeps that input from Hex's hooks. A refused token
+  elevated and Appa's says not does the watchdog log that once and skip the
+  re-arm, since Windows keeps that input from Appa's hooks. A refused token
   proves no extra rights (anti-cheat, protected processes, another
   account), so it re-arms as before (#3633).
 - The window gets the executable's icon from Rune's `App::on_window` hook
@@ -302,7 +292,7 @@ hex app
   winit repaints the frame from the OS theme on each one, and only reports
   `ThemeChanged` when the OS theme actually changed. The subclass removes
   itself when the window is destroyed.
-- Without a tray (creation failed) closing the window quits Hex.
+- Without a tray (creation failed) closing the window quits Appa.
 
 Automated checks do not replace physical smoke checks on native x64 and ARM64
 Windows hardware before stable releases. To cross-check Windows targets from
@@ -367,14 +357,14 @@ current-user startup registry, UI Automation, and Windows capture APIs.
 | Meeting call detection and call site names | Implemented on the shared detector: Windows audio sessions and executables map to the macOS keys, and a browser's call page is read from its windows through UI Automation, with whole-window titles reduced to the page's (Edge's profile and other-tab count removed); not observed on a real Windows call |
 | Speaker names (Slack huddles, `meetings.speaker_names`) | Implemented, on by default when Meetings is enabled: while a meeting records a Slack desktop huddle, a helper thread searches Slack's windows (shown, minimized or hidden) through UI Automation for the huddle's tiles every half second, each window asked once through MSAA for its web tree, every look bounded to 400 ms and one look in flight; a late look is recorded as untrusted and names nothing. The tiles feed the shared Slack adapter and naming rules. With `meetings.speaker_names` off no reader starts and Slack is never asked for its tree; not yet observed on a real Windows huddle |
 | Google Meet speaker names (Labs, `labs.meet_app_speaker_names`) | Implemented, off by default: with Speaker names on, a recording whose call app is Chrome, Edge or Brave reads only the browser's windows titled `Google Meet` (the installed Google Meet app, never a browser tab), each nudged once through MSAA, and reads the whole small page from the window's `Chrome_RenderWidgetHostHWND` child every half second under the same 400 ms budget. Meet's tiles carry no DOM ids, so the shared Google Meet adapter goes by Meet's class names and layout, names people by the name their tile shows (two remote people with one name merge), tells the user's own tile by its place, and names nobody when the shape stops matching. Read against a contributor's capture of the 2-person layout; grid layout, screen sharing and a minimized window are not yet observed |
-| Managed installer with Start Menu integration and clean uninstall | Implemented as `packaging/windows/hex.iss` (`scripts/build-windows-installer.ps1`) |
+| Managed installer with Start Menu integration and clean uninstall | Implemented as `packaging/windows/appa.iss` (`scripts/build-windows-installer.ps1`) |
 | First-run onboarding | Implemented; a fresh install picks a dictation language, downloads its recommended model with live progress, and starts listening only once setup is recorded — the shared first-run story, with a Microphone page only while the privacy switch is off and the practice game on the real shortcut |
 | Activity pane with the live session and recent dictations | Implemented in developer builds; the shared read-only pane (phases and timing; the event log keeps no dictated text) |
 | Developer Meetings and live drafts | Missing |
 | Local transcription API and public TypeScript SDK host lifecycle on Windows | Missing; see Local Transcription Service |
 | Streaming finish with whole-clip fallback | Implemented on GPU devices with Nemotron 3.5 ASR |
 
-Settings live in `%APPDATA%\hex\settings.json`, the same file macOS and
+Settings live in `%APPDATA%\appa\settings.json`, the same file macOS and
 Linux use.
 
 The Windows window uses the shared design system

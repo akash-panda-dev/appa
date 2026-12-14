@@ -228,7 +228,7 @@ fn trimming_submitted_audio_or_a_tiny_tail_uses_full_batch() {
 #[test]
 fn timeline_leading_silence_gaps_and_rate_reopen_match_wav_sample_for_sample() {
     use crate::audio::CaptureInstant;
-    let dir = std::env::temp_dir().join(format!("hex-rolling-clock-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("appa-rolling-clock-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("audio.wav");
     let calls = Arc::new(Mutex::new(Vec::new()));
@@ -290,7 +290,8 @@ fn model_selection_change_discards_completed_words_before_fallback() {
 #[test]
 fn stalled_asr_leaves_the_entire_wav_intact() {
     use crate::audio::CaptureInstant;
-    let dir = std::env::temp_dir().join(format!("hex-rolling-backpressure-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("appa-rolling-backpressure-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (queued, jobs) = mpsc::channel();
     let rolling = Rolling::new(

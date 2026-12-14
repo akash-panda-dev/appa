@@ -63,7 +63,7 @@ let
       libva
     ];
     ALSA_PLUGIN_DIR = symlinkJoin {
-      name = "hex-alsa-plugins";
+      name = "appa-alsa-plugins";
       paths = [
         "${pipewire}/lib/alsa-lib"
         "${alsa-plugins}/lib/alsa-lib"
@@ -101,7 +101,7 @@ let
   );
 in
 rustPlatform.buildRustPackage (finalAttrs: {
-  pname = "hex";
+  pname = "appa";
   version = (builtins.fromTOML (builtins.readFile ../Cargo.toml)).package.version;
 
   src = lib.fileset.toSource {
@@ -122,9 +122,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
       ../skills
       # Third-party model and component notices: verified by Rust tests and shipped with the package.
       ../THIRD_PARTY_NOTICES.md
-      ../macos/HexMicrophoneDriver/Info.plist
+      ../macos/AppaMicrophoneDriver/Info.plist
       # The driver install's code-signature requirement, read at compile time
-      # by src/audio/hex_microphone.rs.
+      # by src/audio/appa_microphone.rs.
       ../app/driver-requirement.txt
     ];
   };
@@ -253,22 +253,22 @@ rustPlatform.buildRustPackage (finalAttrs: {
   dontUseCmakeConfigure = true;
   env = buildEnv;
   # Skip the 4,000+ single-threaded `cargo test` run inside the Nix sandbox
-  # (~19 min on CI and on every `nix profile upgrade hex`): `check-linux / test`
+  # (~19 min on CI and on every `nix profile upgrade appa`): `check-linux / test`
   # runs the full isolated suite in parallel via nextest on the same commit, and
   # `nix/checks.nix` (`checks.package`) smoke-tests the wrapped binary here.
   doCheck = false;
 
   postInstall = ''
-    install -Dm644 ${../packaging/anomaly.hex.desktop} $out/share/applications/anomaly.hex.desktop
-    install -Dm644 ${../THIRD_PARTY_NOTICES.md} $out/share/licenses/hex/THIRD_PARTY_NOTICES.md
+    install -Dm644 ${../packaging/io.github.akashpandadev.appa.desktop} $out/share/applications/io.github.akashpandadev.appa.desktop
+    install -Dm644 ${../THIRD_PARTY_NOTICES.md} $out/share/licenses/appa/THIRD_PARTY_NOTICES.md
     mkdir -p $out/share/icons
     cp -R ${../packaging/linux/icons/hicolor} $out/share/icons/hicolor
-    substituteInPlace $out/share/applications/anomaly.hex.desktop \
-      --replace-fail '@HEX_BIN@' "$out/bin/hex"
+    substituteInPlace $out/share/applications/io.github.akashpandadev.appa.desktop \
+      --replace-fail '@APPA_BIN@' "$out/bin/appa"
   '';
 
   postFixup = ''
-    wrapProgram $out/bin/hex \
+    wrapProgram $out/bin/appa \
       --prefix PATH : ${lib.makeBinPath runtimePackages} \
       --prefix LD_LIBRARY_PATH : ${runtimeEnv.LD_LIBRARY_PATH} \
       --set ALSA_PLUGIN_DIR ${runtimeEnv.ALSA_PLUGIN_DIR}
@@ -288,7 +288,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     description = "Local-first voice dictation (Linux beta)";
     homepage = "https://github.com/akash-panda-dev/appa";
     license = lib.licenses.mit;
-    mainProgram = "hex";
+    mainProgram = "appa";
     platforms = [
       "x86_64-linux"
       "aarch64-linux"

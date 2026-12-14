@@ -388,9 +388,9 @@ pub struct EngineConfig {
     #[serde(default)]
     pub transcriber: Option<String>,
     #[serde(default)]
-    pub hex_model: Option<String>,
+    pub appa_model: Option<String>,
     #[serde(default)]
-    pub hex_language: Option<String>,
+    pub appa_language: Option<String>,
     #[serde(default)]
     pub apple_locale: Option<String>,
     #[serde(default, deserialize_with = "lenient_experiments")]
@@ -420,8 +420,8 @@ impl EngineConfig {
         self.auto_send.unwrap_or(true)
     }
 
-    pub fn hex_model(&self) -> Option<String> {
-        self.hex_model
+    pub fn appa_model(&self) -> Option<String> {
+        self.appa_model
             .as_deref()
             .map(str::trim)
             .filter(|m| !m.is_empty())
@@ -972,7 +972,7 @@ mod tests {
         }
         let fixture = Fixture::new();
         let (_, mut bundle) = load_bundle(&fixture.bundle("late", 1)).unwrap();
-        let dir = fixture.0.join("late.hexannotation");
+        let dir = fixture.0.join("late.appaannotation");
         fs::create_dir(&dir).unwrap();
         let movie = include_bytes!("../../../tests/fixtures/media/rgbw.mp4");
         fs::write(dir.join("recording.mp4"), movie).unwrap();
@@ -1010,14 +1010,14 @@ mod tests {
     #[test]
     fn parse_scrawl_config_parses_engine_settings_purely() {
         let raw = r#"{
-            "transcriber": "hex",
-            "hexModel": "parakeet-tdt-0.6b-v3",
+            "transcriber": "appa",
+            "appaModel": "parakeet-tdt-0.6b-v3",
             "capturesDir": "~/Captures",
             "experiments": {"agentContext": true}
         }"#;
         let engine = parse_scrawl_config(raw);
-        assert_eq!(engine.transcriber.as_deref(), Some("hex"));
-        assert_eq!(engine.hex_model().as_deref(), Some("parakeet-tdt-0.6b-v3"));
+        assert_eq!(engine.transcriber.as_deref(), Some("appa"));
+        assert_eq!(engine.appa_model().as_deref(), Some("parakeet-tdt-0.6b-v3"));
         assert!(engine.experiment(AGENT_CONTEXT));
     }
 
@@ -1027,11 +1027,11 @@ mod tests {
         let path = fixture.0.join("config.json");
         fs::write(
             &path,
-            r#"{"agentHost": "studio", "autoSend": "maybe", "usbApps": "not-a-list", "transcriber": "hex", "unknown": {"x": 1}}"#,
+            r#"{"agentHost": "studio", "autoSend": "maybe", "usbApps": "not-a-list", "transcriber": "appa", "unknown": {"x": 1}}"#,
         )
         .unwrap();
         let cfg = load_config_from(&path);
-        assert_eq!(cfg.transcriber.as_deref(), Some("hex"));
+        assert_eq!(cfg.transcriber.as_deref(), Some("appa"));
         assert_eq!(cfg.auto_send, None);
         assert!(cfg.usb_apps.is_empty());
     }

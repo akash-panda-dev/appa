@@ -1,10 +1,10 @@
-//! Annotate's capture settings and their live values (`cfg(hex_capture)`).
+//! Annotate's capture settings and their live values (`cfg(appa_capture)`).
 
 use super::*;
 
-/// Annotate: Scrawl's captures inside Hex, on macOS, Linux, and Windows
+/// Annotate: Scrawl's captures inside Appa, on macOS, Linux, and Windows
 /// (`capture_host`). On by default; off means no capture work at all.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct CaptureSettings {
@@ -15,20 +15,20 @@ pub struct CaptureSettings {
     /// Optional shortcut for Labs › Annotate last 15 seconds (macOS 27+): press
     /// to export the last 15 s, or hold to narrate over it.
     pub replay_hotkey: Option<HotkeyBinding>,
-    /// Where new captures go; `None` is Hex's own annotations folder.
+    /// Where new captures go; `None` is Appa's own annotations folder.
     pub folder: Option<PathBuf>,
     /// Days a capture keeps its video, audio, and full-size frames; `None`
     /// keeps them.
     pub media_days: Option<u32>,
     /// Days a capture is kept at all; `None` keeps it.
     pub bundle_days: Option<u32>,
-    /// Lets screen recordings, Hex's own captures included, show Hex's
+    /// Lets screen recordings, Appa's own captures included, show Appa's
     /// overlays: the capture capsule, picker, and ink, the dictation HUD,
     /// and the meeting capsules. Off keeps them out (`capture_host`).
     pub show_overlays_in_recordings: bool,
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 impl Default for CaptureSettings {
     fn default() -> Self {
         let week = scrawl_capture::retention::Preset::Week.policy();
@@ -44,7 +44,7 @@ impl Default for CaptureSettings {
     }
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 impl CaptureSettings {
     /// The folder new captures go to.
     pub fn captures_dir(&self) -> PathBuf {
@@ -60,7 +60,7 @@ impl CaptureSettings {
         if self.folder.is_none()
             && !cfg!(test)
             && !crate::app_paths::is_macos_test_build()
-            && std::env::var_os("HEX_APPLICATION_SUPPORT_DIR").is_none()
+            && std::env::var_os("APPA_APPLICATION_SUPPORT_DIR").is_none()
         {
             roots.push(scrawl_capture::handoff::builtin_captures_dir());
         }
@@ -80,8 +80,8 @@ impl CaptureSettings {
     }
 }
 
-/// The saved capture settings (`cfg(hex_capture)` builds).
-#[cfg(hex_capture)]
+/// The saved capture settings (`cfg(appa_capture)` builds).
+#[cfg(appa_capture)]
 /// Whether Annotate is currently enabled in the running app.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn capture_on_now() -> bool {
@@ -98,7 +98,7 @@ pub fn capture_settings() -> CaptureSettings {
 
 /// The capture shortcut's keycaps (`capture.hotkey`), without cloning the
 /// capture settings.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub fn capture_hotkey_keycaps() -> Vec<String> {
     CAPTURE_SETTINGS
         .get_or_init(Default::default)
@@ -109,26 +109,26 @@ pub fn capture_hotkey_keycaps() -> Vec<String> {
 }
 
 /// Annotate is on (`capture.enabled`).
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub fn capture_on() -> bool {
     CAPTURE_ON.load(Ordering::Acquire)
 }
 
-/// Scrawl's own app is running, so it owns the capture shortcut and Hex
+/// Scrawl's own app is running, so it owns the capture shortcut and Appa
 /// doesn't match it.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub fn scrawl_app_running() -> bool {
     SCRAWL_APP_RUNNING.load(Ordering::Acquire)
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub fn set_scrawl_app_running(running: bool) {
     SCRAWL_APP_RUNNING.store(running, Ordering::Release);
 }
 
-#[cfg(all(test, hex_capture))]
+#[cfg(all(test, appa_capture))]
 #[test]
-fn hex_annotation_location_respects_the_hex_data_root_and_an_explicit_folder() {
+fn appa_annotation_location_respects_the_appa_data_root_and_an_explicit_folder() {
     let mut settings = CaptureSettings::default();
     let owned = crate::app_paths::annotations_dir().unwrap();
     assert_eq!(settings.captures_dir(), owned);
@@ -139,7 +139,7 @@ fn hex_annotation_location_respects_the_hex_data_root_and_an_explicit_folder() {
     assert_eq!(settings.annotation_roots(), [chosen]);
 }
 
-#[cfg(all(test, hex_capture))]
+#[cfg(all(test, appa_capture))]
 #[test]
 fn a_retired_capsule_flow_still_loads() {
     // The prototype flows and OpenCode routing were retired; an old

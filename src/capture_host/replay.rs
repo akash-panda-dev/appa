@@ -3,10 +3,10 @@
 //! While `labs.annotate_replay` and `capture.enabled` are both on (and
 //! `SCClipBufferingOutput` exists on the running macOS), a single background
 //! `capture-replay` worker keeps one `SCStream` + `SCClipBufferingOutput`
-//! open on the focused/main display with Hex's own overlays excluded. While
+//! open on the focused/main display with Appa's own overlays excluded. While
 //! the Lab is off, no worker thread, `SCStream`, or display listener exists.
 //!
-//! `hex capture replay` exports the last 15 s into `<bundle>/recording.mp4`
+//! `appa capture replay` exports the last 15 s into `<bundle>/recording.mp4`
 //! and feeds it through the normal Annotate bundle pipeline (`capture.json`,
 //! `scrawl.json`, keyframes, `contact-sheet.png`, and clipboard copy).
 //! Holding `capture.replay_hotkey` freezes the 15 s clip at the moment of the
@@ -48,7 +48,7 @@ use super::{AudioTimeline, FinishJob, SharedOutcomes};
 #[cfg(target_os = "macos")]
 use super::{
     CaptureAudio, CaptureEnd, DictationTranscriber, End, Sealed, Stage, TargetKind, Written,
-    hex_engine_config, lock, new_bundle_dir, remove_bundle,
+    appa_engine_config, lock, new_bundle_dir, remove_bundle,
 };
 use crate::audio::CaptureInstant;
 use crate::control::ControlReply;
@@ -358,7 +358,7 @@ impl Controller {
         }
     }
 
-    /// `hex capture replay`: enqueues a silent 15 s export onto `capture-finish`
+    /// `appa capture replay`: enqueues a silent 15 s export onto `capture-finish`
     /// without blocking the `recognition` event-loop thread.
     pub fn export_cli(
         &mut self,
@@ -395,7 +395,7 @@ impl Controller {
             if !crate::labs::annotate_replay() {
                 return Err(ControlReply::error(
                     "feature-off",
-                    "Annotate last 15 seconds is off; turn it on with: hex labs on annotate-replay",
+                    "Annotate last 15 seconds is off; turn it on with: appa labs on annotate-replay",
                 ));
             }
             if active_recording || self.narrating.is_some() {
@@ -413,7 +413,7 @@ impl Controller {
             let duration_secs = requested_replay_duration_secs()
                 .map_err(|msg| ControlReply::error("invalid-argument", msg))?;
             let Some(jobs) = finisher else {
-                return Err(ControlReply::error("busy", "Hex is stopping"));
+                return Err(ControlReply::error("busy", "Appa is stopping"));
             };
             if self.worker.is_none() {
                 match start_worker() {
@@ -725,12 +725,12 @@ fn cleanup_export_done(bundle: PathBuf, done: Receiver<Result<(), String>>) {
 #[cfg(target_os = "macos")]
 fn requested_replay_duration_secs() -> Result<f64, String> {
     if crate::dev_build::is_dev_build()
-        && let Ok(raw) = std::env::var("HEX_REPLAY_DURATION_SECS")
+        && let Ok(raw) = std::env::var("APPA_REPLAY_DURATION_SECS")
         && let Ok(parsed) = raw.parse::<f64>()
     {
         if !parsed.is_finite() || parsed <= 0.0 || parsed > DEFAULT_REPLAY_SECS {
             return Err(format!(
-                "HEX_REPLAY_DURATION_SECS ({parsed}) must be in (0, {DEFAULT_REPLAY_SECS}]"
+                "APPA_REPLAY_DURATION_SECS ({parsed}) must be in (0, {DEFAULT_REPLAY_SECS}]"
             ));
         }
         return Ok(parsed);
@@ -748,7 +748,7 @@ fn check_screen_permission() -> Option<ControlReply> {
         super::screen_access::ScreenAccess::Allowed => None,
         super::screen_access::ScreenAccess::NeedsRestart => Some(ControlReply::error(
             "permission",
-            "Screen Recording turns on after Hex restarts",
+            "Screen Recording turns on after Appa restarts",
         )),
         super::screen_access::ScreenAccess::Off => {
             super::permissions::report_capture(
@@ -757,7 +757,7 @@ fn check_screen_permission() -> Option<ControlReply> {
             );
             Some(ControlReply::error(
                 "permission",
-                "Screen Recording is off for Hex",
+                "Screen Recording is off for Appa",
             ))
         }
     }
@@ -1070,7 +1070,7 @@ impl SealedReplay {
             },
         };
 
-        let engine_cfg = hex_engine_config();
+        let engine_cfg = appa_engine_config();
         let transcriber = DictationTranscriber;
         let (dir, bundle, summary) = scrawl_capture::pipeline::finalize_capture_bundle_for_config(
             &self.bundle,
@@ -1484,7 +1484,7 @@ mod tests {
     #[test]
     fn capture_manifest_matches_v1_schema_with_and_without_audio() {
         let dir =
-            std::env::temp_dir().join(format!("hex-replay-manifest-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-replay-manifest-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 
@@ -1561,7 +1561,7 @@ mod tests {
     #[test]
     fn narrated_replay_drains_beyond_sink_capacity_without_audio_loss() {
         let dir =
-            std::env::temp_dir().join(format!("hex-replay-drain-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-replay-drain-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 

@@ -143,7 +143,7 @@ macro_rules! define_features {
 }
 
 define_features! {
-    VoiceFilter => app(experimental.hex_microphone), "voice-filter", Dictation, Dev, MACOS_LINUX, 20261030;
+    VoiceFilter => app(experimental.appa_microphone), "voice-filter", Dictation, Dev, MACOS_LINUX, 20261030;
     LiveText => labs(live_text), "live-text", Dictation, Everyone, EVERY, 20261030;
     FasterLiveText => labs(faster_live_text), "faster-live-text", Dictation, Everyone, EVERY, 20261120;
     LiveTyping => labs(live_typing), "live-typing", Dictation, Everyone, LINUX, 20261107;
@@ -283,23 +283,23 @@ impl Feature {
         self.descriptor().added
     }
 
-    /// The OSes that have the feature, in the order Hex's website names
+    /// The OSes that have the feature, in the order Appa's website names
     /// them. Linux's keyboard-language switching needs an X11 session.
     pub const fn oses(self) -> &'static [Os] {
         self.descriptor().oses
     }
 
-    /// The name `hex labs on|off` takes.
+    /// The name `appa labs on|off` takes.
     pub const fn name(self) -> &'static str {
         self.descriptor().name
     }
 
-    /// Its `hex settings` key.
+    /// Its `appa settings` key.
     pub const fn settings_key(self) -> &'static str {
         self.descriptor().settings_key
     }
 
-    /// Companion `hex settings` keys that belong to this feature.
+    /// Companion `appa settings` keys that belong to this feature.
     #[cfg(test)]
     pub const fn extra_settings_keys(self) -> &'static [&'static str] {
         self.descriptor().extra_keys
@@ -309,7 +309,7 @@ impl Feature {
         Self::ALL.into_iter().find(|feature| feature.name() == name)
     }
 
-    /// The feature `hex settings` key `key` switches (its toggle, or a
+    /// The feature `appa settings` key `key` switches (its toggle, or a
     /// companion key such as Unload when idle's minutes).
     pub fn for_settings_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|feature| {
@@ -324,11 +324,11 @@ impl Feature {
         match self {
             Self::KeyboardModelSwitching => crate::keyboard_input_sources::available(),
             Self::AnnotateReplay => {
-                #[cfg(hex_capture)]
+                #[cfg(appa_capture)]
                 {
                     crate::capture_host::replay_available()
                 }
-                #[cfg(not(hex_capture))]
+                #[cfg(not(appa_capture))]
                 {
                     false
                 }
@@ -355,7 +355,7 @@ impl Feature {
 
     /// Runs any setting normalization or shortcut repair implied by this
     /// feature's current value in `settings`. Shared by [`Self::set`] and
-    /// `hex settings set`.
+    /// `appa settings set`.
     pub(crate) fn apply_side_effects(self, settings: &mut AppSettings) {
         match self {
             Self::DoubleTapModifiers => {
@@ -365,7 +365,7 @@ impl Feature {
             }
             Self::Screenshots =>
             {
-                #[cfg(hex_capture)]
+                #[cfg(appa_capture)]
                 if self.on(settings) {
                     settings.clear_record_shortcut_sharing_capture();
                 }

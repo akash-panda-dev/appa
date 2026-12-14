@@ -31,8 +31,8 @@ mod tests {
     fn host_errors_read_plainly_or_not_at_all() {
         for (error, plain) in [
             (
-                "Screen Recording permission is off for Hex",
-                Some("Screen Recording permission is off for Hex"),
+                "Screen Recording permission is off for Appa",
+                Some("Screen Recording permission is off for Appa"),
             ),
             (
                 "the engine said: Unable to read attachment file:///Users/alex/a.png",

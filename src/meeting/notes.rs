@@ -1,4 +1,4 @@
-//! Meeting notes (a title and a short summary) that earlier builds of Hex
+//! Meeting notes (a title and a short summary) that earlier builds of Appa
 //! wrote with Apple Intelligence or OpenCode. Nothing writes new notes now;
 //! notes already in a manifest still read, title the meeting, and render in
 //! its Markdown.
@@ -18,20 +18,20 @@ use crate::desktop::events::now_ms;
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "writer", rename_all = "snake_case")]
 pub enum NotesWriter {
-    /// Written by an earlier Hex with Apple Intelligence.
+    /// Written by an earlier Appa with Apple Intelligence.
     AppleIntelligence,
-    /// Written by an earlier Hex through OpenCode.
+    /// Written by an earlier Appa through OpenCode.
     #[serde(rename = "opencode")]
     OpenCode {
-        /// `provider/model`, when Hex named the model; `None` when
+        /// `provider/model`, when Appa named the model; `None` when
         /// OpenCode's own default answered.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         model: Option<String>,
     },
 }
 
-pub(super) const NOTES_START: &str = "<!-- hex:notes -->";
-pub(super) const NOTES_END: &str = "<!-- /hex:notes -->";
+pub(super) const NOTES_START: &str = "<!-- appa:notes -->";
+pub(super) const NOTES_END: &str = "<!-- /appa:notes -->";
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct MeetingNotes {
@@ -51,7 +51,7 @@ pub struct MeetingNotes {
     #[serde(default)]
     pub transcript_chars: usize,
     /// The writer, and for OpenCode its `provider/model`. Notes written
-    /// before Hex recorded it have none.
+    /// before Appa recorded it have none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub written_by: Option<NotesWriter>,
 }
@@ -185,7 +185,7 @@ pub(super) fn apply_title(markdown: &str, previous_title: &str, title: &str) -> 
 }
 
 /// Rewrites the whole user-facing Markdown copy from the current manifest
-/// and `entries` after transcript lines were deleted. Only a copy Hex still
+/// and `entries` after transcript lines were deleted. Only a copy Appa still
 /// wrote is touched: a file the user edited, or one with no recorded hash,
 /// is left alone. The transcript edit clears notes and chapters first, so
 /// the new document has none of their old text.
@@ -207,7 +207,7 @@ pub(super) fn rewrite_export_transcript(
     Ok(())
 }
 
-/// Merge only Hex's known sections. The shared writer rechecks observed
+/// Merge only Appa's known sections. The shared writer rechecks observed
 /// bytes after syncing the temporary, without acquiring edited-file ownership.
 pub(super) fn retitle_markdown_file(
     path: &Path,

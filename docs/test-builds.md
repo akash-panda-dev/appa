@@ -7,12 +7,12 @@ Artifacts are kept 14 days, and downloading one requires a GitHub login with
 access to the repository.
 
 ```ts
-hex-test-<commit>-macos-arm64         // hex-test-<commit>-arm64.dmg
-hex-test-<commit>-windows-installers  // hex-setup-<version>-windows-<x64|arm64>.exe
-hex-test-<commit>-windows-x86_64      // bare hex-<version>-windows-x64.exe
-hex-test-<commit>-windows-aarch64     // bare hex-<version>-windows-arm64.exe
-hex-test-<commit>-linux-x86_64        // hex-<version>-linux-x64 + .deb + .rpm
-hex-test-<commit>-linux-aarch64       // hex-<version>-linux-arm64 + .deb + .rpm
+appa-test-<commit>-macos-arm64         // appa-test-<commit>-arm64.dmg
+appa-test-<commit>-windows-installers  // appa-setup-<version>-windows-<x64|arm64>.exe
+appa-test-<commit>-windows-x86_64      // bare appa-<version>-windows-x64.exe
+appa-test-<commit>-windows-aarch64     // bare appa-<version>-windows-arm64.exe
+appa-test-<commit>-linux-x86_64        // appa-<version>-linux-x64 + .deb + .rpm
+appa-test-<commit>-linux-aarch64       // appa-<version>-linux-arm64 + .deb + .rpm
 ```
 
 None of these are code-signed, notarized, or published.
@@ -20,33 +20,33 @@ GitHub wraps each artifact in a zip; unzip it first.
 
 ## macOS (Apple silicon, macOS 15 or later)
 
-The test app is **Hex Test.app** (bundle ID `anomaly.hex.test`),
+The test app is **Appa Test.app** (bundle ID `io.github.akashpandadev.appa.test`),
 ad-hoc signed. Its own name and bundle ID let it sit
-beside an installed `Hex.app` without touching that app's permissions or login
+beside an installed `Appa.app` without touching that app's permissions or login
 item. It also keeps its own data: settings, models, History, and
-meetings live in `~/Library/Application Support/hex-test`, personal commands in
-`~/.config/hex-test`, and meeting Markdown in `~/Documents/Hex Test Meetings`,
-so it starts with onboarding and never reads or changes the installed Hex's
+meetings live in `~/Library/Application Support/appa-test`, personal commands in
+`~/.config/appa-test`, and meeting Markdown in `~/Documents/Appa Test Meetings`,
+so it starts with onboarding and never reads or changes the installed Appa's
 data. Both apps listen to the same shortcut and microphone, so run one at a
 time.
 
-1. Quit Hex from its menu-bar icon.
-2. Open the DMG and drag **Hex Test** to Applications.
+1. Quit Appa from its menu-bar icon.
+2. Open the DMG and drag **Appa Test** to Applications.
 3. Clear the download quarantine, which macOS otherwise reports as an app that
    cannot be opened or is damaged:
 
    ```sh
-   xattr -dr com.apple.quarantine "/Applications/Hex Test.app"
+   xattr -dr com.apple.quarantine "/Applications/Appa Test.app"
    ```
 
    Alternatively, open it once, then choose **Open Anyway** in System Settings →
    Privacy & Security.
-4. Open Hex Test and grant Microphone and Accessibility again. Ad-hoc
+4. Open Appa Test and grant Microphone and Accessibility again. Ad-hoc
    signatures change with every build, so each new test build needs these
-   grants again: remove the old **Hex Test** entries in System Settings and
+   grants again: remove the old **Appa Test** entries in System Settings and
    add the new app.
 
-To go back, quit Hex Test, delete it, and open Hex.
+To go back, quit Appa Test, delete it, and open Appa.
 
 ## Windows (10 or 11, x64 or ARM64)
 
@@ -56,32 +56,32 @@ unsigned setup engine, and turning it off cannot be fully undone without
 resetting Windows. Use a VM, or a machine where it is already off; release
 installers carry the signed engine and work with it on.
 
-1. Quit Hex from its tray icon.
-2. Run `hex-setup-<version>-windows-<x64|arm64>.exe`. It replaces an installed Hex of
+1. Quit Appa from its tray icon.
+2. Run `appa-setup-<version>-windows-<x64|arm64>.exe`. It replaces an installed Appa of
    the same or an older version in the usual per-user layout, and refuses to
    replace a newer one: uninstall that first from Apps & Features (settings are
-   kept). Or skip the installer and run the bare `hex-<version>-windows-<arch>.exe` from any folder.
+   kept). Or skip the installer and run the bare `appa-<version>-windows-<arch>.exe` from any folder.
 3. To return to your own build, run its installer again.
 
 ## Linux (x86_64 or ARM64)
 
 Each Linux artifact includes the bare executable plus `.deb` and `.rpm` packages.
-An installed Hex starts through its systemd user unit, so launching the test
+An installed Appa starts through its systemd user unit, so launching the test
 binary normally would just start the installed one. Run the test binary as the
 instance directly instead:
 
 ```sh
-hex quit
-chmod +x hex-*-linux-<x64|arm64>
-./hex-*-linux-<x64|arm64> service   # runs Hex in the foreground; Ctrl-C quits
-./hex-*-linux-<x64|arm64>           # in another terminal: opens the window
+appa quit
+chmod +x appa-*-linux-<x64|arm64>
+./appa-*-linux-<x64|arm64> service   # runs Appa in the foreground; Ctrl-C quits
+./appa-*-linux-<x64|arm64>           # in another terminal: opens the window
 ```
 
-After Ctrl-C, `hex` starts the installed Hex again.
+After Ctrl-C, `appa` starts the installed Appa again.
 
 ## Reporting
 
 Include the commit from the artifact name, the OS and architecture, and the
-logs: `~/Library/Application Support/hex/logs/` on macOS,
-`%LOCALAPPDATA%\hex\logs\` on Windows, and
-`~/.local/share/hex/logs/` on Linux.
+logs: `~/Library/Application Support/appa/logs/` on macOS,
+`%LOCALAPPDATA%\appa\logs\` on Windows, and
+`~/.local/share/appa/logs/` on Linux.

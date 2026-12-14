@@ -125,7 +125,7 @@ fn every_choice_key_matches_its_enum_serde_names() {
                 serde_names(&MeetingRetention::ALL)
             }
             "meetings.default_policy" => serde_names(&MeetingPolicy::ALL),
-            "experimental.hex_microphone_mode" => {
+            "experimental.appa_microphone_mode" => {
                 serde_names(&crate::audio::voice_filter::VoiceFilterMode::ALL)
             }
             "ui_language" => crate::desktop::i18n::LANGUAGE_CHOICES
@@ -135,7 +135,7 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "chinese_script" => serde_names(&ChineseScript::ALL),
             "transcription_device" => serde_names(&TranscriptionDevice::ALL),
             "indicator_position" => serde_names(&IndicatorPosition::ALL),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             other => panic!(
                 "Kind::Choice key `{other}` is missing from every_choice_key_matches_its_enum_serde_names"
             ),

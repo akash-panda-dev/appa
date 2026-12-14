@@ -50,7 +50,7 @@ pub fn private(options: &mut fs::OpenOptions) -> &mut fs::OpenOptions {
     options
 }
 
-pub const EXTENSION: &str = "hexannotation";
+pub const EXTENSION: &str = "appaannotation";
 pub const MANIFEST: &str = "annotation.json";
 
 pub fn manifest_name(dir: &Path) -> Option<&'static str> {
@@ -171,7 +171,7 @@ fn and_decode(dir: &Path, name: &str, bytes: &[u8]) -> Result<ScrawlBundle> {
         let p: Package<ScrawlBundle> = serde_json::from_slice(bytes)?;
         ensure!(
             p.format_version == 1,
-            "Unsupported Hex Annotation version {}",
+            "Unsupported Appa Annotation version {}",
             p.format_version
         );
         p.annotation

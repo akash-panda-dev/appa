@@ -26,7 +26,7 @@ fn indexed_settings_focus_their_own_control_without_saving() {
         "portal",
         "commands",
         "meetings-settings",
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         "mac-annotate",
     ] {
         let mut rt = runtime(scene);
@@ -121,7 +121,7 @@ fn an_unavailable_shortcut_is_not_a_setting_hit() {
         ))));
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 #[test]
 fn annotate_only_lists_when_the_store_has_its_card() {
     let mut rt = runtime("mac-scrawl");

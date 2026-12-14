@@ -57,7 +57,7 @@ pub use crate::transcription::transcript::Heard;
 #[cfg(target_os = "macos")]
 pub use crate::transcription::transcript::{Transcript, TranscriptSegment};
 
-/// Where a loaded speech model runs, for `hex status` and Settings.
+/// Where a loaded speech model runs, for `appa status` and Settings.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct SpeechBackend {
     /// The backend that runs it: `cpu`, `vulkan`, `cuda`, `rocm`, `metal`, or
@@ -114,7 +114,7 @@ impl Transcriber {
     }
 
     /// Transcribe normalized 16 kHz audio. Backend padding is applied once here,
-    /// before GGUF chunking or any hex retranscription.
+    /// before GGUF chunking or any appa retranscription.
     pub fn transcribe(&mut self, samples: Vec<f32>) -> Result<String> {
         self.transcribe_with_language(samples)
             .map(|heard| heard.text)

@@ -13,7 +13,7 @@
 //! The swap clears what was generated from the old lines, as deleting lines
 //! does (notes, provisional title, chapters), keeps them with the old
 //! transcript in `previous/`, and rewrites the exported Markdown only while
-//! it is still the copy Hex wrote. Restoring swaps the two back.
+//! it is still the copy Appa wrote. Restoring swaps the two back.
 //!
 //! A meeting whose final pass failed has no transcript to replace: a run
 //! publishes its first one, exports the Markdown, and marks it finished,
@@ -52,7 +52,7 @@ pub enum Refusal {
     Recording,
     /// Another meeting is being transcribed again.
     Running,
-    /// Hex is writing notes, editing, or finishing this meeting.
+    /// Appa is writing notes, editing, or finishing this meeting.
     Busy,
     /// Only a finished or failed meeting can be transcribed again, and
     /// only a finished one restored.
@@ -92,7 +92,7 @@ impl Refusal {
             Self::Unknown => "No meeting has that id",
             Self::Recording => "Stop the recording before transcribing a meeting again",
             Self::Running => "Another meeting is being transcribed again",
-            Self::Busy => "Hex is still working on this meeting",
+            Self::Busy => "Appa is still working on this meeting",
             Self::NotFinished => {
                 "Only a finished or failed meeting can be transcribed again, and only a finished one restored"
             }

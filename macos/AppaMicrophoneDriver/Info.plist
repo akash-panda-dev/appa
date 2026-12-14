@@ -5,13 +5,13 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>English</string>
     <key>CFBundleExecutable</key>
-    <string>HexMicrophoneDriver</string>
+    <string>AppaMicrophoneDriver</string>
     <key>CFBundleIdentifier</key>
-    <string>anomaly.hex.microphone.driver</string>
+    <string>io.github.akashpandadev.appa.microphone.driver</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Hex Microphone</string>
+    <string>Appa Microphone</string>
     <key>CFBundlePackageType</key>
     <string>BNDL</string>
     <key>CFBundleShortVersionString</key>
@@ -27,7 +27,7 @@
     <key>CFPlugInFactories</key>
     <dict>
         <key>A85E9410-37A1-4F2A-9B0D-7C8E2F4A19B3</key>
-        <string>HexMicrophoneDriverCreate</string>
+        <string>AppaMicrophoneDriverCreate</string>
     </dict>
     <key>CFPlugInTypes</key>
     <dict>

@@ -108,35 +108,38 @@ mod tests {
     #[test]
     fn gsettings_string_lists_round_trip() {
         assert_eq!(
-            string_list("['hex', 'anomaly.hex']"),
-            ["hex", "anomaly.hex"]
+            string_list("['appa', 'io.github.akashpandadev.appa']"),
+            ["appa", "io.github.akashpandadev.appa"]
         );
         assert!(string_list("@as []").is_empty());
-        assert_eq!(string_list_text(&["anomaly.hex"]), "['anomaly.hex']");
+        assert_eq!(
+            string_list_text(&["io.github.akashpandadev.appa"]),
+            "['io.github.akashpandadev.appa']"
+        );
         assert_eq!(string_list_text(&[]), "@as []");
     }
 
     #[test]
     fn strings_quote_for_gsettings() {
-        assert_eq!(string_text("Hex"), "'Hex'");
+        assert_eq!(string_text("Appa"), "'Appa'");
         assert_eq!(string_text("it's \\ ok"), "'it\\'s \\\\ ok'");
     }
 
-    /// GNOME prints a string holding `'` in double quotes, so a quoted Hex
-    /// path still reads back as the command Hex wrote.
+    /// GNOME prints a string holding `'` in double quotes, so a quoted Appa
+    /// path still reads back as the command Appa wrote.
     #[test]
     fn printed_strings_read_back() {
         assert_eq!(
-            string_value("'Hex: dictation'").as_deref(),
-            Some("Hex: dictation")
+            string_value("'Appa: dictation'").as_deref(),
+            Some("Appa: dictation")
         );
         assert_eq!(
-            string_value("\"'/home/a b/hex' dictation toggle\"").as_deref(),
-            Some("'/home/a b/hex' dictation toggle")
+            string_value("\"'/home/a b/appa' dictation toggle\"").as_deref(),
+            Some("'/home/a b/appa' dictation toggle")
         );
         assert_eq!(string_value("'a\\\\b\\'c'").as_deref(), Some("a\\b'c"));
         assert_eq!(string_value("'caf\\u00e9'").as_deref(), Some("café"));
-        for value in ["Hex", "it's \\ ok", "'/home/a b/hex' paste-last"] {
+        for value in ["Appa", "it's \\ ok", "'/home/a b/appa' paste-last"] {
             assert_eq!(string_value(&string_text(value)).as_deref(), Some(value));
         }
         assert_eq!(string_value("@as []"), None);

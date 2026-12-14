@@ -96,7 +96,7 @@ fn said(
     }
 }
 
-/// A call where Hex named two of the remote speakers and was unsure of one
+/// A call where Appa named two of the remote speakers and was unsure of one
 /// line.
 fn named_call() -> (MeetingManifest, Vec<TranscriptEntry>) {
     let mut manifest = manifest();
@@ -152,7 +152,7 @@ fn speakers_are_saved_as_a_table_and_an_id_on_each_named_line() {
         serde_json::to_string(&entries[1]).unwrap(),
         r#"{"source":"system","start_ms":12000,"end_ms":12900,"text":"Thursday works.","speaker":"s1"}"#
     );
-    // A line Hex was not sure of is saved as it always was.
+    // A line Appa was not sure of is saved as it always was.
     assert_eq!(
         serde_json::to_string(&entries[2]).unwrap(),
         r#"{"source":"system","start_ms":19000,"end_ms":19900,"text":"Yeah."}"#
@@ -240,7 +240,7 @@ fn a_name_keeps_what_real_names_need() {
 }
 
 #[test]
-fn a_name_can_never_be_one_of_hexs_own_labels_or_nothing() {
+fn a_name_can_never_be_one_of_appas_own_labels_or_nothing() {
     for shown in [
         "You",
         " you ",
@@ -268,7 +268,7 @@ fn a_table_read_from_disk_is_cleaned_like_one_built_here() {
         {"id": "s1", "name": "A second s1", "from": "user"},
         {"id": "s2", "name": "You", "from": "call_app"},
         {"id": "s3", "name": "  ", "from": "calendar"},
-        // Not ids Hex could have minted, an origin it does not know, and a
+        // Not ids Appa could have minted, an origin it does not know, and a
         // row that is not a row: each is dropped without losing the rest.
         {"id": "U024BE7LH", "name": "Ana", "from": "call_app"},
         {"id": "s04", "name": "Ben", "from": "call_app"},
@@ -454,7 +454,7 @@ fn exported_markdown_parses_back_into_turns_whoever_is_named() {
 fn agents_and_the_cli_read_the_name_in_transcripts_search_and_the_list() {
     const NOW: u64 = 1_790_100_000_000;
     let (manifest, entries) = named_call();
-    let root = std::env::temp_dir().join(format!("hex-speaker-names-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("appa-speaker-names-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let folder = root.join(&manifest.id);
     fs::create_dir_all(&folder).unwrap();

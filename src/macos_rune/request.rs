@@ -27,9 +27,9 @@ pub(crate) enum Request {
     },
     /// The menu bar's model list: only installed models, never a download.
     SelectInstalledModel(TranscriptionModelId),
-    /// `hex model use`: this exact selection, installed only, never a download.
+    /// `appa model use`: this exact selection, installed only, never a download.
     UseInstalledSelection(TranscriptionSelection),
-    /// Labs › Model switch shortcut, or `hex model switch`: swap the dictation
+    /// Labs › Model switch shortcut, or `appa model switch`: swap the dictation
     /// model with the saved other one, installed only, through preparation.
     SwapModel,
     /// Snapshot from the main-thread TIS observer, not a shortcut event.
@@ -45,10 +45,10 @@ pub(crate) enum ShortcutTarget {
     #[default]
     Dictation,
     PasteLast,
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     Capture,
     /// Labs › Annotate last 15 seconds shortcut.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     CaptureReplay,
     RawDictation,
     /// Labs › Second dictation shortcut.

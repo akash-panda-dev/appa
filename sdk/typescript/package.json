@@ -1,7 +1,7 @@
 {
-  "name": "@kitlangton/hex",
+  "name": "appa-sdk",
   "version": "0.3.1",
-  "description": "TypeScript client for the HEX local transcription service",
+  "description": "TypeScript client for the Appa local transcription service",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

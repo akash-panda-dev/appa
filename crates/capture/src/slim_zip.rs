@@ -158,7 +158,7 @@ fn collect(root: &Path, relative: &Path, out: &mut Vec<Entry>) -> Result<()> {
 fn excluded(name: &str) -> bool {
     HEAVY_MEDIA.contains(&name)
         || name == "frames-clean"
-        || name == ".hex-annotate-v1"
+        || name == ".appa-annotate-v1"
         || name.starts_with(".annotation.json.")
         || name.starts_with("..deliver.json.")
         || name == crate::recover::PARTIAL_AUDIO
@@ -541,9 +541,9 @@ mod tests {
     }
 
     #[test]
-    fn hex_annotation_light_zip_has_the_reader_manifest_not_a_receipt_or_movie() {
+    fn appa_annotation_light_zip_has_the_reader_manifest_not_a_receipt_or_movie() {
         let fixture = Fixture::new();
-        let dir = fixture.0.join("fixture.hexannotation");
+        let dir = fixture.0.join("fixture.appaannotation");
         fs::create_dir(&dir).unwrap();
         let b = serde_json::from_slice(include_bytes!(
             "../../../tests/fixtures/annotations/marked-v1.json"
@@ -553,13 +553,13 @@ mod tests {
         for name in [
             "recording.mp4",
             "audio.wav",
-            ".hex-annotate-v1",
+            ".appa-annotate-v1",
             "contact-sheet.png",
         ] {
             fs::write(dir.join(name), name).unwrap();
         }
         let zip = write(&dir).unwrap();
-        assert_eq!(zip.file_name().unwrap(), "fixture.hexannotation.slim.zip");
+        assert_eq!(zip.file_name().unwrap(), "fixture.appaannotation.slim.zip");
         let entries = read_zip(&zip);
         let names: Vec<_> = entries.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(
@@ -605,7 +605,10 @@ mod tests {
         let text = std::str::from_utf8(&summary.data).unwrap();
         let absolute = bundle.canonicalize().unwrap().display().to_string();
         assert!(!text.contains(&absolute), "{text}");
-        assert!(text.contains("[hex-annotate 0:02 · Display · .]"), "{text}");
+        assert!(
+            text.contains("[appa-annotate 0:02 · Display · .]"),
+            "{text}"
+        );
         // The bundle keeps the summary it wrote.
         assert_eq!(
             fs::read_to_string(bundle.join("summary.md")).unwrap(),

@@ -1,5 +1,5 @@
 //! The OS's rules for a shortcut, the ones Settings applies when recording
-//! one; shared with `hex settings set`. Kept out of `rune_ui.rs` so its
+//! one; shared with `appa settings set`. Kept out of `rune_ui.rs` so its
 //! source stays under the file cap.
 
 use super::host;
@@ -19,7 +19,7 @@ pub(crate) fn hotkey_key_named(name: &str) -> Result<HotkeyKey, &'static str> {
     Ok(HotkeyKey::named(name))
 }
 
-/// The OS's shortcut rules for `hex settings set`.
+/// The OS's shortcut rules for `appa settings set`.
 pub(crate) fn shortcut_rules() -> crate::control::settings::ShortcutRules {
     crate::control::settings::ShortcutRules {
         key_named: |name| hotkey_key_named(name).map_err(str::to_owned),
@@ -36,9 +36,9 @@ pub(super) fn slot_of(target: ShortcutTarget) -> HotkeySlot {
         #[cfg(target_os = "linux")]
         ShortcutTarget::TypedText => HotkeySlot::TypedText,
         ShortcutTarget::Cancel => HotkeySlot::Cancel,
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         ShortcutTarget::Capture => HotkeySlot::Capture,
-        #[cfg(all(hex_capture, target_os = "macos"))]
+        #[cfg(all(appa_capture, target_os = "macos"))]
         ShortcutTarget::CaptureReplay => HotkeySlot::CaptureReplay,
         ShortcutTarget::SecondDictation => HotkeySlot::SecondDictation,
         ShortcutTarget::ModelSwitch => HotkeySlot::ModelSwitch,
@@ -60,11 +60,11 @@ pub(crate) fn shortcut_rule(slot: HotkeySlot, binding: &HotkeyBinding) -> Result
         HotkeySlot::PasteLast => ShortcutTarget::PasteLast,
         HotkeySlot::RawDictation => ShortcutTarget::RawDictation,
         HotkeySlot::Cancel => ShortcutTarget::Cancel,
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         HotkeySlot::Capture => ShortcutTarget::Capture,
-        #[cfg(all(hex_capture, target_os = "macos"))]
+        #[cfg(all(appa_capture, target_os = "macos"))]
         HotkeySlot::CaptureReplay => ShortcutTarget::CaptureReplay,
-        #[cfg(all(hex_capture, not(target_os = "macos")))]
+        #[cfg(all(appa_capture, not(target_os = "macos")))]
         HotkeySlot::CaptureReplay => ShortcutTarget::Capture,
         // Labs › Second dictation shortcut: its own shortcut's rules on every
         // OS, so Windows and Linux require a key and macOS keeps accepting a

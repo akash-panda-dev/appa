@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Kit Langton
 //
-// HexMicrophoneDriver.c
-// Minimal CoreAudio AudioServerPlugIn virtual microphone driver for Hex.
+// AppaMicrophoneDriver.c
+// Minimal CoreAudio AudioServerPlugIn virtual microphone driver for Appa.
 //
 // Exposes two devices inside coreaudiod:
-//   1. "Hex Microphone" (UID: "anomaly.hex.microphone")
+//   1. "Appa Microphone" (UID: "io.github.akashpandadev.appa.microphone")
 //      Visible 48 kHz mono float32 virtual input device for call apps.
-//   2. "Hex Microphone (Internal Sink)" (UID: "anomaly.hex.microphone.sink")
-//      Hidden 48 kHz mono float32 output sink that Hex writes processed capture
+//   2. "Appa Microphone (Internal Sink)" (UID: "io.github.akashpandadev.appa.microphone.sink")
+//      Hidden 48 kHz mono float32 output sink that Appa writes processed capture
 //      audio into.
 
 #include <CoreAudio/AudioServerPlugIn.h>
@@ -20,19 +20,19 @@
 #include <stdint.h>
 #include <string.h>
 
-#define HEX_SAMPLE_RATE 48000.0
-#define HEX_CHANNELS 1u
-#define HEX_BITS_PER_CHANNEL 32u
-#define HEX_BYTES_PER_FRAME 4u
-#define HEX_ZERO_TIMESTAMP_PERIOD 4800u
-#define HEX_SAFETY_OFFSET 64u
+#define APPA_SAMPLE_RATE 48000.0
+#define APPA_CHANNELS 1u
+#define APPA_BITS_PER_CHANNEL 32u
+#define APPA_BYTES_PER_FRAME 4u
+#define APPA_ZERO_TIMESTAMP_PERIOD 4800u
+#define APPA_SAFETY_OFFSET 64u
 
 // Power-of-two capacity in mono float32 frames (16384 frames = ~341 ms at 48 kHz).
-#define HEX_RING_CAPACITY 16384u
-#define HEX_RING_MASK (HEX_RING_CAPACITY - 1u)
+#define APPA_RING_CAPACITY 16384u
+#define APPA_RING_MASK (APPA_RING_CAPACITY - 1u)
 // Maximum queued frames before ReadInput skips ahead to keep latency < 20 ms
 // (768 frames = 16 ms at 48 kHz).
-#define HEX_MAX_RING_LATENCY_FRAMES 768u
+#define APPA_MAX_RING_LATENCY_FRAMES 768u
 
 enum {
     kObjectID_PlugIn = kAudioObjectPlugInObject, // 1
@@ -47,56 +47,56 @@ typedef struct {
     uint64_t anchorHostTime;
     uint64_t timeStampSeed;
     bool streamActive;
-} HexDeviceState;
+} AppaDeviceState;
 
 static os_unfair_lock gStateLock = OS_UNFAIR_LOCK_INIT;
 static AudioServerPlugInHostRef gPlugInHost = NULL;
 static uint32_t gPlugInRefCount = 0;
 static Float64 gHostTicksPerFrame = 0.0;
 
-static HexDeviceState gMicState = {
+static AppaDeviceState gMicState = {
     .ioRunningCount = 0,
     .anchorHostTime = 0,
     .timeStampSeed = 1,
     .streamActive = true,
 };
 
-static HexDeviceState gSinkState = {
+static AppaDeviceState gSinkState = {
     .ioRunningCount = 0,
     .anchorHostTime = 0,
     .timeStampSeed = 1,
     .streamActive = true,
 };
 
-static float gRingBuffer[HEX_RING_CAPACITY];
+static float gRingBuffer[APPA_RING_CAPACITY];
 static _Atomic uint64_t gRingWritePos = 0;
 static _Atomic uint64_t gRingReadPos = 0;
 
-static void HexRingReset(void) {
+static void AppaRingReset(void) {
     atomic_store_explicit(&gRingWritePos, 0, memory_order_release);
     atomic_store_explicit(&gRingReadPos, 0, memory_order_release);
     memset(gRingBuffer, 0, sizeof(gRingBuffer));
 }
 
-static void HexRingWrite(const float *src, uint32_t frameCount) {
+static void AppaRingWrite(const float *src, uint32_t frameCount) {
     uint64_t writePos = atomic_load_explicit(&gRingWritePos, memory_order_relaxed);
     uint64_t readPos = atomic_load_explicit(&gRingReadPos, memory_order_acquire);
 
     uint64_t available = writePos - readPos;
-    if (available + frameCount > HEX_RING_CAPACITY) {
+    if (available + frameCount > APPA_RING_CAPACITY) {
         // Advance readPos so the newest samples always fit without blocking.
-        uint64_t newReadPos = writePos + frameCount - HEX_RING_CAPACITY;
+        uint64_t newReadPos = writePos + frameCount - APPA_RING_CAPACITY;
         atomic_store_explicit(&gRingReadPos, newReadPos, memory_order_release);
     }
 
     for (uint32_t i = 0; i < frameCount; ++i) {
-        gRingBuffer[(writePos + i) & HEX_RING_MASK] = src[i];
+        gRingBuffer[(writePos + i) & APPA_RING_MASK] = src[i];
     }
 
     atomic_store_explicit(&gRingWritePos, writePos + frameCount, memory_order_release);
 }
 
-static void HexRingRead(float *dst, uint32_t frameCount) {
+static void AppaRingRead(float *dst, uint32_t frameCount) {
     if (atomic_load_explicit(&gSinkState.ioRunningCount, memory_order_acquire) == 0) {
         memset(dst, 0, (size_t)frameCount * sizeof(float));
         return;
@@ -110,15 +110,15 @@ static void HexRingRead(float *dst, uint32_t frameCount) {
     }
 
     uint64_t available = writePos - readPos;
-    if (available > HEX_MAX_RING_LATENCY_FRAMES + frameCount) {
+    if (available > APPA_MAX_RING_LATENCY_FRAMES + frameCount) {
         // Bound accumulated drift/queue latency to keep end-to-end delay < 20 ms.
-        readPos = writePos - (HEX_MAX_RING_LATENCY_FRAMES / 2u + frameCount);
+        readPos = writePos - (APPA_MAX_RING_LATENCY_FRAMES / 2u + frameCount);
         available = writePos - readPos;
     }
 
     uint32_t toCopy = (available < (uint64_t)frameCount) ? (uint32_t)available : frameCount;
     for (uint32_t i = 0; i < toCopy; ++i) {
-        dst[i] = gRingBuffer[(readPos + i) & HEX_RING_MASK];
+        dst[i] = gRingBuffer[(readPos + i) & APPA_RING_MASK];
     }
     if (toCopy < frameCount) {
         memset(dst + toCopy, 0, (size_t)(frameCount - toCopy) * sizeof(float));
@@ -127,41 +127,41 @@ static void HexRingRead(float *dst, uint32_t frameCount) {
     atomic_store_explicit(&gRingReadPos, readPos + toCopy, memory_order_release);
 }
 
-static AudioStreamBasicDescription HexMakeStreamFormat(void) {
+static AudioStreamBasicDescription AppaMakeStreamFormat(void) {
     AudioStreamBasicDescription desc = {
-        .mSampleRate = HEX_SAMPLE_RATE,
+        .mSampleRate = APPA_SAMPLE_RATE,
         .mFormatID = kAudioFormatLinearPCM,
         .mFormatFlags = kAudioFormatFlagsNativeFloatPacked,
-        .mBytesPerPacket = HEX_BYTES_PER_FRAME,
+        .mBytesPerPacket = APPA_BYTES_PER_FRAME,
         .mFramesPerPacket = 1,
-        .mBytesPerFrame = HEX_BYTES_PER_FRAME,
-        .mChannelsPerFrame = HEX_CHANNELS,
-        .mBitsPerChannel = HEX_BITS_PER_CHANNEL,
+        .mBytesPerFrame = APPA_BYTES_PER_FRAME,
+        .mChannelsPerFrame = APPA_CHANNELS,
+        .mBitsPerChannel = APPA_BITS_PER_CHANNEL,
         .mReserved = 0,
     };
     return desc;
 }
 
-static AudioStreamRangedDescription HexMakeRangedStreamFormat(void) {
+static AudioStreamRangedDescription AppaMakeRangedStreamFormat(void) {
     AudioStreamRangedDescription desc = {
-        .mFormat = HexMakeStreamFormat(),
+        .mFormat = AppaMakeStreamFormat(),
         .mSampleRateRange = {
-            .mMinimum = HEX_SAMPLE_RATE,
-            .mMaximum = HEX_SAMPLE_RATE,
+            .mMinimum = APPA_SAMPLE_RATE,
+            .mMaximum = APPA_SAMPLE_RATE,
         },
     };
     return desc;
 }
 
-static bool HexIsDeviceObject(AudioObjectID inObjectID) {
+static bool AppaIsDeviceObject(AudioObjectID inObjectID) {
     return inObjectID == kObjectID_MicDevice || inObjectID == kObjectID_SinkDevice;
 }
 
-static bool HexIsStreamObject(AudioObjectID inObjectID) {
+static bool AppaIsStreamObject(AudioObjectID inObjectID) {
     return inObjectID == kObjectID_MicStream || inObjectID == kObjectID_SinkStream;
 }
 
-static HexDeviceState *HexGetDeviceState(AudioObjectID inObjectID) {
+static AppaDeviceState *AppaGetDeviceState(AudioObjectID inObjectID) {
     if (inObjectID == kObjectID_MicDevice || inObjectID == kObjectID_MicStream) {
         return &gMicState;
     }
@@ -175,7 +175,7 @@ static HexDeviceState *HexGetDeviceState(AudioObjectID inObjectID) {
 // IUnknown
 // ---------------------------------------------------------------------------
 
-static HRESULT HexQueryInterface(void *inDriver, REFIID inUUID, LPVOID *outInterface) {
+static HRESULT AppaQueryInterface(void *inDriver, REFIID inUUID, LPVOID *outInterface) {
     if (outInterface == NULL) {
         return kAudioHardwareIllegalOperationError;
     }
@@ -202,7 +202,7 @@ static HRESULT HexQueryInterface(void *inDriver, REFIID inUUID, LPVOID *outInter
     return kAudioHardwareNoError;
 }
 
-static ULONG HexAddRef(void *inDriver) {
+static ULONG AppaAddRef(void *inDriver) {
     (void)inDriver;
     os_unfair_lock_lock(&gStateLock);
     ULONG count = ++gPlugInRefCount;
@@ -210,7 +210,7 @@ static ULONG HexAddRef(void *inDriver) {
     return count;
 }
 
-static ULONG HexRelease(void *inDriver) {
+static ULONG AppaRelease(void *inDriver) {
     (void)inDriver;
     os_unfair_lock_lock(&gStateLock);
     ULONG count = (gPlugInRefCount > 0) ? --gPlugInRefCount : 0;
@@ -222,7 +222,7 @@ static ULONG HexRelease(void *inDriver) {
 // Lifecycle
 // ---------------------------------------------------------------------------
 
-static OSStatus HexInitialize(AudioServerPlugInDriverRef inDriver, AudioServerPlugInHostRef inHost) {
+static OSStatus AppaInitialize(AudioServerPlugInDriverRef inDriver, AudioServerPlugInHostRef inHost) {
     (void)inDriver;
     os_unfair_lock_lock(&gStateLock);
     gPlugInHost = inHost;
@@ -234,14 +234,14 @@ static OSStatus HexInitialize(AudioServerPlugInDriverRef inDriver, AudioServerPl
         timebase.denom = 1;
     }
     Float64 hostTicksPerSecond = (1000000000.0 * (Float64)timebase.denom) / (Float64)timebase.numer;
-    gHostTicksPerFrame = hostTicksPerSecond / HEX_SAMPLE_RATE;
+    gHostTicksPerFrame = hostTicksPerSecond / APPA_SAMPLE_RATE;
 
-    HexRingReset();
+    AppaRingReset();
     os_unfair_lock_unlock(&gStateLock);
     return kAudioHardwareNoError;
 }
 
-static OSStatus HexCreateDevice(
+static OSStatus AppaCreateDevice(
     AudioServerPlugInDriverRef inDriver,
     CFDictionaryRef inDescription,
     const AudioServerPlugInClientInfo *inClientInfo,
@@ -254,39 +254,39 @@ static OSStatus HexCreateDevice(
     return kAudioHardwareUnsupportedOperationError;
 }
 
-static OSStatus HexDestroyDevice(AudioServerPlugInDriverRef inDriver, AudioObjectID inDeviceObjectID) {
+static OSStatus AppaDestroyDevice(AudioServerPlugInDriverRef inDriver, AudioObjectID inDeviceObjectID) {
     (void)inDriver;
     (void)inDeviceObjectID;
     return kAudioHardwareUnsupportedOperationError;
 }
 
-static OSStatus HexAddDeviceClient(
+static OSStatus AppaAddDeviceClient(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inDeviceObjectID,
     const AudioServerPlugInClientInfo *inClientInfo
 ) {
     (void)inDriver;
     (void)inClientInfo;
-    if (!HexIsDeviceObject(inDeviceObjectID)) {
+    if (!AppaIsDeviceObject(inDeviceObjectID)) {
         return kAudioHardwareBadObjectError;
     }
     return kAudioHardwareNoError;
 }
 
-static OSStatus HexRemoveDeviceClient(
+static OSStatus AppaRemoveDeviceClient(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inDeviceObjectID,
     const AudioServerPlugInClientInfo *inClientInfo
 ) {
     (void)inDriver;
     (void)inClientInfo;
-    if (!HexIsDeviceObject(inDeviceObjectID)) {
+    if (!AppaIsDeviceObject(inDeviceObjectID)) {
         return kAudioHardwareBadObjectError;
     }
     return kAudioHardwareNoError;
 }
 
-static OSStatus HexPerformDeviceConfigurationChange(
+static OSStatus AppaPerformDeviceConfigurationChange(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inDeviceObjectID,
     UInt64 inChangeAction,
@@ -299,7 +299,7 @@ static OSStatus HexPerformDeviceConfigurationChange(
     return kAudioHardwareNoError;
 }
 
-static OSStatus HexAbortDeviceConfigurationChange(
+static OSStatus AppaAbortDeviceConfigurationChange(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inDeviceObjectID,
     UInt64 inChangeAction,
@@ -316,7 +316,7 @@ static OSStatus HexAbortDeviceConfigurationChange(
 // PlugIn Properties
 // ---------------------------------------------------------------------------
 
-static Boolean HexPlugInHasProperty(
+static Boolean AppaPlugInHasProperty(
     const AudioObjectPropertyAddress *inAddress
 ) {
     switch (inAddress->mSelector) {
@@ -335,7 +335,7 @@ static Boolean HexPlugInHasProperty(
     }
 }
 
-static OSStatus HexPlugInGetPropertyDataSize(
+static OSStatus AppaPlugInGetPropertyDataSize(
     const AudioObjectPropertyAddress *inAddress,
     UInt32 inQualifierDataSize,
     const void *inQualifierData,
@@ -366,7 +366,7 @@ static OSStatus HexPlugInGetPropertyDataSize(
     }
 }
 
-static OSStatus HexPlugInGetPropertyData(
+static OSStatus AppaPlugInGetPropertyData(
     const AudioObjectPropertyAddress *inAddress,
     UInt32 inQualifierDataSize,
     const void *inQualifierData,
@@ -395,13 +395,13 @@ static OSStatus HexPlugInGetPropertyData(
 
         case kAudioObjectPropertyManufacturer:
             if (inDataSize < sizeof(CFStringRef)) return kAudioHardwareBadPropertySizeError;
-            *((CFStringRef *)outData) = CFSTR("Hex");
+            *((CFStringRef *)outData) = CFSTR("Appa");
             *outDataSize = sizeof(CFStringRef);
             return kAudioHardwareNoError;
 
         case kAudioPlugInPropertyBundleID:
             if (inDataSize < sizeof(CFStringRef)) return kAudioHardwareBadPropertySizeError;
-            *((CFStringRef *)outData) = CFSTR("anomaly.hex.microphone.driver");
+            *((CFStringRef *)outData) = CFSTR("io.github.akashpandadev.appa.microphone.driver");
             *outDataSize = sizeof(CFStringRef);
             return kAudioHardwareNoError;
 
@@ -429,9 +429,9 @@ static OSStatus HexPlugInGetPropertyData(
             CFStringRef uid = *((const CFStringRef *)inQualifierData);
             AudioObjectID found = kAudioObjectUnknown;
             if (uid != NULL) {
-                if (CFStringCompare(uid, CFSTR("anomaly.hex.microphone"), 0) == kCFCompareEqualTo) {
+                if (CFStringCompare(uid, CFSTR("io.github.akashpandadev.appa.microphone"), 0) == kCFCompareEqualTo) {
                     found = kObjectID_MicDevice;
-                } else if (CFStringCompare(uid, CFSTR("anomaly.hex.microphone.sink"), 0) == kCFCompareEqualTo) {
+                } else if (CFStringCompare(uid, CFSTR("io.github.akashpandadev.appa.microphone.sink"), 0) == kCFCompareEqualTo) {
                     found = kObjectID_SinkDevice;
                 }
             }
@@ -449,7 +449,7 @@ static OSStatus HexPlugInGetPropertyData(
 // Device Properties
 // ---------------------------------------------------------------------------
 
-static bool HexDeviceScopeMatchesDirection(AudioObjectID inObjectID, AudioObjectPropertyScope inScope) {
+static bool AppaDeviceScopeMatchesDirection(AudioObjectID inObjectID, AudioObjectPropertyScope inScope) {
     if (inObjectID == kObjectID_MicDevice) {
         return inScope == kAudioObjectPropertyScopeInput;
     }
@@ -459,7 +459,7 @@ static bool HexDeviceScopeMatchesDirection(AudioObjectID inObjectID, AudioObject
     return false;
 }
 
-static Boolean HexDeviceHasProperty(
+static Boolean AppaDeviceHasProperty(
     AudioObjectID inObjectID,
     const AudioObjectPropertyAddress *inAddress
 ) {
@@ -497,7 +497,7 @@ static Boolean HexDeviceHasProperty(
     }
 }
 
-static OSStatus HexDeviceGetPropertyDataSize(
+static OSStatus AppaDeviceGetPropertyDataSize(
     AudioObjectID inObjectID,
     const AudioObjectPropertyAddress *inAddress,
     UInt32 *outDataSize
@@ -523,7 +523,7 @@ static OSStatus HexDeviceGetPropertyDataSize(
         case kAudioObjectPropertyOwnedObjects:
         case kAudioDevicePropertyStreams:
             if (inAddress->mScope == kAudioObjectPropertyScopeGlobal ||
-                HexDeviceScopeMatchesDirection(inObjectID, inAddress->mScope)) {
+                AppaDeviceScopeMatchesDirection(inObjectID, inAddress->mScope)) {
                 *outDataSize = sizeof(AudioObjectID);
             } else {
                 *outDataSize = 0;
@@ -555,14 +555,14 @@ static OSStatus HexDeviceGetPropertyDataSize(
             return kAudioHardwareNoError;
         case kAudioDevicePropertyPreferredChannelLayout:
             *outDataSize = offsetof(AudioChannelLayout, mChannelDescriptions) +
-                           HEX_CHANNELS * sizeof(AudioChannelDescription);
+                           APPA_CHANNELS * sizeof(AudioChannelDescription);
             return kAudioHardwareNoError;
         default:
             return kAudioHardwareUnknownPropertyError;
     }
 }
 
-static OSStatus HexDeviceGetPropertyData(
+static OSStatus AppaDeviceGetPropertyData(
     AudioObjectID inObjectID,
     const AudioObjectPropertyAddress *inAddress,
     UInt32 inDataSize,
@@ -571,7 +571,7 @@ static OSStatus HexDeviceGetPropertyData(
 ) {
     bool isMic = (inObjectID == kObjectID_MicDevice);
     AudioObjectID streamID = isMic ? kObjectID_MicStream : kObjectID_SinkStream;
-    HexDeviceState *dev = HexGetDeviceState(inObjectID);
+    AppaDeviceState *dev = AppaGetDeviceState(inObjectID);
 
     switch (inAddress->mSelector) {
         case kAudioObjectPropertyBaseClass:
@@ -595,30 +595,30 @@ static OSStatus HexDeviceGetPropertyData(
         case kAudioObjectPropertyName:
             if (inDataSize < sizeof(CFStringRef)) return kAudioHardwareBadPropertySizeError;
             *((CFStringRef *)outData) = isMic
-                ? CFSTR("Hex Microphone")
-                : CFSTR("Hex Microphone (Internal Sink)");
+                ? CFSTR("Appa Microphone")
+                : CFSTR("Appa Microphone (Internal Sink)");
             *outDataSize = sizeof(CFStringRef);
             return kAudioHardwareNoError;
 
         case kAudioObjectPropertyManufacturer:
             if (inDataSize < sizeof(CFStringRef)) return kAudioHardwareBadPropertySizeError;
-            *((CFStringRef *)outData) = CFSTR("Hex");
+            *((CFStringRef *)outData) = CFSTR("Appa");
             *outDataSize = sizeof(CFStringRef);
             return kAudioHardwareNoError;
 
         case kAudioDevicePropertyDeviceUID:
             if (inDataSize < sizeof(CFStringRef)) return kAudioHardwareBadPropertySizeError;
             *((CFStringRef *)outData) = isMic
-                ? CFSTR("anomaly.hex.microphone")
-                : CFSTR("anomaly.hex.microphone.sink");
+                ? CFSTR("io.github.akashpandadev.appa.microphone")
+                : CFSTR("io.github.akashpandadev.appa.microphone.sink");
             *outDataSize = sizeof(CFStringRef);
             return kAudioHardwareNoError;
 
         case kAudioDevicePropertyModelUID:
             if (inDataSize < sizeof(CFStringRef)) return kAudioHardwareBadPropertySizeError;
             *((CFStringRef *)outData) = isMic
-                ? CFSTR("anomaly.hex.microphone.model")
-                : CFSTR("anomaly.hex.microphone.sink.model");
+                ? CFSTR("io.github.akashpandadev.appa.microphone.model")
+                : CFSTR("io.github.akashpandadev.appa.microphone.sink.model");
             *outDataSize = sizeof(CFStringRef);
             return kAudioHardwareNoError;
 
@@ -636,7 +636,7 @@ static OSStatus HexDeviceGetPropertyData(
 
         case kAudioDevicePropertyClockDomain:
             if (inDataSize < sizeof(UInt32)) return kAudioHardwareBadPropertySizeError;
-            *((UInt32 *)outData) = 0x4845584D; // 'HEXM'
+            *((UInt32 *)outData) = 0x4150504D; // 'APPM'
             *outDataSize = sizeof(UInt32);
             return kAudioHardwareNoError;
 
@@ -669,13 +669,13 @@ static OSStatus HexDeviceGetPropertyData(
 
         case kAudioDevicePropertySafetyOffset:
             if (inDataSize < sizeof(UInt32)) return kAudioHardwareBadPropertySizeError;
-            *((UInt32 *)outData) = HEX_SAFETY_OFFSET;
+            *((UInt32 *)outData) = APPA_SAFETY_OFFSET;
             *outDataSize = sizeof(UInt32);
             return kAudioHardwareNoError;
 
         case kAudioDevicePropertyZeroTimeStampPeriod:
             if (inDataSize < sizeof(UInt32)) return kAudioHardwareBadPropertySizeError;
-            *((UInt32 *)outData) = HEX_ZERO_TIMESTAMP_PERIOD;
+            *((UInt32 *)outData) = APPA_ZERO_TIMESTAMP_PERIOD;
             *outDataSize = sizeof(UInt32);
             return kAudioHardwareNoError;
 
@@ -688,13 +688,13 @@ static OSStatus HexDeviceGetPropertyData(
 
         case kAudioDevicePropertyNominalSampleRate:
             if (inDataSize < sizeof(Float64)) return kAudioHardwareBadPropertySizeError;
-            *((Float64 *)outData) = HEX_SAMPLE_RATE;
+            *((Float64 *)outData) = APPA_SAMPLE_RATE;
             *outDataSize = sizeof(Float64);
             return kAudioHardwareNoError;
 
         case kAudioDevicePropertyAvailableNominalSampleRates: {
             if (inDataSize < sizeof(AudioValueRange)) return kAudioHardwareBadPropertySizeError;
-            AudioValueRange range = { .mMinimum = HEX_SAMPLE_RATE, .mMaximum = HEX_SAMPLE_RATE };
+            AudioValueRange range = { .mMinimum = APPA_SAMPLE_RATE, .mMaximum = APPA_SAMPLE_RATE };
             *((AudioValueRange *)outData) = range;
             *outDataSize = sizeof(AudioValueRange);
             return kAudioHardwareNoError;
@@ -709,7 +709,7 @@ static OSStatus HexDeviceGetPropertyData(
         case kAudioObjectPropertyOwnedObjects:
         case kAudioDevicePropertyStreams:
             if (inAddress->mScope == kAudioObjectPropertyScopeGlobal ||
-                HexDeviceScopeMatchesDirection(inObjectID, inAddress->mScope)) {
+                AppaDeviceScopeMatchesDirection(inObjectID, inAddress->mScope)) {
                 if (inDataSize < sizeof(AudioObjectID)) {
                     *outDataSize = 0;
                     return kAudioHardwareNoError;
@@ -736,12 +736,12 @@ static OSStatus HexDeviceGetPropertyData(
 
         case kAudioDevicePropertyPreferredChannelLayout: {
             UInt32 needed = offsetof(AudioChannelLayout, mChannelDescriptions) +
-                            HEX_CHANNELS * sizeof(AudioChannelDescription);
+                            APPA_CHANNELS * sizeof(AudioChannelDescription);
             if (inDataSize < needed) return kAudioHardwareBadPropertySizeError;
             AudioChannelLayout *layout = (AudioChannelLayout *)outData;
             memset(layout, 0, needed);
             layout->mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelDescriptions;
-            layout->mNumberChannelDescriptions = HEX_CHANNELS;
+            layout->mNumberChannelDescriptions = APPA_CHANNELS;
             layout->mChannelDescriptions[0].mChannelLabel = kAudioChannelLabel_Mono;
             *outDataSize = needed;
             return kAudioHardwareNoError;
@@ -756,7 +756,7 @@ static OSStatus HexDeviceGetPropertyData(
 // Stream Properties
 // ---------------------------------------------------------------------------
 
-static Boolean HexStreamHasProperty(
+static Boolean AppaStreamHasProperty(
     const AudioObjectPropertyAddress *inAddress
 ) {
     switch (inAddress->mSelector) {
@@ -779,7 +779,7 @@ static Boolean HexStreamHasProperty(
     }
 }
 
-static OSStatus HexStreamGetPropertyDataSize(
+static OSStatus AppaStreamGetPropertyDataSize(
     const AudioObjectPropertyAddress *inAddress,
     UInt32 *outDataSize
 ) {
@@ -814,7 +814,7 @@ static OSStatus HexStreamGetPropertyDataSize(
     }
 }
 
-static OSStatus HexStreamGetPropertyData(
+static OSStatus AppaStreamGetPropertyData(
     AudioObjectID inObjectID,
     const AudioObjectPropertyAddress *inAddress,
     UInt32 inDataSize,
@@ -822,7 +822,7 @@ static OSStatus HexStreamGetPropertyData(
     void *outData
 ) {
     bool isMicStream = (inObjectID == kObjectID_MicStream);
-    HexDeviceState *dev = HexGetDeviceState(inObjectID);
+    AppaDeviceState *dev = AppaGetDeviceState(inObjectID);
 
     switch (inAddress->mSelector) {
         case kAudioObjectPropertyBaseClass:
@@ -885,14 +885,14 @@ static OSStatus HexStreamGetPropertyData(
         case kAudioStreamPropertyVirtualFormat:
         case kAudioStreamPropertyPhysicalFormat:
             if (inDataSize < sizeof(AudioStreamBasicDescription)) return kAudioHardwareBadPropertySizeError;
-            *((AudioStreamBasicDescription *)outData) = HexMakeStreamFormat();
+            *((AudioStreamBasicDescription *)outData) = AppaMakeStreamFormat();
             *outDataSize = sizeof(AudioStreamBasicDescription);
             return kAudioHardwareNoError;
 
         case kAudioStreamPropertyAvailableVirtualFormats:
         case kAudioStreamPropertyAvailablePhysicalFormats:
             if (inDataSize < sizeof(AudioStreamRangedDescription)) return kAudioHardwareBadPropertySizeError;
-            *((AudioStreamRangedDescription *)outData) = HexMakeRangedStreamFormat();
+            *((AudioStreamRangedDescription *)outData) = AppaMakeRangedStreamFormat();
             *outDataSize = sizeof(AudioStreamRangedDescription);
             return kAudioHardwareNoError;
 
@@ -905,7 +905,7 @@ static OSStatus HexStreamGetPropertyData(
 // Property Dispatch
 // ---------------------------------------------------------------------------
 
-static Boolean HexHasProperty(
+static Boolean AppaHasProperty(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inObjectID,
     pid_t inClientProcessID,
@@ -916,18 +916,18 @@ static Boolean HexHasProperty(
     if (inAddress == NULL) return false;
 
     if (inObjectID == kObjectID_PlugIn) {
-        return HexPlugInHasProperty(inAddress);
+        return AppaPlugInHasProperty(inAddress);
     }
-    if (HexIsDeviceObject(inObjectID)) {
-        return HexDeviceHasProperty(inObjectID, inAddress);
+    if (AppaIsDeviceObject(inObjectID)) {
+        return AppaDeviceHasProperty(inObjectID, inAddress);
     }
-    if (HexIsStreamObject(inObjectID)) {
-        return HexStreamHasProperty(inAddress);
+    if (AppaIsStreamObject(inObjectID)) {
+        return AppaStreamHasProperty(inAddress);
     }
     return false;
 }
 
-static OSStatus HexIsPropertySettable(
+static OSStatus AppaIsPropertySettable(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inObjectID,
     pid_t inClientProcessID,
@@ -940,12 +940,12 @@ static OSStatus HexIsPropertySettable(
         return kAudioHardwareIllegalOperationError;
     }
 
-    if (HexIsStreamObject(inObjectID) && inAddress->mSelector == kAudioStreamPropertyIsActive) {
+    if (AppaIsStreamObject(inObjectID) && inAddress->mSelector == kAudioStreamPropertyIsActive) {
         *outIsSettable = true;
         return kAudioHardwareNoError;
     }
 
-    if (!HexHasProperty(inDriver, inObjectID, inClientProcessID, inAddress)) {
+    if (!AppaHasProperty(inDriver, inObjectID, inClientProcessID, inAddress)) {
         return kAudioHardwareUnknownPropertyError;
     }
 
@@ -953,7 +953,7 @@ static OSStatus HexIsPropertySettable(
     return kAudioHardwareNoError;
 }
 
-static OSStatus HexGetPropertyDataSize(
+static OSStatus AppaGetPropertyDataSize(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inObjectID,
     pid_t inClientProcessID,
@@ -969,18 +969,18 @@ static OSStatus HexGetPropertyDataSize(
     }
 
     if (inObjectID == kObjectID_PlugIn) {
-        return HexPlugInGetPropertyDataSize(inAddress, inQualifierDataSize, inQualifierData, outDataSize);
+        return AppaPlugInGetPropertyDataSize(inAddress, inQualifierDataSize, inQualifierData, outDataSize);
     }
-    if (HexIsDeviceObject(inObjectID)) {
-        return HexDeviceGetPropertyDataSize(inObjectID, inAddress, outDataSize);
+    if (AppaIsDeviceObject(inObjectID)) {
+        return AppaDeviceGetPropertyDataSize(inObjectID, inAddress, outDataSize);
     }
-    if (HexIsStreamObject(inObjectID)) {
-        return HexStreamGetPropertyDataSize(inAddress, outDataSize);
+    if (AppaIsStreamObject(inObjectID)) {
+        return AppaStreamGetPropertyDataSize(inAddress, outDataSize);
     }
     return kAudioHardwareBadObjectError;
 }
 
-static OSStatus HexGetPropertyData(
+static OSStatus AppaGetPropertyData(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inObjectID,
     pid_t inClientProcessID,
@@ -998,7 +998,7 @@ static OSStatus HexGetPropertyData(
     }
 
     if (inObjectID == kObjectID_PlugIn) {
-        return HexPlugInGetPropertyData(
+        return AppaPlugInGetPropertyData(
             inAddress,
             inQualifierDataSize,
             inQualifierData,
@@ -1007,16 +1007,16 @@ static OSStatus HexGetPropertyData(
             outData
         );
     }
-    if (HexIsDeviceObject(inObjectID)) {
-        return HexDeviceGetPropertyData(inObjectID, inAddress, inDataSize, outDataSize, outData);
+    if (AppaIsDeviceObject(inObjectID)) {
+        return AppaDeviceGetPropertyData(inObjectID, inAddress, inDataSize, outDataSize, outData);
     }
-    if (HexIsStreamObject(inObjectID)) {
-        return HexStreamGetPropertyData(inObjectID, inAddress, inDataSize, outDataSize, outData);
+    if (AppaIsStreamObject(inObjectID)) {
+        return AppaStreamGetPropertyData(inObjectID, inAddress, inDataSize, outDataSize, outData);
     }
     return kAudioHardwareBadObjectError;
 }
 
-static OSStatus HexSetPropertyData(
+static OSStatus AppaSetPropertyData(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inObjectID,
     pid_t inClientProcessID,
@@ -1034,9 +1034,9 @@ static OSStatus HexSetPropertyData(
         return kAudioHardwareIllegalOperationError;
     }
 
-    if (HexIsStreamObject(inObjectID) && inAddress->mSelector == kAudioStreamPropertyIsActive) {
+    if (AppaIsStreamObject(inObjectID) && inAddress->mSelector == kAudioStreamPropertyIsActive) {
         if (inDataSize < sizeof(UInt32)) return kAudioHardwareBadPropertySizeError;
-        HexDeviceState *dev = HexGetDeviceState(inObjectID);
+        AppaDeviceState *dev = AppaGetDeviceState(inObjectID);
         os_unfair_lock_lock(&gStateLock);
         dev->streamActive = (*((const UInt32 *)inData) != 0);
         os_unfair_lock_unlock(&gStateLock);
@@ -1050,14 +1050,14 @@ static OSStatus HexSetPropertyData(
 // IO Operations
 // ---------------------------------------------------------------------------
 
-static OSStatus HexStartIO(
+static OSStatus AppaStartIO(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inDeviceObjectID,
     UInt32 inClientID
 ) {
     (void)inDriver;
     (void)inClientID;
-    HexDeviceState *dev = HexGetDeviceState(inDeviceObjectID);
+    AppaDeviceState *dev = AppaGetDeviceState(inDeviceObjectID);
     if (dev == NULL) {
         return kAudioHardwareBadObjectError;
     }
@@ -1068,21 +1068,21 @@ static OSStatus HexStartIO(
         dev->anchorHostTime = mach_absolute_time();
         dev->timeStampSeed += 1;
         if (inDeviceObjectID == kObjectID_SinkDevice) {
-            HexRingReset();
+            AppaRingReset();
         }
     }
     os_unfair_lock_unlock(&gStateLock);
     return kAudioHardwareNoError;
 }
 
-static OSStatus HexStopIO(
+static OSStatus AppaStopIO(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inDeviceObjectID,
     UInt32 inClientID
 ) {
     (void)inDriver;
     (void)inClientID;
-    HexDeviceState *dev = HexGetDeviceState(inDeviceObjectID);
+    AppaDeviceState *dev = AppaGetDeviceState(inDeviceObjectID);
     if (dev == NULL) {
         return kAudioHardwareBadObjectError;
     }
@@ -1092,14 +1092,14 @@ static OSStatus HexStopIO(
     if (current > 0) {
         uint64_t prev = atomic_fetch_sub_explicit(&dev->ioRunningCount, 1, memory_order_acq_rel);
         if (prev == 1 && inDeviceObjectID == kObjectID_SinkDevice) {
-            HexRingReset();
+            AppaRingReset();
         }
     }
     os_unfair_lock_unlock(&gStateLock);
     return kAudioHardwareNoError;
 }
 
-static OSStatus HexGetZeroTimeStamp(
+static OSStatus AppaGetZeroTimeStamp(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inDeviceObjectID,
     UInt32 inClientID,
@@ -1109,7 +1109,7 @@ static OSStatus HexGetZeroTimeStamp(
 ) {
     (void)inDriver;
     (void)inClientID;
-    HexDeviceState *dev = HexGetDeviceState(inDeviceObjectID);
+    AppaDeviceState *dev = AppaGetDeviceState(inDeviceObjectID);
     if (dev == NULL || outSampleTime == NULL || outHostTime == NULL || outSeed == NULL) {
         return kAudioHardwareBadObjectError;
     }
@@ -1121,17 +1121,17 @@ static OSStatus HexGetZeroTimeStamp(
     os_unfair_lock_unlock(&gStateLock);
 
     UInt64 now = mach_absolute_time();
-    Float64 ticksPerPeriod = ticksPerFrame * (Float64)HEX_ZERO_TIMESTAMP_PERIOD;
+    Float64 ticksPerPeriod = ticksPerFrame * (Float64)APPA_ZERO_TIMESTAMP_PERIOD;
     UInt64 elapsedTicks = (now > anchor) ? (now - anchor) : 0;
     UInt64 periods = (ticksPerPeriod > 0.0) ? (UInt64)((Float64)elapsedTicks / ticksPerPeriod) : 0;
 
-    *outSampleTime = (Float64)(periods * HEX_ZERO_TIMESTAMP_PERIOD);
+    *outSampleTime = (Float64)(periods * APPA_ZERO_TIMESTAMP_PERIOD);
     *outHostTime = anchor + (UInt64)((Float64)periods * ticksPerPeriod);
     *outSeed = seed;
     return kAudioHardwareNoError;
 }
 
-static OSStatus HexWillDoIOOperation(
+static OSStatus AppaWillDoIOOperation(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inDeviceObjectID,
     UInt32 inClientID,
@@ -1159,7 +1159,7 @@ static OSStatus HexWillDoIOOperation(
     return kAudioHardwareBadObjectError;
 }
 
-static OSStatus HexBeginIOOperation(
+static OSStatus AppaBeginIOOperation(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inDeviceObjectID,
     UInt32 inClientID,
@@ -1176,7 +1176,7 @@ static OSStatus HexBeginIOOperation(
     return kAudioHardwareNoError;
 }
 
-static OSStatus HexDoIOOperation(
+static OSStatus AppaDoIOOperation(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inDeviceObjectID,
     AudioObjectID inStreamObjectID,
@@ -1199,20 +1199,20 @@ static OSStatus HexDoIOOperation(
 
     if (inDeviceObjectID == kObjectID_SinkDevice &&
         inOperationID == kAudioServerPlugInIOOperationWriteMix) {
-        HexRingWrite((const float *)ioMainBuffer, inIOBufferFrameSize);
+        AppaRingWrite((const float *)ioMainBuffer, inIOBufferFrameSize);
         return kAudioHardwareNoError;
     }
 
     if (inDeviceObjectID == kObjectID_MicDevice &&
         inOperationID == kAudioServerPlugInIOOperationReadInput) {
-        HexRingRead((float *)ioMainBuffer, inIOBufferFrameSize);
+        AppaRingRead((float *)ioMainBuffer, inIOBufferFrameSize);
         return kAudioHardwareNoError;
     }
 
     return kAudioHardwareNoError;
 }
 
-static OSStatus HexEndIOOperation(
+static OSStatus AppaEndIOOperation(
     AudioServerPlugInDriverRef inDriver,
     AudioObjectID inDeviceObjectID,
     UInt32 inClientID,
@@ -1235,35 +1235,35 @@ static OSStatus HexEndIOOperation(
 
 static AudioServerPlugInDriverInterface gDriverInterface = {
     ._reserved = NULL,
-    .QueryInterface = HexQueryInterface,
-    .AddRef = HexAddRef,
-    .Release = HexRelease,
-    .Initialize = HexInitialize,
-    .CreateDevice = HexCreateDevice,
-    .DestroyDevice = HexDestroyDevice,
-    .AddDeviceClient = HexAddDeviceClient,
-    .RemoveDeviceClient = HexRemoveDeviceClient,
-    .PerformDeviceConfigurationChange = HexPerformDeviceConfigurationChange,
-    .AbortDeviceConfigurationChange = HexAbortDeviceConfigurationChange,
-    .HasProperty = HexHasProperty,
-    .IsPropertySettable = HexIsPropertySettable,
-    .GetPropertyDataSize = HexGetPropertyDataSize,
-    .GetPropertyData = HexGetPropertyData,
-    .SetPropertyData = HexSetPropertyData,
-    .StartIO = HexStartIO,
-    .StopIO = HexStopIO,
-    .GetZeroTimeStamp = HexGetZeroTimeStamp,
-    .WillDoIOOperation = HexWillDoIOOperation,
-    .BeginIOOperation = HexBeginIOOperation,
-    .DoIOOperation = HexDoIOOperation,
-    .EndIOOperation = HexEndIOOperation,
+    .QueryInterface = AppaQueryInterface,
+    .AddRef = AppaAddRef,
+    .Release = AppaRelease,
+    .Initialize = AppaInitialize,
+    .CreateDevice = AppaCreateDevice,
+    .DestroyDevice = AppaDestroyDevice,
+    .AddDeviceClient = AppaAddDeviceClient,
+    .RemoveDeviceClient = AppaRemoveDeviceClient,
+    .PerformDeviceConfigurationChange = AppaPerformDeviceConfigurationChange,
+    .AbortDeviceConfigurationChange = AppaAbortDeviceConfigurationChange,
+    .HasProperty = AppaHasProperty,
+    .IsPropertySettable = AppaIsPropertySettable,
+    .GetPropertyDataSize = AppaGetPropertyDataSize,
+    .GetPropertyData = AppaGetPropertyData,
+    .SetPropertyData = AppaSetPropertyData,
+    .StartIO = AppaStartIO,
+    .StopIO = AppaStopIO,
+    .GetZeroTimeStamp = AppaGetZeroTimeStamp,
+    .WillDoIOOperation = AppaWillDoIOOperation,
+    .BeginIOOperation = AppaBeginIOOperation,
+    .DoIOOperation = AppaDoIOOperation,
+    .EndIOOperation = AppaEndIOOperation,
 };
 
 static AudioServerPlugInDriverInterface *gDriverInterfacePtr = &gDriverInterface;
 static AudioServerPlugInDriverRef gDriverRef = &gDriverInterfacePtr;
 
 __attribute__((visibility("default")))
-void *HexMicrophoneDriverCreate(CFAllocatorRef inAllocator, CFUUIDRef inRequestedTypeUUID) {
+void *AppaMicrophoneDriverCreate(CFAllocatorRef inAllocator, CFUUIDRef inRequestedTypeUUID) {
     (void)inAllocator;
     if (inRequestedTypeUUID == NULL) {
         return NULL;

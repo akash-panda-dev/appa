@@ -65,7 +65,7 @@ jobs:
             libfontconfig1-dev libfreetype-dev libxcursor-dev libxi-dev \
             libxrandr-dev libopenblas-dev libvulkan-dev glslc libshaderc-dev
       - run: cargo fmt --all --check
-      - run: cargo clippy --locked --bin hex -- -D warnings
+      - run: cargo clippy --locked --bin appa -- -D warnings
 
   macos:
     name: macOS
@@ -87,7 +87,7 @@ jobs:
           cache-on-failure: true
       - name: Install the Metal toolchain
         run: xcrun --sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
-      - run: cargo clippy --locked --bin hex -- -D warnings
+      - run: cargo clippy --locked --bin appa -- -D warnings
 
   windows:
     name: Windows x64
@@ -120,7 +120,7 @@ jobs:
           $prefix = "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -replace '\\','/'
           $combined = if ($env:CMAKE_PREFIX_PATH) { "$prefix;$env:CMAKE_PREFIX_PATH" } else { $prefix }
           Add-Content $env:GITHUB_ENV "CMAKE_PREFIX_PATH=$combined"
-      - run: cargo clippy --locked --bin hex -- -D warnings
-      # hex.com, the console entry point beside the GUI hex.exe.
-      - run: cargo clippy --locked -p hex-console --all-targets -- -D warnings
-      - run: cargo test --locked -p hex-console
+      - run: cargo clippy --locked --bin appa -- -D warnings
+      # appa.com, the console entry point beside the GUI appa.exe.
+      - run: cargo clippy --locked -p appa-console --all-targets -- -D warnings
+      - run: cargo test --locked -p appa-console

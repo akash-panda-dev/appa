@@ -1,6 +1,6 @@
-//! `hex annotate inspect|zoom|frames`: reading a capture bundle for a
+//! `appa annotate inspect|zoom|frames`: reading a capture bundle for a
 //! coding agent. These run in this process on every OS — they only read files
-//! and decode the bundle's video — instead of over the running Hex's control
+//! and decode the bundle's video — instead of over the running Appa's control
 //! socket, and Labs › Agent tools for captures gates them.
 
 use clap::Args;
@@ -8,7 +8,7 @@ use clap::Args;
 use super::fail;
 
 /// Why these commands refuse while the Labs feature is off, naming its switch.
-const LAB_OFF: &str = "Agent tools for captures is a Labs feature and is off. Turn it on with `hex labs on annotate-agent-tools` or in Settings › Labs.";
+const LAB_OFF: &str = "Agent tools for captures is a Labs feature and is off. Turn it on with `appa labs on annotate-agent-tools` or in Settings › Labs.";
 
 #[derive(Args, Debug)]
 pub(crate) struct Inspect {
@@ -70,17 +70,17 @@ pub(crate) struct Frames {
     json: bool,
 }
 
-/// `hex annotate inspect`.
+/// `appa annotate inspect`.
 pub(super) fn inspect(args: Inspect) -> u8 {
     print_text(require_lab().and_then(|()| inspect_capture(&args)))
 }
 
-/// `hex annotate zoom`.
+/// `appa annotate zoom`.
 pub(super) fn zoom(args: Zoom) -> u8 {
     print_text(require_lab().and_then(|()| zoom_capture(&args)))
 }
 
-/// `hex annotate frames`.
+/// `appa annotate frames`.
 pub(super) fn frames(args: Frames) -> u8 {
     print_text(require_lab().and_then(|()| frames_capture(&args)))
 }
@@ -108,18 +108,18 @@ fn print_text(result: Result<String, String>) -> u8 {
     }
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 fn inspect_capture(args: &Inspect) -> Result<String, String> {
     crate::capture_host::annotate_read::inspect(&args.capture, args.marks, args.json)
         .map_err(|error| error.message)
 }
 
-#[cfg(not(hex_capture))]
+#[cfg(not(appa_capture))]
 fn inspect_capture(_: &Inspect) -> Result<String, String> {
     Err(unsupported())
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 fn zoom_capture(args: &Zoom) -> Result<String, String> {
     crate::capture_host::annotate_read::zoom(
         &args.capture,
@@ -136,12 +136,12 @@ fn zoom_capture(args: &Zoom) -> Result<String, String> {
     .map_err(|error| error.message)
 }
 
-#[cfg(not(hex_capture))]
+#[cfg(not(appa_capture))]
 fn zoom_capture(_: &Zoom) -> Result<String, String> {
     Err(unsupported())
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 fn frames_capture(args: &Frames) -> Result<String, String> {
     crate::capture_host::annotate_read::frames(
         &args.capture,
@@ -153,13 +153,13 @@ fn frames_capture(args: &Frames) -> Result<String, String> {
     .map_err(|error| error.message)
 }
 
-#[cfg(not(hex_capture))]
+#[cfg(not(appa_capture))]
 fn frames_capture(_: &Frames) -> Result<String, String> {
     Err(unsupported())
 }
 
 /// A build without the capture engine has nothing to read.
-#[cfg_attr(hex_capture, allow(dead_code))]
+#[cfg_attr(appa_capture, allow(dead_code))]
 fn unsupported() -> String {
     "Annotate isn't available on this OS yet".into()
 }
@@ -171,7 +171,7 @@ mod tests {
     use super::*;
     use crate::control::cli::{CaptureCommand, ControlCli};
 
-    /// The shared command tree every OS's `hex` flattens; the top-level `Cli`
+    /// The shared command tree every OS's `appa` flattens; the top-level `Cli`
     /// is macOS's own, so tests parse beside it as `transcript_cli_tests` does.
     #[derive(Parser)]
     struct Cli {
@@ -181,7 +181,7 @@ mod tests {
 
     fn parse(arguments: &[&str]) -> Result<Cli, clap::Error> {
         Cli::try_parse_from(
-            ["hex", "annotate"]
+            ["appa", "annotate"]
                 .into_iter()
                 .chain(arguments.iter().copied()),
         )
@@ -265,7 +265,7 @@ mod tests {
     fn the_off_message_names_its_switch() {
         assert!(lab_check(true).is_ok());
         assert_eq!(lab_check(false), Err(LAB_OFF.into()));
-        assert!(LAB_OFF.contains("hex labs on annotate-agent-tools"));
+        assert!(LAB_OFF.contains("appa labs on annotate-agent-tools"));
         assert!(LAB_OFF.contains("Settings › Labs"));
     }
 }

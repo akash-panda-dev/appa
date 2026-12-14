@@ -1,20 +1,20 @@
-; Per-user Windows installer for Hex. It installs this managed layout:
+; Per-user Windows installer for Appa. It installs this managed layout:
 ;
-;   %APPDATA%\hex\versions\<version>\hex.exe
-;   %APPDATA%\hex\versions\<version>\hex.com  (the console entry point)
-;   %APPDATA%\hex\bin\hex.com  (on the user's PATH)
-;   %APPDATA%\hex\current-version
-;   %APPDATA%\hex\install.json  (the install receipt; nothing reads it now)
-;   %APPDATA%\hex\THIRD_PARTY_NOTICES.md  (third-party model and component notices)
-;   Start Menu\Programs\Hex.lnk  (description "Hex managed install")
+;   %APPDATA%\appa\versions\<version>\appa.exe
+;   %APPDATA%\appa\versions\<version>\appa.com  (the console entry point)
+;   %APPDATA%\appa\bin\appa.com  (on the user's PATH)
+;   %APPDATA%\appa\current-version
+;   %APPDATA%\appa\install.json  (the install receipt; nothing reads it now)
+;   %APPDATA%\appa\THIRD_PARTY_NOTICES.md  (third-party model and component notices)
+;   Start Menu\Programs\Appa.lnk  (description "Appa managed install")
 ;
 ; The uninstaller lives outside versions\ so removing a version directory
 ; never removes it. Settings, logs, history, and models stay on uninstall.
 ;
 ; Compile with scripts/build-windows-installer.ps1, which passes:
-;   /DAppVersion=2.3.0 /DArch=x64|arm64 /DExecutable=<hex.exe> /DConsole=<hex.com>
+;   /DAppVersion=2.3.0 /DArch=x64|arm64 /DExecutable=<appa.exe> /DConsole=<appa.com>
 ;   /DOutputDir=<dir> [/DSignedEngineDir=<dir of the signed uninst-*.e32>]
-; Console is left out only to wrap a release published before hex.com.
+; Console is left out only to wrap a release published before appa.com.
 
 #ifndef AppVersion
   #error Pass /DAppVersion=<version>
@@ -23,7 +23,7 @@
   #error Pass /DArch=x64 or /DArch=arm64
 #endif
 #ifndef Executable
-  #error Pass /DExecutable=<path to hex.exe>
+  #error Pass /DExecutable=<path to appa.exe>
 #endif
 #ifndef OutputDir
   #define OutputDir "."
@@ -41,30 +41,30 @@
 ; Keep this AppId forever: it names the Apps & Features entry, so a newer
 ; installer replaces an older install.
 AppId={{6ED48C92-5177-41F4-B8D6-37B7B02CFDF4}
-AppName=Hex
+AppName=Appa
 AppVersion={#AppVersion}
-AppVerName=Hex {#AppVersion}
-AppPublisher=Anomaly Innovations, Inc.
+AppVerName=Appa {#AppVersion}
+AppPublisher=Appa contributors
 AppPublisherURL=https://github.com/akash-panda-dev/appa
 AppSupportURL=https://github.com/akash-panda-dev/appa/issues
 PrivilegesRequired=lowest
 ArchitecturesAllowed={#AllowedArchitectures}
 ArchitecturesInstallIn64BitMode={#AllowedArchitectures}
-DefaultDirName={userappdata}\hex
+DefaultDirName={userappdata}\appa
 DisableDirPage=yes
 UsePreviousAppDir=no
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 DisableWelcomePage=yes
 UninstallFilesDir={app}\uninstall
-UninstallDisplayName=Hex
-UninstallDisplayIcon={app}\uninstall\hex.ico
-SetupIconFile=..\..\resources\windows\hex.ico
+UninstallDisplayName=Appa
+UninstallDisplayIcon={app}\uninstall\appa.ico
+SetupIconFile=..\..\resources\windows\appa.ico
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir={#OutputDir}
-OutputBaseFilename=hex-setup-{#AppVersion}-windows-{#Arch}
+OutputBaseFilename=appa-setup-{#AppVersion}-windows-{#Arch}
 CloseApplications=yes
 RestartApplications=no
 ; Adding or removing bin on PATH reaches new terminals without signing out.
@@ -84,19 +84,19 @@ SignedUninstallerDir="{#SignedEngineDir}"
 #endif
 
 [Files]
-Source: "{#Executable}"; DestDir: "{app}\versions\{#AppVersion}"; DestName: "hex.exe"; Flags: ignoreversion
+Source: "{#Executable}"; DestDir: "{app}\versions\{#AppVersion}"; DestName: "appa.exe"; Flags: ignoreversion
 #ifdef Console
-Source: "{#Console}"; DestDir: "{app}\versions\{#AppVersion}"; DestName: "hex.com"; Flags: ignoreversion
-Source: "{#Console}"; DestDir: "{app}\bin"; DestName: "hex.com"; Flags: ignoreversion
+Source: "{#Console}"; DestDir: "{app}\versions\{#AppVersion}"; DestName: "appa.com"; Flags: ignoreversion
+Source: "{#Console}"; DestDir: "{app}\bin"; DestName: "appa.com"; Flags: ignoreversion
 #endif
 Source: "..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\resources\windows\hex.ico"; DestDir: "{app}\uninstall"; Flags: ignoreversion
+Source: "..\..\resources\windows\appa.ico"; DestDir: "{app}\uninstall"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\Hex"; Filename: "{app}\versions\{#AppVersion}\hex.exe"; Parameters: "app"; WorkingDir: "{%USERPROFILE|{app}}"; Comment: "Hex managed install"
+Name: "{userprograms}\Appa"; Filename: "{app}\versions\{#AppVersion}\appa.exe"; Parameters: "app"; WorkingDir: "{%USERPROFILE|{app}}"; Comment: "Appa managed install"
 
 [Run]
-Filename: "{app}\versions\{#AppVersion}\hex.exe"; Parameters: "app"; Description: "Open Hex"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\versions\{#AppVersion}\appa.exe"; Parameters: "app"; Description: "Open Appa"; Flags: postinstall nowait skipifsilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\versions"
@@ -114,7 +114,7 @@ begin
     compared. }
 end;
 
-procedure StopManagedHex();
+procedure StopManagedAppa();
 var
   ResultCode: Integer;
   Versions, Bin: String;
@@ -124,7 +124,7 @@ begin
   Bin := ExpandConstant('{app}\bin\');
   StringChangeEx(Bin, '''', '''''', True);
   Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    '-NoProfile -NonInteractive -WindowStyle Hidden -Command "Get-Process hex -ErrorAction SilentlyContinue | ' +
+    '-NoProfile -NonInteractive -WindowStyle Hidden -Command "Get-Process appa -ErrorAction SilentlyContinue | ' +
     'Where-Object { $_.Path -and ($_.Path.StartsWith(''' + Versions + ''', [StringComparison]::OrdinalIgnoreCase) -or ' +
     '$_.Path.StartsWith(''' + Bin + ''', [StringComparison]::OrdinalIgnoreCase)) } | ' +
     'Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500"',
@@ -134,7 +134,7 @@ end;
 { An earlier version left running would hold the instance lock. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopManagedHex();
+  StopManagedAppa();
   Result := '';
 end;
 
@@ -153,14 +153,14 @@ function CloseHandle(hObject: THandle): BOOL;
   external 'CloseHandle@kernel32.dll stdcall';
 
 const
-  HEX_MOVEFILE_REPLACE_EXISTING = $1;
-  HEX_MOVEFILE_WRITE_THROUGH = $8;
-  HEX_GENERIC_WRITE = $40000000;
-  HEX_FILE_SHARE_READ = $1;
-  HEX_FILE_SHARE_WRITE = $2;
-  HEX_OPEN_EXISTING = 3;
-  HEX_FILE_ATTRIBUTE_NORMAL = $80;
-  HEX_INVALID_HANDLE_VALUE = -1;
+  APPA_MOVEFILE_REPLACE_EXISTING = $1;
+  APPA_MOVEFILE_WRITE_THROUGH = $8;
+  APPA_GENERIC_WRITE = $40000000;
+  APPA_FILE_SHARE_READ = $1;
+  APPA_FILE_SHARE_WRITE = $2;
+  APPA_OPEN_EXISTING = 3;
+  APPA_FILE_ATTRIBUTE_NORMAL = $80;
+  APPA_INVALID_HANDLE_VALUE = -1;
 
 { Flushes a newly extracted binary so the first launch does not stall waiting
   for Windows to flush dirty file-cache pages before image mapping. }
@@ -168,9 +168,9 @@ procedure FlushBinary(Path: String);
 var
   Handle: THandle;
 begin
-  Handle := CreateFileW(Path, HEX_GENERIC_WRITE, HEX_FILE_SHARE_READ or HEX_FILE_SHARE_WRITE,
-    0, HEX_OPEN_EXISTING, HEX_FILE_ATTRIBUTE_NORMAL, 0);
-  if Handle <> HEX_INVALID_HANDLE_VALUE then
+  Handle := CreateFileW(Path, APPA_GENERIC_WRITE, APPA_FILE_SHARE_READ or APPA_FILE_SHARE_WRITE,
+    0, APPA_OPEN_EXISTING, APPA_FILE_ATTRIBUTE_NORMAL, 0);
+  if Handle <> APPA_INVALID_HANDLE_VALUE then
   begin
     try
       FlushFileBuffers(Handle);
@@ -183,7 +183,7 @@ end;
 { Replaces Path with Partial atomically (never deleting Path before replacing). }
 procedure ReplaceAtomically(Partial, Path: String);
 begin
-  if not MoveFileExW(Partial, Path, HEX_MOVEFILE_REPLACE_EXISTING or HEX_MOVEFILE_WRITE_THROUGH) then
+  if not MoveFileExW(Partial, Path, APPA_MOVEFILE_REPLACE_EXISTING or APPA_MOVEFILE_WRITE_THROUGH) then
   begin
     DeleteFile(Partial);
     RaiseException('Could not replace ' + Path);
@@ -204,7 +204,7 @@ end;
 
 { The same as UTF-8 without a byte order mark: SaveStringToFile writes the
   ANSI code page, which turns a non-ASCII profile path in install.json into
-  bytes Hex can't read, so the install stopped updating itself (#1352). }
+  bytes Appa can't read, so the install stopped updating itself (#1352). }
 procedure WriteUtf8Atomically(Path, Contents: String);
 var
   Partial: String;
@@ -231,8 +231,8 @@ begin
   Result := Pos(';' + AnsiLowercase(Folder) + ';', NormalPath(Path)) > 0;
 end;
 
-{ Puts bin, where hex.com lives, on the user's PATH, so a terminal runs `hex`
-  as the console program that waits for hex.exe. }
+{ Puts bin, where appa.com lives, on the user's PATH, so a terminal runs `appa`
+  as the console program that waits for appa.exe. }
 procedure AddBinToPath();
 var
   Path, Bin: String;
@@ -275,17 +275,17 @@ begin
   RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Kept);
 end;
 
-{ Launch at login names a version's hex.exe, as src/windows/login_item.rs
+{ Launch at login names a version's appa.exe, as src/windows/login_item.rs
   writes it. Point an enabled one at this version, so signing in doesn't
   start the version this replaced. A value outside the managed versions folder is the user's and stays; a disabled one stays off. }
 procedure FollowLaunchAtLogin();
 var
   Command: String;
 begin
-  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Hex', Command) and
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Appa', Command) and
      (Pos(LowerCase(ExpandConstant('{app}\versions\')), LowerCase(Command)) > 0) then
-    RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Hex',
-      '"' + ExpandConstant('{app}\versions\{#AppVersion}\hex.exe') + '" app --hidden');
+    RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Appa',
+      '"' + ExpandConstant('{app}\versions\{#AppVersion}\appa.exe') + '" app --hidden');
 end;
 
 { Point current-version at this version only once its files are in place,
@@ -296,16 +296,16 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
-    FlushBinary(ExpandConstant('{app}\versions\{#AppVersion}\hex.exe'));
+    FlushBinary(ExpandConstant('{app}\versions\{#AppVersion}\appa.exe'));
 #ifdef Console
-    FlushBinary(ExpandConstant('{app}\versions\{#AppVersion}\hex.com'));
-    FlushBinary(ExpandConstant('{app}\bin\hex.com'));
+    FlushBinary(ExpandConstant('{app}\versions\{#AppVersion}\appa.com'));
+    FlushBinary(ExpandConstant('{app}\bin\appa.com'));
 #endif
     WriteAtomically(ExpandConstant('{app}\current-version'), '{#AppVersion}' + #10);
     Root := ExpandConstant('{app}');
     StringChangeEx(Root, '\', '\\', True);
     WriteUtf8Atomically(ExpandConstant('{app}\install.json'),
-      '{"app":"hex","artifact":"desktop","channel":"stable","method":"direct","root":"' + Root + '"}');
+      '{"app":"appa","artifact":"desktop","channel":"stable","method":"direct","root":"' + Root + '"}');
     FollowLaunchAtLogin();
 #ifdef Console
     AddBinToPath();
@@ -319,11 +319,11 @@ var
 begin
   if CurUninstallStep = usUninstall then
   begin
-    { Stop any Hex running from the managed layout. }
-    StopManagedHex();
-    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Hex', Command) and
+    { Stop any Appa running from the managed layout. }
+    StopManagedAppa();
+    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Appa', Command) and
        (Pos(LowerCase(ExpandConstant('{app}\versions\')), LowerCase(Command)) > 0) then
-      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Hex');
+      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Appa');
     RemoveBinFromPath();
   end;
 end;

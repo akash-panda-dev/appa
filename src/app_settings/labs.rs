@@ -137,7 +137,7 @@ pub struct LabsSettings {
     /// instead of closing it on media playback or after the 20 s burst window;
     /// headset audio stays in call quality while the microphone is open.
     pub keep_bluetooth_mic_warm: bool,
-    /// `hex dictation start|toggle --mic <name>` records that dictation from
+    /// `appa dictation start|toggle --mic <name>` records that dictation from
     /// the microphone named, leaving the saved one as it is (macOS; Labs ›
     /// Pick the microphone from the CLI).
     pub dictation_mic: bool,
@@ -155,7 +155,7 @@ pub struct LabsSettings {
     /// microphone).
     pub airpods_direct_capture: bool,
     /// Keep supported AirPods in 48 kHz stereo with faster microphone startup
-    /// while Hex uses them to dictate on macOS 26 or later, instead of
+    /// while Appa uses them to dictate on macOS 26 or later, instead of
     /// switching to call-quality mono (Labs › Keep AirPods in stereo).
     pub airpods_stereo: bool,
     /// A pasted dictation stays on the clipboard, not the previous one (macOS and Windows, issue 200).
@@ -226,7 +226,7 @@ pub struct LabsSettings {
     /// The picker's "Use model file where it is…" adds a GGUF file without copying it (issue 941).
     pub model_in_place: bool,
     /// An import may use Q6_K, Q5_K, or Q4_K weights, which Metal runs and
-    /// Hex hasn't verified (macOS).
+    /// Appa hasn't verified (macOS).
     pub k_quant_models: bool,
     /// The picker's All speech models view offers "Only downloaded models" (issue 1018).
     pub picker_downloaded: bool,
@@ -246,7 +246,7 @@ pub struct LabsSettings {
     /// shown; the menu bar icon opens it (Labs > Start in the menu bar).
     pub start_in_menu_bar: bool,
     /// A Caps Lock press starts and stops dictation, and its light follows
-    /// Hex's recording and processing (macOS).
+    /// Appa's recording and processing (macOS).
     pub caps_lock_dictation: bool,
     /// Whether that light stays solid or blinks slowly while recording
     /// (macOS).
@@ -283,7 +283,7 @@ pub struct LabsSettings {
     /// button while holding to talk that becomes Submit once hands-free;
     /// processing stays stock (macOS, Labs › Liquid Glass HUD).
     pub liquid_glass_hud: bool,
-    /// The dictation HUD draws Hex's classic slim red recording bar and
+    /// The dictation HUD draws Appa's classic slim red recording bar and
     /// processing orb instead of Dot scope (Labs › Classic indicator).
     pub classic_indicator: bool,
     /// General › Sounds lists Rise and fall, and a saved choice of it plays
@@ -317,16 +317,16 @@ pub struct LabsSettings {
     /// the call's own audio keeps recording and transcribing (macOS; Labs ›
     /// Mute the microphone while recording).
     pub meeting_microphone_mute: bool,
-    /// Hide the elapsed-time timer beside Hex's icon in the menu bar while a
+    /// Hide the elapsed-time timer beside Appa's icon in the menu bar while a
     /// meeting records; the recording icon and the timer inside the menu stay
     /// (macOS; Labs › Hide meeting timer in menu bar).
     pub hide_meeting_menu_bar_timer: bool,
-    /// While a meeting records a call in the installed Google Meet app, Hex
+    /// While a meeting records a call in the installed Google Meet app, Appa
     /// reads who the app's window shows speaking, as Speaker names does for
     /// Slack, and names remote speakers (Windows; Labs › Google Meet
     /// speaker names).
     pub meet_app_speaker_names: bool,
-    /// The local API names the meeting being recorded in `hex status` and
+    /// The local API names the meeting being recorded in `appa status` and
     /// streams its start, stop, transcribing, discard, and failure on
     /// `GET /meetings/events?events=lifecycle` (every OS; Labs › Meeting
     /// events for other apps).
@@ -392,7 +392,7 @@ pub struct LabsSettings {
     /// codes, for every model; each model reads the ones it supports, and
     /// none of them leaves Auto as it was.
     pub auto_languages: Vec<String>,
-    /// `hex annotate inspect`, `zoom`, and `frames` read a capture bundle
+    /// `appa annotate inspect`, `zoom`, and `frames` read a capture bundle
     /// (Labs › Agent tools for captures).
     pub annotate_agent_tools: bool,
     /// Pressing the Annotate shortcut while a finished capsule shows Paste,
@@ -426,7 +426,7 @@ pub struct LabsSettings {
     /// end time and title; choosing one with a call link opens it (macOS,
     /// with Meetings on and a calendar connected).
     pub calendar_menu: bool,
-    /// The menu bar offers Pause Hex, which makes every capture shortcut
+    /// The menu bar offers Pause Appa, which makes every capture shortcut
     /// inert until Resume (macOS).
     pub pause_menu: bool,
     /// The menu bar offers Start Dictation (Stop Dictation while one

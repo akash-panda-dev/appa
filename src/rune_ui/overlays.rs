@@ -34,7 +34,7 @@ pub(crate) enum Menu {
     /// The transformations a mode can add (the Modes pane).
     Transformations,
     /// How long annotations are kept (the Annotate pane).
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     CaptureRetention,
     /// A settings row's quiet select, by the row's key.
     Pick(&'static str),

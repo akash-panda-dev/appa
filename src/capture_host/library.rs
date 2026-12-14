@@ -1,4 +1,4 @@
-//! The captures folder as `hex capture list|show` read it. Reads run on the
+//! The captures folder as `appa capture list|show` read it. Reads run on the
 //! control thread, off the listener.
 
 use std::path::{Path, PathBuf};
@@ -8,7 +8,7 @@ use scrawl_capture::model::{CaptureMode, ScrawlBundle};
 
 use crate::control::{ControlError, ControlReply, ScrawlCaptureDetail, ScrawlCaptureSummary};
 
-/// How many captures `hex capture list` shows unless told.
+/// How many captures `appa capture list` shows unless told.
 const LIST: usize = 20;
 
 pub fn list(limit: Option<usize>) -> Result<ControlReply, ControlError> {
@@ -144,21 +144,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hex_annotation_cli_resolves_both_packages_but_lists_a_copied_identity_once() {
-        let root = std::env::temp_dir().join(format!("hex-library-{}", std::process::id()));
+    fn appa_annotation_cli_resolves_both_packages_but_lists_a_copied_identity_once() {
+        let root = std::env::temp_dir().join(format!("appa-library-{}", std::process::id()));
         let legacy = root.join("leftover.scrawl");
-        let hex = root.join("chosen.hexannotation");
-        for dir in [&legacy, &hex] {
+        let appa = root.join("chosen.appaannotation");
+        for dir in [&legacy, &appa] {
             std::fs::create_dir_all(dir).unwrap();
         }
         let bytes = include_bytes!("../../tests/fixtures/annotations/marked-v1.json");
         std::fs::write(legacy.join("scrawl.json"), bytes).unwrap();
         let b = read_manifest(&legacy).unwrap();
-        scrawl_capture::bundle::publish(&hex, &b).unwrap();
+        scrawl_capture::bundle::publish(&appa, &b).unwrap();
         let found = listed(std::slice::from_ref(&root)).unwrap();
         assert_eq!(found.len(), 1);
-        assert_eq!(found[0].bundle, hex);
-        for dir in [&legacy, &hex] {
+        assert_eq!(found[0].bundle, appa);
+        for dir in [&legacy, &appa] {
             let ControlReply::ScrawlCaptureDetail(detail) = show(dir.to_str().unwrap()).unwrap()
             else {
                 panic!("wrong projection")
@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn a_capture_on_disk_summarizes_its_mode_and_words() {
         let root = std::env::temp_dir().join(format!(
-            "hex-capture-library-{}",
+            "appa-capture-library-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
@@ -192,7 +192,7 @@ mod tests {
               "words":[{{"text":"make","t0":0,"t1":1}},{{"text":"it","t0":1,"t1":2}},
                        {{"text":"blue","t0":2,"t1":3}}]}},
             "strokes":[],"marks":[],"events":[],"keyframes":[],"contactSheet":"sheet.jpg",
-            "destination":{{"session":"ses_1","title":"Hex","via":"chosen"}}}}"#
+            "destination":{{"session":"ses_1","title":"Appa","via":"chosen"}}}}"#
         );
         std::fs::write(dir.join("scrawl.json"), manifest).unwrap();
 
@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn a_capture_without_word_times_counts_the_words_it_says() {
         let root = std::env::temp_dir().join(format!(
-            "hex-capture-untimed-{}",
+            "appa-capture-untimed-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
@@ -230,7 +230,7 @@ mod tests {
             let manifest = format!(
                 r#"{{"version":1,"id":"a","createdAtMs":1792933491953,"durationMs":4000,
                 "target":{{"mode":"display","displayId":1,"frame":{frame}}},
-                "transcript":{{"source":"hex","text":"{text}","segments":[],"words":[]}},
+                "transcript":{{"source":"appa","text":"{text}","segments":[],"words":[]}},
                 "strokes":[],"marks":[],"events":[],"keyframes":[],"contactSheet":"sheet.jpg"}}"#
             );
             std::fs::write(dir.join("scrawl.json"), manifest).unwrap();

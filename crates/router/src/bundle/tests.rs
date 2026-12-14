@@ -3,10 +3,10 @@ use super::*;
 const LEGACY: &[u8] = include_bytes!("../../../../tests/fixtures/annotations/marked-v1.json");
 
 #[test]
-fn hex_annotation_preserves_identity_geometry_times_and_media_without_migrating() {
+fn appa_annotation_preserves_identity_geometry_times_and_media_without_migrating() {
     let root = std::env::temp_dir().join(crate::util::make_bundle_id());
     let old = root.join("original.scrawl");
-    let new = root.join("chart-note.hexannotation");
+    let new = root.join("chart-note.appaannotation");
     for dir in [&old, &new] {
         fs::create_dir_all(dir.join("frames")).unwrap();
         for file in [
@@ -49,9 +49,9 @@ fn hex_annotation_preserves_identity_geometry_times_and_media_without_migrating(
 }
 
 #[test]
-fn hex_annotation_ignores_unpublished_and_future_packages_even_with_a_legacy_decoy() {
+fn appa_annotation_ignores_unpublished_and_future_packages_even_with_a_legacy_decoy() {
     let root = std::env::temp_dir().join(crate::util::make_bundle_id());
-    let dir = root.join("partial.hexannotation");
+    let dir = root.join("partial.appaannotation");
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("scrawl.json"), LEGACY).unwrap();
     assert!(read_manifest(&dir).is_err());
@@ -76,14 +76,14 @@ fn hex_annotation_ignores_unpublished_and_future_packages_even_with_a_legacy_dec
 }
 
 #[test]
-fn hex_annotation_preserves_unknown_v1_fields_and_clean_frames_across_republish() {
+fn appa_annotation_preserves_unknown_v1_fields_and_clean_frames_across_republish() {
     let root = std::env::temp_dir().join(crate::util::make_bundle_id());
-    let dir = root.join("editable.hexannotation");
+    let dir = root.join("editable.appaannotation");
     fs::create_dir_all(dir.join("frames-clean")).unwrap();
     let base: serde_json::Value = serde_json::from_slice(LEGACY).unwrap();
     let future_v1 = serde_json::json!({
         "formatVersion": 1,
-        "producer": "hex-future-1.x",
+        "producer": "appa-future-1.x",
         "annotation": {
             "version": 1,
             "id": base["id"],
@@ -114,7 +114,7 @@ fn hex_annotation_preserves_unknown_v1_fields_and_clean_frames_across_republish(
 
     let raw: serde_json::Value =
         serde_json::from_slice(&fs::read(dir.join(MANIFEST)).unwrap()).unwrap();
-    assert_eq!(raw["producer"], "hex-future-1.x");
+    assert_eq!(raw["producer"], "appa-future-1.x");
     assert_eq!(raw["annotation"]["cleanFrames"], "frames-clean");
     assert_eq!(raw["annotation"]["inkEdits"][0]["dx"], 120);
 

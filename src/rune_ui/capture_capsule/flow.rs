@@ -49,7 +49,7 @@ impl Mode {
     pub(crate) fn chips(phone: bool) -> impl Iterator<Item = Mode> {
         [Mode::Area, Mode::Window, Mode::Screen]
             .into_iter()
-            // Wayland gives Hex no pointer to aim an area with yet.
+            // Wayland gives Appa no pointer to aim an area with yet.
             .filter(|mode| cfg!(not(target_os = "linux")) || *mode != Mode::Area)
             .chain(phone.then_some(Mode::Iphone))
     }
@@ -85,7 +85,7 @@ pub(crate) enum Grant {
     Off,
     /// Allow was pressed: System Settings and its guide are open.
     Asked,
-    /// Granted, but Hex must restart to use it.
+    /// Granted, but Appa must restart to use it.
     Restart,
     /// Granted: the next capture records.
     Ready,
@@ -95,7 +95,7 @@ pub(crate) enum Grant {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Input {
     /// A capture (or the Screenshots picker) was refused for a permission
-    /// Hex lacks: the helper opens in its place, and its grant returns to
+    /// Appa lacks: the helper opens in its place, and its grant returns to
     /// what asked.
     NeedsPermission(CaptureNeed, AskedBy),
     /// How that permission stands now, while the helper shows.
@@ -122,7 +122,7 @@ pub(crate) enum Input {
     /// The ✕, or anything that should just close it.
     Dismiss,
     /// The recording it shows left the snapshot with no outcome: a chip's
-    /// discard (the picker is already up) or `hex capture discard`.
+    /// discard (the picker is already up) or `appa capture discard`.
     Gone,
     /// The written capture has no words: the microphone heard no speech.
     NothingHeard,
@@ -150,7 +150,7 @@ pub(crate) enum Action {
     /// The permission helper's Allow: macOS's prompt, or System Settings
     /// with the guide beside it.
     Allow(CaptureNeed),
-    /// The permission helper's Restart Hex.
+    /// The permission helper's Restart Appa.
     Restart,
     /// Switch the recording's mode.
     Switch(Mode),
@@ -197,11 +197,11 @@ pub(crate) struct Done {
     pub(crate) lead: Lead,
     pub(crate) text: String,
     pub(crate) why: Option<String>,
-    /// The chip's label (Allow, Restart Hex, Try again, Annotate).
+    /// The chip's label (Allow, Restart Appa, Try again, Annotate).
     pub(crate) ask: Option<String>,
     /// The capture shortcut's keycaps sit on the chip ("Annotate ⌥⇧S").
     pub(crate) ask_keys: bool,
-    /// Draw `ask` as a filled pill button (Allow, Restart Hex, Try again)
+    /// Draw `ask` as a filled pill button (Allow, Restart Appa, Try again)
     /// rather than plain text.
     pub(crate) ask_button: bool,
     pub(crate) inspect: bool,
@@ -1012,7 +1012,7 @@ mod tests {
         flow.input(Input::NeedsPermission(screen, AskedBy::Capture), 1.0);
         let shown = done(&flow, 1.0);
         assert_eq!(shown.lead, Lead::Warning);
-        assert_eq!(shown.text, "Hex needs Screen Recording");
+        assert_eq!(shown.text, "Appa needs Screen Recording");
         assert_eq!(shown.why, None);
         assert_eq!(shown.ask.as_deref(), Some("Allow"));
         assert!(shown.ask_button);
@@ -1026,7 +1026,7 @@ mod tests {
         let waiting = done(&flow, 4.0);
         assert_eq!(
             waiting.why.as_deref(),
-            Some("turn Hex on in System Settings")
+            Some("turn Appa on in System Settings")
         );
         // It waits a good while, and never folds under the pointer.
         flow.tick(60.0);
@@ -1037,9 +1037,9 @@ mod tests {
         assert_eq!(restart.text, "Screen Recording allowed");
         assert_eq!(
             restart.why.as_deref(),
-            Some("restart Hex to start annotating")
+            Some("restart Appa to start annotating")
         );
-        assert_eq!(restart.ask.as_deref(), Some("Restart Hex"));
+        assert_eq!(restart.ask.as_deref(), Some("Restart Appa"));
         assert!(restart.ask_button);
         assert_eq!(flow.click(Id::Ask, 62.0), vec![Action::Restart]);
 
@@ -1059,7 +1059,7 @@ mod tests {
             Input::NeedsPermission(CaptureNeed::Microphone, AskedBy::Capture),
             70.0,
         );
-        assert_eq!(done(&flow, 70.0).text, "Hex needs Microphone");
+        assert_eq!(done(&flow, 70.0).text, "Appa needs Microphone");
         assert!(flow.tick(70.0 + PERMISSION_HOLD_S));
         assert_eq!(flow.pres(70.0 + PERMISSION_HOLD_S), Pres::Hidden);
         flow.input(Input::NeedsPermission(screen, AskedBy::Capture), 300.0);
@@ -1084,7 +1084,7 @@ mod tests {
                 Input::NeedsPermission(screen, AskedBy::Screenshots { record }),
                 1.0,
             );
-            assert_eq!(done(&flow, 1.0).text, "Hex needs Screen Recording");
+            assert_eq!(done(&flow, 1.0).text, "Appa needs Screen Recording");
             flow.input(Input::Permission(screen, Grant::Ready), 2.0);
             assert_eq!(flow.click(Id::Ask, 3.0), vec![action]);
             assert_eq!(flow.pres(3.0), Pres::Hidden, "the helper folds");

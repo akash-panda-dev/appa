@@ -1,5 +1,5 @@
 //! A Screenshots recording once written: its movie is saved to the
-//! screenshots folder as "Hex Recording … .mp4", as a shot's PNG is, and
+//! screenshots folder as "Appa Recording … .mp4", as a shot's PNG is, and
 //! its card shows in the corner from its first frame, pointing at that
 //! file. The recording itself is an Annotate capture
 //! (`CaptureCommand::Clip`) that skips the clipboard and the router; its
@@ -15,7 +15,7 @@ use crate::rune_ui::screenshot_thumbnail::{Recording, Taken};
 /// thread: the movie is saved and the card read on a thread of its own.
 pub(super) fn written(bundle: PathBuf) {
     let spawned = std::thread::Builder::new()
-        .name("hex-recording-card".into())
+        .name("appa-recording-card".into())
         .spawn(move || {
             if let Err(error) = show(&bundle) {
                 tracing::warn!(%error, bundle = %bundle.display(), "could not show the recording");
@@ -278,7 +278,7 @@ fn louder_than(wav: &Path, floor: u16) -> bool {
     })
 }
 
-/// `movie` saved as a fresh "Hex Recording … .mp4" in `folder`, making the
+/// `movie` saved as a fresh "Appa Recording … .mp4" in `folder`, making the
 /// folder if it's missing, with `sound` mixed in as one AAC track. Without
 /// sound it's a copy, which on one volume is a clone: instant, and taking no
 /// space until either changes. Returns `(path, mux_failed)`: a mix that fails
@@ -315,16 +315,17 @@ mod tests {
     #[test]
     fn a_recording_saves_beside_the_shots_and_never_over_one() {
         let folder =
-            std::env::temp_dir().join(format!("hex-recording-save-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-recording-save-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
-        let source = std::env::temp_dir().join(format!("hex-recording-{}.mp4", std::process::id()));
+        let source =
+            std::env::temp_dir().join(format!("appa-recording-{}.mp4", std::process::id()));
         std::fs::write(&source, b"movie").unwrap();
         let (first, mux_failed_1) = save(&source, &[], &folder).unwrap();
         let (second, mux_failed_2) = save(&source, &[], &folder).unwrap();
         assert!(!mux_failed_1 && !mux_failed_2);
         let name = first.file_name().unwrap().to_string_lossy().into_owned();
         assert!(
-            name.starts_with("Hex Recording ") && name.ends_with(".mp4"),
+            name.starts_with("Appa Recording ") && name.ends_with(".mp4"),
             "{name}"
         );
         assert_ne!(first, second);
@@ -370,7 +371,7 @@ mod tests {
 
     #[test]
     fn computer_audio_under_minus_75_dbfs_is_silence() {
-        let dir = std::env::temp_dir().join(format!("hex-recording-level-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("appa-recording-level-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let level = dir.join("level.wav");
@@ -392,7 +393,7 @@ mod tests {
     #[test]
     fn a_recording_keeps_the_microphone_it_heard_and_the_computer_audio_on_its_clock() {
         let bundle =
-            std::env::temp_dir().join(format!("hex-recording-sound-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-recording-sound-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&bundle);
         std::fs::create_dir_all(&bundle).unwrap();
         std::fs::write(
@@ -456,23 +457,23 @@ mod tests {
                 offset_ms: -142,
             }
         );
-        let hex_bundle = bundle.with_extension(scrawl_capture::bundle::EXTENSION);
-        let _ = std::fs::remove_dir_all(&hex_bundle);
-        std::fs::create_dir_all(&hex_bundle).unwrap();
+        let appa_bundle = bundle.with_extension(scrawl_capture::bundle::EXTENSION);
+        let _ = std::fs::remove_dir_all(&appa_bundle);
+        std::fs::create_dir_all(&appa_bundle).unwrap();
         let fixture: scrawl_capture::model::ScrawlBundle = serde_json::from_slice(include_bytes!(
             "../../tests/fixtures/annotations/marked-v1.json"
         ))
         .unwrap();
-        scrawl_capture::bundle::publish(&hex_bundle, &fixture).unwrap();
-        wav(&hex_bundle.join("audio.wav"), &[0, 60, -60, 0]);
+        scrawl_capture::bundle::publish(&appa_bundle, &fixture).unwrap();
+        wav(&appa_bundle.join("audio.wav"), &[0, 60, -60, 0]);
         assert_eq!(
-            sound(&hex_bundle),
+            sound(&appa_bundle),
             [Sound {
-                file: hex_bundle.join("audio.wav"),
+                file: appa_bundle.join("audio.wav"),
                 offset_ms: -(fixture.video_offset_ms as i64),
             }]
         );
-        std::fs::remove_dir_all(&hex_bundle).unwrap();
+        std::fs::remove_dir_all(&appa_bundle).unwrap();
         std::fs::remove_dir_all(&bundle).unwrap();
     }
 }

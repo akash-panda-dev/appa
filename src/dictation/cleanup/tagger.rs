@@ -141,7 +141,7 @@ impl<R: Runtime> Tagger<R> {
         let runtime = self.runtime.clone();
         let marks = loaded.clone();
         std::thread::Builder::new()
-            .name("hex-cleanup-tagger".into())
+            .name("appa-cleanup-tagger".into())
             .spawn(move || serve(&runtime, &inbox, &marks))
             .map_err(|error| Skip::Failed(format!("the cleanup model could not start: {error}")))?;
         let sent = jobs.send(job);
@@ -246,15 +246,17 @@ mod core_ml {
     use std::ptr::{self, NonNull};
 
     unsafe extern "C" {
-        fn hex_cleanup_tagger_compile(
+        fn appa_cleanup_tagger_compile(
             package: *const c_char,
             compiled: *const c_char,
             error: *mut *mut c_char,
         ) -> bool;
-        fn hex_cleanup_tagger_load(compiled: *const c_char, error: *mut *mut c_char)
-        -> *mut c_void;
-        fn hex_cleanup_tagger_release(tagger: *mut c_void);
-        fn hex_cleanup_tagger_free_string(string: *mut c_char);
+        fn appa_cleanup_tagger_load(
+            compiled: *const c_char,
+            error: *mut *mut c_char,
+        ) -> *mut c_void;
+        fn appa_cleanup_tagger_release(tagger: *mut c_void);
+        fn appa_cleanup_tagger_free_string(string: *mut c_char);
     }
 
     /// One loaded Core ML model, freed when dropped.
@@ -274,9 +276,9 @@ mod core_ml {
 
     impl Drop for Loaded {
         fn drop(&mut self) {
-            // SAFETY: The pointer came from `hex_cleanup_tagger_load` and is
+            // SAFETY: The pointer came from `appa_cleanup_tagger_load` and is
             // given back exactly once.
-            unsafe { hex_cleanup_tagger_release(self.0.as_ptr()) };
+            unsafe { appa_cleanup_tagger_release(self.0.as_ptr()) };
         }
     }
 
@@ -286,7 +288,7 @@ mod core_ml {
         let mut error = ptr::null_mut();
         // SAFETY: The path outlives the call and the bridge writes only
         // `error`.
-        let loaded = unsafe { hex_cleanup_tagger_load(path.as_ptr(), &mut error) };
+        let loaded = unsafe { appa_cleanup_tagger_load(path.as_ptr(), &mut error) };
         NonNull::new(loaded)
             .map(Loaded)
             .ok_or_else(|| take_error(error))
@@ -303,7 +305,7 @@ mod core_ml {
         // SAFETY: Both paths outlive the call and the bridge writes only
         // `error`.
         let done =
-            unsafe { hex_cleanup_tagger_compile(package.as_ptr(), compiled.as_ptr(), &mut error) };
+            unsafe { appa_cleanup_tagger_compile(package.as_ptr(), compiled.as_ptr(), &mut error) };
         if done { Ok(()) } else { Err(take_error(error)) }
     }
 
@@ -324,7 +326,7 @@ mod core_ml {
             .to_string_lossy()
             .into_owned();
         // SAFETY: Ownership returns to the bridge allocator exactly once.
-        unsafe { hex_cleanup_tagger_free_string(error) };
+        unsafe { appa_cleanup_tagger_free_string(error) };
         message
     }
 }

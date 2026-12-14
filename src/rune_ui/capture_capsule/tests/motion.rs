@@ -401,7 +401,7 @@ fn point_at(rt: &mut Runtime<CapsuleState>, key: &str) {
     settle(rt);
 }
 
-/// `input` from Hex's tap, as a key reaches the live capsule.
+/// `input` from Appa's tap, as a key reaches the live capsule.
 fn tap(rt: &mut Runtime<CapsuleState>, input: Input) {
     rt.update(move |s, tx| {
         s.inbox.push(input);
@@ -410,12 +410,12 @@ fn tap(rt: &mut Runtime<CapsuleState>, input: Input) {
     settle(rt);
 }
 
-/// `HEX_CAPSULE_HOVER_SNAPS=<folder>` writes the live capsule with the
+/// `APPA_CAPSULE_HOVER_SNAPS=<folder>` writes the live capsule with the
 /// pointer resting on each of the ready line's controls, and Paste held
 /// down, light and dark.
 #[test]
 fn capture_capsule_hover_snapshots() {
-    let Some(folder) = std::env::var_os("HEX_CAPSULE_HOVER_SNAPS") else {
+    let Some(folder) = std::env::var_os("APPA_CAPSULE_HOVER_SNAPS") else {
         return;
     };
     let Ok(gpu) = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None) else {
@@ -478,19 +478,19 @@ fn clicks_on_the_capsule_do_what_they_say() {
     assert_eq!(rt.state.surface.pres, Pres::Hidden);
 }
 
-/// `HEX_CAPSULE_MOTION=<folder>` plays every script, light and dark, calm
+/// `APPA_CAPSULE_MOTION=<folder>` plays every script, light and dark, calm
 /// and under Reduce Motion: motion-lint traces in
 /// `<folder>/runs/<script>-<variant>/trace.jsonl` (`motion-lint analyze
-/// <folder>`), and with `HEX_CAPSULE_FRAMES=1` each frame as a PNG in
-/// `<folder>/frames/<script>-<variant>-<theme>/`. `HEX_CAPSULE_SCRIPTS`
-/// picks scripts by name, and `HEX_CAPSULE_FLOW` the flow they play.
+/// <folder>`), and with `APPA_CAPSULE_FRAMES=1` each frame as a PNG in
+/// `<folder>/frames/<script>-<variant>-<theme>/`. `APPA_CAPSULE_SCRIPTS`
+/// picks scripts by name, and `APPA_CAPSULE_FLOW` the flow they play.
 #[test]
 fn capture_capsule_motion() {
-    let Some(folder) = std::env::var_os("HEX_CAPSULE_MOTION") else {
+    let Some(folder) = std::env::var_os("APPA_CAPSULE_MOTION") else {
         return;
     };
     let folder = std::path::PathBuf::from(folder);
-    let frames = std::env::var_os("HEX_CAPSULE_FRAMES").is_some();
+    let frames = std::env::var_os("APPA_CAPSULE_FRAMES").is_some();
     let gpu = if frames {
         rune::render::Gpu::try_new(rune::render::Gpu::instance(), None).ok()
     } else {
@@ -503,9 +503,9 @@ fn capture_capsule_motion() {
             crate::rune_ui::offscreen::target(&gpu.device, w, h),
         )
     });
-    let only = std::env::var("HEX_CAPSULE_SCRIPTS").ok();
-    // `HEX_CAPSULE_FRAMES=all` writes Reduce Motion's frames too.
-    let reduced_frames = std::env::var("HEX_CAPSULE_FRAMES").is_ok_and(|v| v == "all");
+    let only = std::env::var("APPA_CAPSULE_SCRIPTS").ok();
+    // `APPA_CAPSULE_FRAMES=all` writes Reduce Motion's frames too.
+    let reduced_frames = std::env::var("APPA_CAPSULE_FRAMES").is_ok_and(|v| v == "all");
     let mut report = Vec::new();
     for script in scripts() {
         if only
@@ -520,9 +520,9 @@ fn capture_capsule_motion() {
             let frames = frames && (reduced_frames || matches!(variant, Variant::Calm));
             for dark in [true, false] {
                 let theme = if dark { "dark" } else { "light" };
-                // `HEX_CAPSULE_THEME=light|dark` writes one theme's frames.
+                // `APPA_CAPSULE_THEME=light|dark` writes one theme's frames.
                 let frames = frames
-                    && std::env::var("HEX_CAPSULE_THEME")
+                    && std::env::var("APPA_CAPSULE_THEME")
                         .ok()
                         .is_none_or(|t| t == theme);
                 // One trace per script and variant: the motion is the same
@@ -657,14 +657,14 @@ fn ink_at(now: u64) -> super::ink::Scene {
     super::ink::Scene::at(&snapshot, now, tip)
 }
 
-/// `HEX_CAPSULE_SNAPS=<folder>` writes the ink overlay's moments as stills,
-/// and with `HEX_CAPSULE_FRAMES=1` and `HEX_CAPSULE_MOTION=<folder>` the
+/// `APPA_CAPSULE_SNAPS=<folder>` writes the ink overlay's moments as stills,
+/// and with `APPA_CAPSULE_FRAMES=1` and `APPA_CAPSULE_MOTION=<folder>` the
 /// whole capture as frames in `<folder>/frames/ink-<theme>/`.
 #[test]
 fn ink_overlay_stills_and_frames() {
-    let snaps = std::env::var_os("HEX_CAPSULE_SNAPS").map(std::path::PathBuf::from);
-    let motion = std::env::var_os("HEX_CAPSULE_MOTION")
-        .filter(|_| std::env::var_os("HEX_CAPSULE_FRAMES").is_some())
+    let snaps = std::env::var_os("APPA_CAPSULE_SNAPS").map(std::path::PathBuf::from);
+    let motion = std::env::var_os("APPA_CAPSULE_MOTION")
+        .filter(|_| std::env::var_os("APPA_CAPSULE_FRAMES").is_some())
         .map(std::path::PathBuf::from);
     if snaps.is_none() && motion.is_none() {
         return;
@@ -1138,19 +1138,19 @@ fn a_pick_that_goes_nowhere_brings_the_picker_back() {
     assert_eq!(rt.state.aim().unwrap().mode, Mode::Area);
 }
 
-/// `HEX_CAPSULE_SNAPS=<folder>` writes the picker's stills, light and dark;
-/// `HEX_CAPSULE_MOTION=<folder>` its motion-lint traces in
-/// `<folder>/runs/<script>-<variant>/`, and with `HEX_CAPSULE_FRAMES=1` its
+/// `APPA_CAPSULE_SNAPS=<folder>` writes the picker's stills, light and dark;
+/// `APPA_CAPSULE_MOTION=<folder>` its motion-lint traces in
+/// `<folder>/runs/<script>-<variant>/`, and with `APPA_CAPSULE_FRAMES=1` its
 /// calm frames in `<folder>/frames/<script>-calm-<theme>/`.
 #[test]
 fn picker_stills_and_motion() {
     recording_dim_stills();
-    let snaps = std::env::var_os("HEX_CAPSULE_SNAPS").map(std::path::PathBuf::from);
-    let motion = std::env::var_os("HEX_CAPSULE_MOTION").map(std::path::PathBuf::from);
+    let snaps = std::env::var_os("APPA_CAPSULE_SNAPS").map(std::path::PathBuf::from);
+    let motion = std::env::var_os("APPA_CAPSULE_MOTION").map(std::path::PathBuf::from);
     if snaps.is_none() && motion.is_none() {
         return;
     }
-    let frames = std::env::var_os("HEX_CAPSULE_FRAMES").is_some();
+    let frames = std::env::var_os("APPA_CAPSULE_FRAMES").is_some();
     let gpu = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None).ok();
     let (w, h) = ((DISPLAY[0] * 2.0) as u32, (DISPLAY[1] * 2.0) as u32);
     let mut parts = gpu.as_ref().map(|gpu| {
@@ -1257,13 +1257,13 @@ fn picker_stills_and_motion() {
     std::fs::write(folder.join("onscreen-report.txt"), report.join("\n") + "\n").unwrap();
 }
 
-/// `HEX_CAPSULE_SNAPS=<folder>` also writes the recording dim over the
+/// `APPA_CAPSULE_SNAPS=<folder>` also writes the recording dim over the
 /// picker's desktop, as an area and a window record, light and dark: the
 /// picker's own dim and outline, untinted.
 #[cfg(target_os = "macos")]
 fn recording_dim_stills() {
     use super::recording_dim::{self, DimState};
-    let Some(folder) = std::env::var_os("HEX_CAPSULE_SNAPS").map(std::path::PathBuf::from) else {
+    let Some(folder) = std::env::var_os("APPA_CAPSULE_SNAPS").map(std::path::PathBuf::from) else {
         return;
     };
     let Ok(gpu) = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None) else {

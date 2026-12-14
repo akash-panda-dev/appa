@@ -521,17 +521,17 @@ impl Shrink {
 }
 
 /// Exercises the editor's media reader without opening a window. Requires
-/// the helper built *by this Hex checkout*, not the standalone app's.
+/// the helper built *by this Appa checkout*, not the standalone app's.
 #[cfg(all(test, target_os = "macos"))]
 #[test]
 #[ignore = "run with bash scripts/test-annotation-files.sh --editor-media"]
-fn annotation_packages_open_in_the_editor_with_hexs_own_decoder() {
+fn annotation_packages_open_in_the_editor_with_appas_own_decoder() {
     use scrawl_capture::bundle::{publish, read_manifest};
     use std::fs;
     let tmp = std::env::temp_dir().join(scrawl_capture::pipeline::make_bundle_id());
     fs::create_dir(&tmp).unwrap();
     let old = tmp.join("legacy.scrawl");
-    let new = tmp.join("hex.hexannotation");
+    let new = tmp.join("appa.appaannotation");
     let bytes = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/annotations/marked-v1.json"

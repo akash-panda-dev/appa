@@ -103,7 +103,7 @@ pub(super) fn collect(
                 Some(audio)
             };
             // Starts are refused while the queue is full, so it has room
-            // unless Hex is stopping.
+            // unless Appa is stopping.
             let job = FinishJob {
                 bundle: bundle.clone(),
                 capture,

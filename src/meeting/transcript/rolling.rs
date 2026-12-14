@@ -770,7 +770,8 @@ mod tests {
 
     #[test]
     fn backlog_coalesces_intermediate_snapshots_and_flushes_immediately_when_caught_up() {
-        let dir = std::env::temp_dir().join(format!("hex-rolling-coalesce-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("appa-rolling-coalesce-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 
@@ -1049,7 +1050,7 @@ mod tests {
 
     #[test]
     fn rolling_worker_appends_incrementally_and_rewrites_atomically_on_speaker_rename() {
-        let dir = std::env::temp_dir().join(format!("hex-rolling-reader-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("appa-rolling-reader-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
 
@@ -1179,9 +1180,9 @@ mod tests {
         }
 
         let dir_before =
-            std::env::temp_dir().join(format!("hex-4h-roll-before-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-4h-roll-before-{}", std::process::id()));
         let dir_after =
-            std::env::temp_dir().join(format!("hex-4h-roll-after-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-4h-roll-after-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir_before);
         let _ = fs::remove_dir_all(&dir_after);
         fs::create_dir_all(&dir_before).unwrap();
@@ -1448,7 +1449,7 @@ mod tests {
         };
 
         let dir = std::env::temp_dir().join(format!(
-            "hex-rolling-resilience-{}-{}",
+            "appa-rolling-resilience-{}-{}",
             std::process::id(),
             crate::desktop::events::now_ms()
         ));

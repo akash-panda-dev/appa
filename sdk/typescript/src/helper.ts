@@ -1,18 +1,18 @@
 import { accessSync, constants } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, resolve } from "node:path"
-import { HexError } from "./errors.js"
+import { AppaError } from "./errors.js"
 import type { CreateOptions } from "./types.js"
 
 const require = createRequire(import.meta.url)
 
 const platformPackage = (): string => {
   if (process.platform === "darwin" && process.arch === "arm64") {
-    return "@hex-ai/service-darwin-arm64"
+    return "@appa-ai/service-darwin-arm64"
   }
-  throw new HexError(
+  throw new AppaError(
     "startup-failed",
-    `HEX does not include a helper for ${process.platform}-${process.arch}`,
+    `Appa does not include a helper for ${process.platform}-${process.arch}`,
   )
 }
 
@@ -22,15 +22,15 @@ const packagedExecutable = (): string => {
   try {
     manifest = require.resolve(`${packageName}/package.json`)
   } catch (cause) {
-    throw new HexError("startup-failed", `The included HEX helper package ${packageName} is unavailable`, {
+    throw new AppaError("startup-failed", `The included Appa helper package ${packageName} is unavailable`, {
       cause,
     })
   }
-  const executable = resolve(dirname(manifest), "bin", "hex-service")
+  const executable = resolve(dirname(manifest), "bin", "appa-service")
   try {
     accessSync(executable, constants.X_OK)
   } catch (cause) {
-    throw new HexError("startup-failed", `The included HEX helper is not executable: ${executable}`, {
+    throw new AppaError("startup-failed", `The included Appa helper is not executable: ${executable}`, {
       cause,
     })
   }

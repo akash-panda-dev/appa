@@ -196,13 +196,13 @@ pub(crate) fn resolve_airpods_choice(
     }
     let airpods = target?;
     if let Some(ov) = device_override {
-        if crate::audio::hex_microphone::is_hex_virtual_device_name(ov) {
+        if crate::audio::appa_microphone::is_appa_virtual_device_name(ov) {
             return None;
         }
         return airpods.matches_query(ov).then_some(Selection::InUse);
     }
     let selection = match selected_device
-        .filter(|s| !crate::audio::hex_microphone::is_hex_virtual_device_name(s))
+        .filter(|s| !crate::audio::appa_microphone::is_appa_virtual_device_name(s))
     {
         Some(sel) if airpods.matches_query(sel) => return Some(Selection::InUse),
         Some(sel) if listed_names.iter().any(|n| n == sel) => return None,
@@ -291,7 +291,7 @@ pub(crate) fn idle_target(settings: &AppSettings, device_override: Option<&str>)
     let selected = settings.microphone.as_deref();
     let listed = if device_override.is_none()
         && let Some(sel) = selected
-        && !crate::audio::hex_microphone::is_hex_virtual_device_name(sel)
+        && !crate::audio::appa_microphone::is_appa_virtual_device_name(sel)
         && !target.matches_query(sel)
     {
         cached_listed_input_names()
@@ -329,10 +329,10 @@ pub(crate) fn open_if_wanted(
     if !snap.armed {
         if snap.parked {
             let explicit_override = device_override
-                .filter(|s| !crate::audio::hex_microphone::is_hex_virtual_device_name(s))
+                .filter(|s| !crate::audio::appa_microphone::is_appa_virtual_device_name(s))
                 .is_some_and(|ov| target.matches_query(ov));
             let explicit_selected = selected_device
-                .filter(|s| !crate::audio::hex_microphone::is_hex_virtual_device_name(s))
+                .filter(|s| !crate::audio::appa_microphone::is_appa_virtual_device_name(s))
                 .is_some_and(|sel| target.matches_query(sel));
             if explicit_override {
                 return Some(open_doap_stream(target, Selection::InUse));
@@ -376,7 +376,7 @@ fn open_doap_stream(target: &TargetDevice, selection: Selection) -> Result<Opene
         started.stream,
         started.chunks,
         started.stream_errors,
-        started.hex_microphone,
+        started.appa_microphone,
         target.label.clone(),
         target.address.to_string(),
     );
@@ -496,14 +496,14 @@ mod tests {
             "default_source_hint must not be invoked when gated off or explicitly matched"
         );
 
-        // Hex virtual microphone is never hijacked via `device_override`, and skips `selected_device`.
+        // Appa virtual microphone is never hijacked via `device_override`, and skips `selected_device`.
         assert_eq!(
             resolve_airpods_choice(
                 true,
                 true,
                 true,
                 Some(&pods),
-                Some("Hex Microphone"),
+                Some("Appa Microphone"),
                 None,
                 &listed,
                 || None,
@@ -517,7 +517,7 @@ mod tests {
                 true,
                 Some(&pods),
                 None,
-                Some("Hex Microphone"),
+                Some("Appa Microphone"),
                 &listed,
                 || None,
             ),

@@ -56,7 +56,7 @@ fn transcript_entries_coalesce_into_source_turns_without_hiding_long_pauses() {
 #[test]
 fn final_transcript_replaces_the_rolling_transcript_atomically() {
     let directory = std::env::temp_dir().join(format!(
-        "hex-meeting-transcript-{}-{}",
+        "appa-meeting-transcript-{}-{}",
         std::process::id(),
         now_ms()
     ));
@@ -113,7 +113,7 @@ fn final_transcript_replaces_the_rolling_transcript_atomically() {
 #[test]
 fn reading_a_transcript_ignores_an_in_flight_trailing_write() {
     let path = std::env::temp_dir().join(format!(
-        "hex-transcript-tail-{}-{}.ndjson",
+        "appa-transcript-tail-{}-{}.ndjson",
         std::process::id(),
         now_ms()
     ));
@@ -148,7 +148,7 @@ fn reading_a_transcript_ignores_an_in_flight_trailing_write() {
 #[test]
 fn capture_failures_are_persisted_instead_of_looking_interrupted() {
     let directory = std::env::temp_dir().join(format!(
-        "hex-meeting-failure-{}-{}",
+        "appa-meeting-failure-{}-{}",
         std::process::id(),
         now_ms()
     ));
@@ -211,7 +211,7 @@ fn capture_failures_are_persisted_instead_of_looking_interrupted() {
 #[test]
 fn mid_meeting_capture_loss_proceeds_to_transcription_when_audio_was_recorded() {
     let directory = std::env::temp_dir().join(format!(
-        "hex-meeting-capture-loss-{}-{}",
+        "appa-meeting-capture-loss-{}-{}",
         std::process::id(),
         now_ms()
     ));
@@ -325,7 +325,7 @@ fn abandoned_recording_and_finalization_are_recovered_as_interrupted() {
 #[test]
 fn meeting_lock_reports_liveness_across_file_descriptors() {
     let directory = std::env::temp_dir().join(format!(
-        "hex-meeting-lock-{}-{}",
+        "appa-meeting-lock-{}-{}",
         std::process::id(),
         now_ms()
     ));
@@ -340,7 +340,8 @@ fn meeting_lock_reports_liveness_across_file_descriptors() {
 }
 
 fn finished_meeting(name: &str, title: &str) -> (PathBuf, PathBuf) {
-    let base = std::env::temp_dir().join(format!("hex-{name}-{}-{}", std::process::id(), now_ms()));
+    let base =
+        std::env::temp_dir().join(format!("appa-{name}-{}-{}", std::process::id(), now_ms()));
     let directory = base.join("1760000000000-1");
     fs::create_dir_all(&directory).unwrap();
     let export = base.join("2026-10-15 1418 Meeting.md");
@@ -792,7 +793,7 @@ fn deleting_refuses_a_transcribing_meeting_and_one_still_awaiting_its_final_tran
 
 #[test]
 fn deleting_refuses_ids_that_are_not_one_meeting_folder() {
-    let base = std::env::temp_dir().join(format!("hex-trash-unknown-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("appa-trash-unknown-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     fs::create_dir_all(base.join("1760000000000-1")).unwrap();
     let mut trashed = Vec::new();
@@ -1269,7 +1270,7 @@ fn expiry_moves_only_the_recording_folder_never_the_exported_copies() {
         Ok(())
     })
     .unwrap();
-    // Even Hex's own unedited copies stay: they are the person's files.
+    // Even Appa's own unedited copies stay: they are the person's files.
     assert_eq!(trashed, std::slice::from_ref(&directory));
     assert!(export.exists());
     assert!(notes.exists());
@@ -1277,7 +1278,7 @@ fn expiry_moves_only_the_recording_folder_never_the_exported_copies() {
 }
 
 #[test]
-fn hex_rewriting_its_markdown_keeps_it_hexs_and_a_user_edit_does_not() {
+fn appa_rewriting_its_markdown_keeps_it_appas_and_a_user_edit_does_not() {
     let (base, directory) = finished_meeting("digest", "Meeting — 2:18 PM");
     let mut manifest = read_manifest(&directory).unwrap();
     let export = manifest.export_path.clone().unwrap();
@@ -1342,7 +1343,7 @@ fn a_restarted_stream_is_padded_for_a_short_break() {
 #[test]
 fn writer_fills_a_capture_gap_with_silence_and_records_it() {
     let directory = std::env::temp_dir().join(format!(
-        "hex-meeting-gap-{}-{}",
+        "appa-meeting-gap-{}-{}",
         std::process::id(),
         now_ms()
     ));

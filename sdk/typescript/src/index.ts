@@ -1,4 +1,4 @@
-export { HexError, isHexError, type HexErrorCode } from "./errors.js"
+export { AppaError, isAppaError, type AppaErrorCode } from "./errors.js"
 export { connect, create } from "./host.js"
 export { MODEL_IDS } from "./types.js"
 export type {
@@ -12,8 +12,8 @@ export type {
   DictationPartial,
   DictationStartOptions,
   Health,
-  HexClient,
-  HexHost,
+  AppaClient,
+  AppaHost,
   ListModelsOptions,
   ModelId,
   ModelInfo,

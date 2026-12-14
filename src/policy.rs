@@ -1,5 +1,5 @@
 //! Feature locks an organization sets through managed preferences (macOS
-//! configuration profiles) in the `anomaly.hex` domain: `DisableMeetings`,
+//! configuration profiles) in the `io.github.akashpandadev.appa` domain: `DisableMeetings`,
 //! `DisableAnnotate`, `DisableTransforms`, and `DisableLabs`, plus
 //! `RestrictTransformsToLoopback`, which keeps transformations on but holds
 //! their `fetch` to this computer and runs no programs. Only a value the profile forces counts, so a key a person
@@ -20,10 +20,10 @@ use crate::app_settings::AppSettings;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Lock {
     /// No new meeting recording or meeting processing; existing meetings stay
-    /// readable (`hex meetings`, `hex mcp`).
+    /// readable (`appa meetings`, `appa mcp`).
     Meetings,
     Annotate,
-    /// No transformations at all, built in or from `hex.config.ts`.
+    /// No transformations at all, built in or from `appa.config.ts`.
     Transforms,
     /// Every Labs feature off.
     Labs,
@@ -42,7 +42,7 @@ impl Lock {
         Self::LoopbackTransforms,
     ];
 
-    /// Its key in the `anomaly.hex` managed preferences.
+    /// Its key in the `io.github.akashpandadev.appa` managed preferences.
     pub const fn key(self) -> &'static str {
         match self {
             Self::Meetings => "DisableMeetings",
@@ -142,7 +142,7 @@ impl Policy {
         self.locks(Lock::Labs).then_some(Lock::Labs)
     }
 
-    /// The lock on `hex settings` key `name`, if any.
+    /// The lock on `appa settings` key `name`, if any.
     pub fn setting_lock(self, name: &str) -> Option<Lock> {
         if let Some(feature) = crate::labs::Feature::for_settings_key(name) {
             return self.labs_lock(feature);
@@ -169,7 +169,7 @@ impl Policy {
         if self.locks(Lock::Meetings) {
             settings.meetings.enabled = false;
         }
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         if self.locks(Lock::Annotate) {
             settings.capture.enabled = false;
         }
@@ -189,7 +189,7 @@ impl Policy {
         if self.locks(Lock::Meetings) {
             settings.meetings.enabled = saved.meetings.enabled;
         }
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         if self.locks(Lock::Annotate) {
             settings.capture.enabled = saved.capture.enabled;
         }
@@ -221,7 +221,7 @@ mod platform {
         CFPreferencesAppValueIsForced, CFPreferencesGetAppBooleanValue, CFString,
     };
 
-    const DOMAIN: &str = "anomaly.hex";
+    const DOMAIN: &str = "io.github.akashpandadev.appa";
 
     /// Whether a configuration profile forces `key` to true.
     pub fn forced(key: &str) -> bool {
@@ -381,7 +381,7 @@ mod tests {
                 feature.name()
             );
         }
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         assert!(!loaded.capture.enabled);
 
         let mut written = loaded.clone();
@@ -393,12 +393,12 @@ mod tests {
                 feature.name()
             );
         }
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         assert_eq!(written.capture.enabled, saved.capture.enabled);
     }
 
     /// An organization's DisableAnnotate lock reaches the agent tools lab: the
-    /// card reads managed, `hex labs on` and `hex settings set` refuse, the
+    /// card reads managed, `appa labs on` and `appa settings set` refuse, the
     /// gate reads off, and the saved switch is never rewritten.
     #[test]
     fn the_annotate_lock_holds_agent_tools_off_and_keeps_its_switch_saved() {

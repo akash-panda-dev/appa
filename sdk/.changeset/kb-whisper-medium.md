@@ -1,5 +1,5 @@
 ---
-"@kitlangton/hex": patch
+"appa-sdk": patch
 ---
 
 `ModelId` gains `kb_whisper_medium`, the National Library of Sweden's Whisper medium fine-tune for Swedish.

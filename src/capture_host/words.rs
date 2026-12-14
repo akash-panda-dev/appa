@@ -53,8 +53,8 @@ struct HeardPiece {
 pub(super) struct DictationTranscriber;
 
 impl DictationTranscriber {
-    fn hex(&self) -> HexTranscriber {
-        HexTranscriber {
+    fn appa(&self) -> AppaTranscriber {
+        AppaTranscriber {
             engine: DICTATION_ENGINE
                 .lock()
                 .unwrap_or_else(|error| error.into_inner())
@@ -65,7 +65,7 @@ impl DictationTranscriber {
 
 impl Transcriber for DictationTranscriber {
     fn transcribe(&self, audio: &RecordedAudio) -> anyhow::Result<Option<TranscriptData>> {
-        self.hex().transcribe(audio)
+        self.appa().transcribe(audio)
     }
 
     fn transcribe_wav(
@@ -73,17 +73,17 @@ impl Transcriber for DictationTranscriber {
         wav_path: &Path,
         duration_ms: u64,
     ) -> anyhow::Result<Option<TranscriptData>> {
-        self.hex().transcribe_wav(wav_path, duration_ms)
+        self.appa().transcribe_wav(wav_path, duration_ms)
     }
 }
 
 /// Word-timed transcription on the dictation engine's loaded model. It holds
 /// the engine weakly, so a capture still writing never keeps it alive.
-struct HexTranscriber {
+struct AppaTranscriber {
     engine: Option<Weak<TranscriptionEngine>>,
 }
 
-impl Transcriber for HexTranscriber {
+impl Transcriber for AppaTranscriber {
     /// Word times are milliseconds from `audio.samples[0]`; the engine moves
     /// them onto the capture's clock and builds the segments.
     fn transcribe(&self, audio: &RecordedAudio) -> anyhow::Result<Option<TranscriptData>> {
@@ -165,7 +165,7 @@ fn transcript(
     // A model that gives no word times (GigaAM v3 asks for none) still said
     // the text: `transcribe_pieces` spreads each untimed piece over its own
     // audio, and a clip held in memory is spread over the whole of it, as
-    // `hex` does out of process. Both are estimates, never the model's times.
+    // `appa` does out of process. Both are estimates, never the model's times.
     let (words, estimated) = if !words.is_empty() {
         (corrected_words(words), spread)
     } else if text.trim().is_empty() {
@@ -175,7 +175,7 @@ fn transcript(
         (whole, true)
     };
     TranscriptData {
-        source: "hex".into(),
+        source: "appa".into(),
         model: Some(model_id.as_str().into()),
         text,
         words,
@@ -351,7 +351,7 @@ fn transcribe_words(
 #[cfg(not(target_os = "macos"))]
 fn wait_for_dictation_idle() -> Result<()> {
     if !crate::transcription::engine::wait_for_dictation_transcription(WORD_DICTATION_WAIT) {
-        return Err(eyre!("Hex is quitting"));
+        return Err(eyre!("Appa is quitting"));
     }
     Ok(())
 }
@@ -408,7 +408,7 @@ mod tests {
 
     fn wav(name: &str, samples: &[f32]) -> std::path::PathBuf {
         let path = std::env::temp_dir().join(format!(
-            "hex-capture-words-{name}-{}.wav",
+            "appa-capture-words-{name}-{}.wav",
             std::process::id()
         ));
         let mut writer = hound::WavWriter::create(

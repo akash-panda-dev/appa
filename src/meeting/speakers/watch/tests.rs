@@ -17,7 +17,7 @@ use crate::meeting::transcript::FloorTransitions;
 
 fn folder(name: &str) -> std::path::PathBuf {
     let folder =
-        std::env::temp_dir().join(format!("hex-speaker-watch-{name}-{}", std::process::id()));
+        std::env::temp_dir().join(format!("appa-speaker-watch-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
     folder
@@ -100,14 +100,14 @@ fn the_clock_stops_with_the_recording_or_the_lab() {
 }
 
 #[test]
-fn only_a_call_app_hex_can_read_gets_a_reader() {
+fn only_a_call_app_appa_can_read_gets_a_reader() {
     let slack = readable("com.tinyspeck.slackmacgap").unwrap();
     assert_eq!(slack.bundle_id, "com.tinyspeck.slackmacgap");
     assert_eq!(slack.app, CallApp::Bundle("com.tinyspeck.slackmacgap"));
     for other in [
         "us.zoom.xos",
         "com.google.Chrome",
-        "invalid.hex.no-such-call-app",
+        "invalid.appa.no-such-call-app",
         "",
     ] {
         assert!(readable(other).is_none(), "{other}");

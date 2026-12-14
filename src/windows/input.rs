@@ -179,15 +179,15 @@ impl WindowsHotkey {
     }
 
     /// The chord holds Alt or Windows, whose release Chrome reads as a menu
-    /// tap once Hex swallows the chord's key, so that release is masked.
+    /// tap once Appa swallows the chord's key, so that release is masked.
     fn holds_menu_modifier(&self) -> bool {
         self.alt.is_some() || self.windows.is_some()
     }
 }
 
-/// `dwExtraInfo` on every event Hex injects, so its own hook skips them: a
+/// `dwExtraInfo` on every event Appa injects, so its own hook skips them: a
 /// paste's Ctrl must never press a Ctrl-alone shortcut.
-pub(crate) const HEX_INJECTED: usize = 0x4845_5821;
+pub(crate) const APPA_INJECTED: usize = 0x4845_5821;
 
 /// Unassigned, so pressing it between an Alt or Windows press and release
 /// keeps the menu bar and Start closed, as AutoHotkey and PowerToys do.
@@ -279,7 +279,7 @@ struct CallbackState {
     /// Labs › Model switch shortcut, while the lab is on and it is bound.
     model_switch: Option<WindowsHotkey>,
     model_switch_vk: Option<u32>,
-    /// The model switch key went down while Hex held it; its release is ours.
+    /// The model switch key went down while Appa held it; its release is ours.
     model_switch_down: bool,
     /// Labs › Meeting shortcut, while Meetings and the lab are on and bound.
     meeting: Option<WindowsHotkey>,
@@ -290,10 +290,10 @@ struct CallbackState {
     annotate_trigger_down: bool,
     /// Escape went down to stop Annotate's drawing; its release is ours too.
     drawing_escape_down: bool,
-    /// Toggle mode's cancel shortcut, Hex's only while a recording runs.
+    /// Toggle mode's cancel shortcut, Appa's only while a recording runs.
     cancel: Option<WindowsHotkey>,
     cancel_vk: Option<u32>,
-    /// The cancel key went down while Hex held it; its release is ours too.
+    /// The cancel key went down while Appa held it; its release is ours too.
     cancel_down: bool,
     /// When the capture started, and a cancel press waiting for its second.
     cancel_confirm: crate::dictation::cancel_confirm::CancelConfirm,
@@ -718,7 +718,7 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
         return unsafe { CallNextHookEx(ptr::null_mut(), code, wparam, lparam) };
     }
     let event = unsafe { &*(lparam as *const KBDLLHOOKSTRUCT) };
-    if event.dwExtraInfo == HEX_INJECTED {
+    if event.dwExtraInfo == APPA_INJECTED {
         return unsafe { CallNextHookEx(ptr::null_mut(), code, wparam, lparam) };
     }
     let left_control = LeftControl::of(event.vkCode, event.scanCode);
@@ -763,7 +763,7 @@ fn replay_masked_release(release: &KBDLLHOOKSTRUCT) -> bool {
                 wScan: scan,
                 dwFlags: flags,
                 time: 0,
-                dwExtraInfo: HEX_INJECTED,
+                dwExtraInfo: APPA_INJECTED,
             },
         },
     };
@@ -1014,7 +1014,7 @@ fn process_button(
                 return Handled::own(Disposition::Suppress);
             }
             // Toggle's cancel key discards the recording, and Labs › Cancel
-            // in any mode takes it in every trigger mode. Hex takes it only
+            // in any mode takes it in every trigger mode. Appa takes it only
             // while a capture records, and keeps its repeats and release, so
             // the app in front never acts on it. A held capture matches it by
             // its key alone, as the trigger's modifiers are still down.
@@ -1091,7 +1091,7 @@ fn process_button(
                             .as_ref()
                             .is_some_and(|binding| state.holds(binding))))
             {
-                // Labs › Model switch shortcut: its key is Hex's whatever
+                // Labs › Model switch shortcut: its key is Appa's whatever
                 // records, so a modifier it shares with a modifier-only
                 // dictation never reaches the app as a chord. The swap itself
                 // waits until no capture records.
@@ -1155,7 +1155,7 @@ fn process_button(
                             send_event(state, action, time);
                         }
                     }
-                    // The key is Hex's own only once the shortcut fired: Labs
+                    // The key is Appa's own only once the shortcut fired: Labs
                     // › Share shortcut lets it reach the app, and a bare press
                     // of it without the shortcut's modifiers is the user
                     // typing, which ends a paste continuation.
@@ -1200,7 +1200,7 @@ fn process_button(
                     && state.mask_release
                     && matches!(vk as u16, VK_LMENU | VK_RMENU | VK_MENU | VK_LWIN | VK_RWIN)
                 {
-                    // Only a swallowed key or a modifier-only shortcut Hex
+                    // Only a swallowed key or a modifier-only shortcut Appa
                     // kept arms the mask; Labs › Share shortcut leaves the
                     // latter unarmed, so Alt alone still reaches the app.
                     state.mask_release = false;
@@ -1483,7 +1483,7 @@ mod tests {
     #[test]
     fn a_shared_shortcut_trigger_does_not_end_a_paste_continuation() {
         // Labs › Share shortcut lets the dictation trigger's key reach the
-        // app, and its press is Hex's own key, not typing between dictations.
+        // app, and its press is Appa's own key, not typing between dictations.
         assert!(Handled::PASS.ends_continuation(true, false, 0));
         assert!(!Handled::own(Disposition::Pass).ends_continuation(true, false, 0));
         // A swallowed trigger never reaches the app, so it ends nothing either.
@@ -1491,8 +1491,8 @@ mod tests {
         // A modifier-only trigger's press is part of the shortcut's chord.
         let control = u32::from(VK_LCONTROL);
         assert!(!Handled::PASS.ends_continuation(true, ModifierState::is_modifier(control), 0));
-        // Hex's own synthetic paste or chord carries its marker.
-        assert!(!Handled::PASS.ends_continuation(true, false, HEX_INJECTED));
+        // Appa's own synthetic paste or chord carries its marker.
+        assert!(!Handled::PASS.ends_continuation(true, false, APPA_INJECTED));
     }
 
     /// A key chord, Ctrl+Space, for the tests that drive a trigger key; the
@@ -1591,7 +1591,7 @@ mod tests {
         let ctrl_held = |key: u16| key == VK_LCONTROL;
 
         // Labs › Share shortcut: Ctrl+Space reaches the app in front, and
-        // since Hex's shortcut fired, its press is Hex's key, not typing.
+        // since Appa's shortcut fired, its press is Appa's key, not typing.
         let events = callback_state(ctrl_space(), true);
         let handled = process_button(space, LeftControl::Other, true, 1_000, ctrl_held);
         assert_eq!(handled.disposition, Disposition::Pass);
@@ -1639,7 +1639,7 @@ mod tests {
         assert_ne!(virtual_key("num 1").unwrap(), virtual_key("1").unwrap());
         assert_eq!(HotkeyKey::named("num *").label, "Num *");
         assert_eq!(HotkeyKey::named("scroll lock").label, "Scroll Lock");
-        // Caps Lock, however `hex settings` spells it.
+        // Caps Lock, however `appa settings` spells it.
         for name in ["caps lock", "capslock", "caps_lock", "Caps Lock"] {
             assert_eq!(virtual_key(name).unwrap(), u32::from(VK_CAPITAL), "{name}");
             assert_eq!(HotkeyKey::named(name).label, "Caps Lock");
@@ -2425,7 +2425,7 @@ mod tests {
         assert!(state.is_idle());
     }
 
-    /// Toggle's cancel key is Hex's only while a toggled capture records:
+    /// Toggle's cancel key is Appa's only while a toggled capture records:
     /// held or locked, never idle, and never in Hold mode.
     #[test]
     fn cancel_is_wanted_only_while_a_toggled_capture_records() {
@@ -2511,7 +2511,7 @@ mod tests {
     }
     /// Labs › Model switch shortcut shares a modifier with a modifier-only
     /// dictation (Right Alt holds the capture, Alt+M switches). Pressed while
-    /// that capture records, the switch key is Hex's own and must neither
+    /// that capture records, the switch key is Appa's own and must neither
     /// reach the app nor end the capture; the modifier's release still
     /// finishes it.
     #[test]

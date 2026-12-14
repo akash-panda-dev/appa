@@ -12,8 +12,8 @@ pub struct ScreenshotSettings {
     pub hotkey: HotkeyBinding,
     /// Opens the recording toolbar: Command-Shift-5 by default.
     pub record_hotkey: Option<HotkeyBinding>,
-    /// Where screenshots are saved; `None` is `<Pictures>/Hex`
-    /// (`~/Pictures/Hex` on macOS).
+    /// Where screenshots are saved; `None` is `<Pictures>/Appa`
+    /// (`~/Pictures/Appa` on macOS).
     pub folder: Option<PathBuf>,
     /// A recording keeps one pixel a point, so a Retina display records at
     /// its size in points: a quarter of the pixels.
@@ -88,7 +88,7 @@ impl RecordKind {
         }
     }
 
-    /// The `hex settings` value.
+    /// The `appa settings` value.
     pub const fn id(self) -> &'static str {
         match self {
             Self::Area => "area",
@@ -97,7 +97,7 @@ impl RecordKind {
         }
     }
 
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", appa_capture))]
     pub(crate) const fn flipped(self) -> Self {
         match self {
             Self::Area => Self::Window,
@@ -107,7 +107,7 @@ impl RecordKind {
 
     /// The scope a repeated shortcut steps on to: an area, a window, the
     /// full screen, and round again.
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", appa_capture))]
     pub(crate) const fn next(self) -> Self {
         match self {
             Self::Area => Self::Window,
@@ -116,7 +116,7 @@ impl RecordKind {
         }
     }
 
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", appa_capture))]
     pub(crate) const fn into_mode(self) -> crate::rune_ui::capture_capsule::flow::Mode {
         use crate::rune_ui::capture_capsule::flow::Mode;
         match self {
@@ -126,7 +126,7 @@ impl RecordKind {
         }
     }
 
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", appa_capture))]
     pub(crate) const fn from_mode(
         mode: crate::rune_ui::capture_capsule::flow::Mode,
     ) -> Option<Self> {
@@ -168,7 +168,7 @@ impl MaxResolution {
         }
     }
 
-    /// The `hex settings` value.
+    /// The `appa settings` value.
     pub const fn id(self) -> &'static str {
         match self {
             Self::Original => "original",
@@ -301,7 +301,7 @@ impl ExportSize {
         }
     }
 
-    /// The `hex settings` value.
+    /// The `appa settings` value.
     pub const fn id(self) -> &'static str {
         match self {
             Self::Original => "original",
@@ -320,12 +320,12 @@ impl ExportSize {
     }
 }
 
-/// The frame rates Settings and `hex settings` offer for screen recordings.
+/// The frame rates Settings and `appa settings` offer for screen recordings.
 pub const SCREENSHOT_FRAME_RATES: [u32; 2] = [30, 60];
 
 impl ScreenshotSettings {
     /// The folder screenshots go to: the chosen folder, else
-    /// `<Pictures>/Hex` (`~/Pictures/Hex` on macOS).
+    /// `<Pictures>/Appa` (`~/Pictures/Appa` on macOS).
     pub fn folder(&self) -> PathBuf {
         self.folder
             .clone()
@@ -349,7 +349,7 @@ impl ScreenshotSettings {
     }
 
     /// How a recording's movie is made.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     pub fn movie_size(&self) -> scrawl_capture::capture::MovieSize {
         scrawl_capture::capture::MovieSize {
             one_x: self.scale_to_1x,
@@ -374,7 +374,7 @@ impl AppSettings {
     /// a reset puts Annotate back on its default and the record shortcut may
     /// be saved there, and when the Lab turns on, since with it off Annotate
     /// may take the record shortcut's key.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     pub(crate) fn clear_record_shortcut_sharing_capture(&mut self) {
         let shared = self
             .screenshots
@@ -432,9 +432,9 @@ impl AppSettings {
     /// Whether Labs › Screenshots can record: macOS, the Lab on, and
     /// Annotate on, since a recording is an Annotate capture.
     pub fn screenshot_recording_available(&self) -> bool {
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         let capture = self.capture_on();
-        #[cfg(not(hex_capture))]
+        #[cfg(not(appa_capture))]
         let capture = false;
         cfg!(target_os = "macos") && self.labs.screenshots && capture
     }
@@ -558,7 +558,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", appa_capture))]
     fn unified_captures_annotate_shortcut_is_command_shift_6_unless_its_taken() {
         let mut settings = AppSettings::default();
         settings.labs.screenshots = true;
@@ -619,19 +619,19 @@ mod tests {
         assert_eq!(
             RecordingCodec::ALL.map(|codec| serde_json::to_value(codec).unwrap()),
             ["h264", "hevc"],
-            "the values `hex settings` takes are the saved names"
+            "the values `appa settings` takes are the saved names"
         );
     }
 
     #[test]
-    fn default_folder_resolves_to_pictures_hex_and_custom_folder_overrides() {
+    fn default_folder_resolves_to_pictures_appa_and_custom_folder_overrides() {
         let mut settings = ScreenshotSettings::default();
         assert_eq!(settings.folder, None);
         let default_folder = settings.folder();
         assert_eq!(default_folder, crate::app_paths::screenshots_dir());
         assert_eq!(
             default_folder.file_name().and_then(|n| n.to_str()),
-            Some("Hex")
+            Some("Appa")
         );
         assert_eq!(
             default_folder

@@ -193,7 +193,7 @@ fn tap_description(recorded: &Recorded) -> Retained<CATapDescription> {
                 )
             }
         };
-        description.setName(&NSString::from_str("Hex meeting system audio"));
+        description.setName(&NSString::from_str("Appa meeting system audio"));
         description.setPrivate(true);
         description.setMuteBehavior(CATapMuteBehavior::Unmuted);
         description
@@ -201,7 +201,7 @@ fn tap_description(recorded: &Recorded) -> Retained<CATapDescription> {
 }
 
 fn create_aggregate(tap_uid: &NSString, recorded: &Recorded) -> Result<AudioObjectID> {
-    let name = "Hex Meeting System Audio";
+    let name = "Appa Meeting System Audio";
     match recorded {
         Recorded::Device(device_uid) => {
             let device_uid = NSString::from_str(device_uid);
@@ -232,13 +232,13 @@ fn create_aggregate(tap_uid: &NSString, recorded: &Recorded) -> Result<AudioObje
 fn next_aggregate_uid() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     format!(
-        "anomaly.hex.meeting-tap.{}.{}",
+        "io.github.akashpandadev.appa.meeting-tap.{}.{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     )
 }
 
-/// Hex's own Core Audio process object, so a tap never records Hex's sounds.
+/// Appa's own Core Audio process object, so a tap never records Appa's sounds.
 fn own_process_object() -> Option<AudioObjectID> {
     let pid = std::process::id() as i32;
     let mut object: AudioObjectID = 0;

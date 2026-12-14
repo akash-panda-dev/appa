@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
   <!--
-    Hex's tray mark as a symbolic icon: two nested hexagon outlines around a
+    Appa's tray mark as a symbolic icon: two nested hexagon outlines around a
     solid hexagonal core, drawn in the panel's text color.
 
     Plasma 6 loads this icon name with the panel's own palette and recolors it
@@ -9,7 +9,7 @@
     through that stylesheet. Hosts that do not recolor it show this default,
     chosen like the tray pixmap from the desktop's color-scheme preference.
 
-    X-Hex-Managed=true
+    X-Appa-Managed=true
   -->
   <style id="current-color-scheme" type="text/css">.ColorScheme-Text { color:#ffffff; }</style>
   <path class="ColorScheme-Text" fill="currentColor" fill-rule="evenodd" d="M16 0.319L29.58 8.159L29.58 23.841L16 31.681L2.42 23.841L2.42 8.159ZM16 2.282L27.88 9.141L27.88 22.859L16 29.718L4.12 22.859L4.12 9.141Z"/>

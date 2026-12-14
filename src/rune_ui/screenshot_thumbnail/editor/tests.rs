@@ -229,10 +229,10 @@ fn a_shot_without_a_file_is_offered_a_new_screenshot_name() {
     let file_dialog::Target::Save { filters, file_name } = editor.save_dialog().target else {
         panic!("a save panel");
     };
-    assert!(file_name.starts_with("Hex Screenshot"), "{file_name}");
+    assert!(file_name.starts_with("Appa Screenshot"), "{file_name}");
     #[cfg(target_os = "macos")]
     assert!(
-        file_name.starts_with("Hex Screenshot "),
+        file_name.starts_with("Appa Screenshot "),
         "dated: {file_name}"
     );
     assert!(file_name.ends_with(".png"), "{file_name}");
@@ -242,9 +242,9 @@ fn a_shot_without_a_file_is_offered_a_new_screenshot_name() {
 #[cfg(target_os = "macos")]
 #[test]
 fn the_path_chosen_gets_the_recording() {
-    let folder = std::env::temp_dir().join(format!("hex-editor-save-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("appa-editor-save-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
-    let movie = folder.join("Hex Recording.mp4");
+    let movie = folder.join("Appa Recording.mp4");
     std::fs::write(&movie, b"movie").unwrap();
     let mut recording = clip();
     recording.movie = movie;
@@ -596,7 +596,7 @@ fn an_export_without_marks_is_the_crop_of_the_shot() {
         crop: Some([8.0, 4.0, 32.0, 20.0]),
     };
     let png = export.png().unwrap();
-    let path = std::env::temp_dir().join("hex-editor-export-test.png");
+    let path = std::env::temp_dir().join("appa-editor-export-test.png");
     std::fs::write(&path, &png).unwrap();
     let back = export::decode(&path).unwrap();
     assert_eq!(back.size, [32, 20]);
@@ -770,8 +770,8 @@ fn key(key: Key) -> KeyEvent {
 /// The editor over a 960 × 640 display: a 1440 × 900 shot at 2× with an
 /// arrow, a box, text, and a crop, then with words said over it while a dictation still records, then a tiny
 /// 60 × 30 crop grown to twice its points, against
-/// `tests/golden/screenshot-editor-*.png`. `HEX_UPDATE_GOLDENS=1` rewrites
-/// them and `HEX_GOLDEN_RENDERS` also writes them there. Without a GPU
+/// `tests/golden/screenshot-editor-*.png`. `APPA_UPDATE_GOLDENS=1` rewrites
+/// them and `APPA_GOLDEN_RENDERS` also writes them there. Without a GPU
 /// adapter it skips. Checked on Linux only, like every golden.
 #[test]
 #[cfg_attr(not(target_os = "linux"), ignore = "goldens are checked on Linux")]
@@ -865,14 +865,14 @@ fn editor_goldens() {
     assert!(misses.is_empty(), "{}", misses.join("\n"));
 }
 
-/// `HEX_SCREENSHOT_FRAMES=<folder>` writes the editor opening over a 960 ×
+/// `APPA_SCREENSHOT_FRAMES=<folder>` writes the editor opening over a 960 ×
 /// 640 display, a box and an arrow drawn, words said over it, then
 /// closing, at 60 fps, dark, to
 /// `<folder>/editor/`. Without the variable or a GPU adapter it does
 /// nothing.
 #[test]
 fn editor_frames() {
-    let Some(folder) = std::env::var_os("HEX_SCREENSHOT_FRAMES") else {
+    let Some(folder) = std::env::var_os("APPA_SCREENSHOT_FRAMES") else {
         return;
     };
     let Ok(gpu) = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None) else {
@@ -947,7 +947,7 @@ fn editor_frames() {
     }
 }
 
-/// `HEX_SCREENSHOT_SNAPS=<folder>` writes the editor open on a recording,
+/// `APPA_SCREENSHOT_SNAPS=<folder>` writes the editor open on a recording,
 /// light and dark: its bar's export size and estimate, the same bar while
 /// a 1080p copy is 42% done, while a save to the path the save panel chose
 /// is, and once it's saved.
@@ -955,7 +955,7 @@ fn editor_frames() {
 fn recording_editor_snapshots() {
     use crate::app_settings::ExportSize;
     use crate::rune_ui::offscreen;
-    let Some(folder) = std::env::var_os("HEX_SCREENSHOT_SNAPS") else {
+    let Some(folder) = std::env::var_os("APPA_SCREENSHOT_SNAPS") else {
         return;
     };
     let folder = std::path::PathBuf::from(folder);

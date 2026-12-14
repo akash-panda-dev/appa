@@ -356,7 +356,7 @@ impl Editor {
             if let Some(overlay) = self.overlay.clone() {
                 let generation = self.generation;
                 let spawned = std::thread::Builder::new()
-                    .name("hex-editor-paste".into())
+                    .name("appa-editor-paste".into())
                     .spawn(move || {
                         let decoded = read_macos_clipboard_image();
                         overlay.update(move |s, tx| {
@@ -428,7 +428,7 @@ impl Editor {
         let generation = self.generation;
         let scale = self.scale();
         let spawned = std::thread::Builder::new()
-            .name("hex-editor-drop".into())
+            .name("appa-editor-drop".into())
             .spawn(move || {
                 let decoded: Vec<anyhow::Result<DecodedImage>> =
                     files.iter().map(|p| decode_image_file(p)).collect();
@@ -494,7 +494,7 @@ impl Editor {
         let generation = self.generation;
         let scale = self.scale();
         let spawned = std::thread::Builder::new()
-            .name("hex-editor-image-decode".into())
+            .name("appa-editor-image-decode".into())
             .spawn(move || {
                 let decoded: Vec<anyhow::Result<DecodedImage>> =
                     payloads.iter().map(|b| decode_image_bytes(b)).collect();

@@ -2,7 +2,7 @@
 //! and the requests they make of it.
 //!
 //! The panes never call macOS or Windows APIs. Permissions, the login item,
-//! the meetings store, and the Hex Microphone driver reach them as plain data
+//! the meetings store, and the Appa Microphone driver reach them as plain data
 //! in [`PlatformState`], and every action they take goes out as a
 //! [`PlatformRequest`] through [`PlatformHost`]. Linux scenes and tests feed
 //! preview data and record the requests, so macOS and Windows surfaces render
@@ -11,8 +11,8 @@
 use std::path::PathBuf;
 
 use super::meetings::Meeting;
-use crate::audio::hex_microphone::{
-    DemoPlaybackTrack, DemoSnapshot, DemoSourceKind, HexMicrophoneStatus, TunedFilterConfig,
+use crate::audio::appa_microphone::{
+    AppaMicrophoneStatus, DemoPlaybackTrack, DemoSnapshot, DemoSourceKind, TunedFilterConfig,
 };
 use crate::calendar::{CalendarAccess, CalendarInfo, CallProvider};
 use crate::desktop::login_item::{LoginItemResult, LoginItemStatus};
@@ -48,14 +48,14 @@ pub(super) struct Capabilities {
     pub(super) terminal_paste: bool,
     /// The dictation shortcut can pass through to other apps (Windows).
     pub(super) share_shortcut: bool,
-    /// Hex Microphone is a driver to install (macOS). Elsewhere with the
-    /// Voice Filter, Hex creates it while the filter is on (a PipeWire
+    /// Appa Microphone is a driver to install (macOS). Elsewhere with the
+    /// Voice Filter, Appa creates it while the filter is on (a PipeWire
     /// virtual source on Linux).
-    pub(super) hex_microphone: bool,
+    pub(super) appa_microphone: bool,
     /// The window sees dictation events, so the tour can end with a
     /// practice dictation into its own field.
     pub(super) practice_dictation: bool,
-    /// The Voice Filter pane: Hex Microphone, its tuning, and the try-it
+    /// The Voice Filter pane: Appa Microphone, its tuning, and the try-it
     /// demo (macOS and Linux, in Labs).
     pub(super) fun: bool,
     /// Modifier-only shortcuts can require the left or right key (macOS,
@@ -86,7 +86,7 @@ pub(super) struct Capabilities {
     /// Labs › AirPods direct microphone: direct Linux Bluetooth L2CAP/DoAP
     /// dictation capture without switching A2DP into hands-free call audio.
     pub(super) airpods_direct_capture: bool,
-    /// Hex links its own `hex` onto PATH: General's Control with an agent
+    /// Appa links its own `appa` onto PATH: General's Control with an agent
     /// installs the link and its sheet has a Command-line tool row (macOS).
     pub(super) cli_link: bool,
 }
@@ -102,7 +102,7 @@ impl Capabilities {
         listener_control: true,
         terminal_paste: true,
         share_shortcut: false,
-        hex_microphone: false,
+        appa_microphone: false,
         practice_dictation: true,
         fun: true,
         modifier_sides: false,
@@ -127,7 +127,7 @@ impl Capabilities {
         listener_control: false,
         terminal_paste: false,
         share_shortcut: false,
-        hex_microphone: true,
+        appa_microphone: true,
         practice_dictation: true,
         fun: true,
         modifier_sides: true,
@@ -152,7 +152,7 @@ impl Capabilities {
         listener_control: true,
         terminal_paste: false,
         share_shortcut: true,
-        hex_microphone: false,
+        appa_microphone: false,
         practice_dictation: true,
         fun: false,
         modifier_sides: true,
@@ -251,17 +251,17 @@ pub(super) enum CalendarRequest {
 }
 
 /// What the Scrawl pane shows (the `capture` experiment).
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct ScrawlView {
     /// Screen Recording, which a capture needs to record the screen.
     pub(super) screen_recording: bool,
-    /// Screen Recording is on in System Settings, but this Hex can't use it
+    /// Screen Recording is on in System Settings, but this Appa can't use it
     /// until it restarts.
     pub(super) screen_needs_restart: bool,
     /// Scrawl's own app runs, so it owns the capture shortcut.
     pub(super) scrawl_running: bool,
-    /// Use Hex for annotations was pressed and Scrawl has not quit yet.
+    /// Use Appa for annotations was pressed and Scrawl has not quit yet.
     pub(super) quitting_scrawl: bool,
     /// A captures folder that could not be revealed or chosen.
     pub(super) folder_error: Option<String>,
@@ -269,7 +269,7 @@ pub(super) struct ScrawlView {
     pub(super) enable_error: Option<String>,
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 impl ScrawlView {
     /// Screen Recording allowed and Scrawl not running.
     pub(super) fn preview() -> Self {
@@ -281,13 +281,13 @@ impl ScrawlView {
 }
 
 /// What the Scrawl pane asks the host for.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ScrawlRequest {
     /// Read Screen Recording and Scrawl's app again now (the pane opened
     /// or the window became key), not at the next once-a-second refresh.
     Refresh,
-    /// Use Hex for annotations: ask Scrawl's own app to quit. Nothing else
+    /// Use Appa for annotations: ask Scrawl's own app to quit. Nothing else
     /// ever quits it.
     QuitScrawl,
     RevealFolder,
@@ -314,7 +314,7 @@ pub(super) struct PlatformState {
     /// so their row offers `"Still grey? Fix it"`.
     pub(super) permissions_stale: Vec<PermissionKind>,
     /// Untrusted permissions whose row is visible right now, so the native
-    /// host clears retired Hex bundle IDs' stale TCC rows once in the
+    /// host clears retired Appa bundle IDs' stale TCC rows once in the
     /// background.
     pub(super) permissions_shown: Vec<PermissionKind>,
     /// Screen & System Audio Recording, for meetings.
@@ -327,14 +327,14 @@ pub(super) struct PlatformState {
     /// the login item, so the switch moves at once. Memory only: macOS's
     /// answer replaces it.
     pub(super) login_item_requested: Option<bool>,
-    pub(super) hex_microphone: Option<HexMicrophoneStatus>,
+    pub(super) appa_microphone: Option<AppaMicrophoneStatus>,
     /// A meeting folder that could not be revealed or chosen.
     pub(super) meeting_folder_error: Option<String>,
     /// The Calendar card's access, calendars, and next meetings.
     pub(super) calendar: CalendarView,
-    /// The tour's relaunch failed; the person must reopen Hex.
+    /// The tour's relaunch failed; the person must reopen Appa.
     pub(super) relaunch_failed: bool,
-    /// The desktop's paste permission where Hex pastes through the
+    /// The desktop's paste permission where Appa pastes through the
     /// RemoteDesktop portal (GNOME and KDE on Wayland); `None` elsewhere.
     pub(super) paste: Option<super::paste_access::PasteAccess>,
     /// A Wayland desktop without data-control (GNOME): a paste can't put
@@ -358,23 +358,23 @@ pub(super) struct PlatformState {
     /// (`permission_guide::list_name`); the permission rows use that name.
     pub(super) accessibility_renamed: bool,
     /// Whether System Settings takes a tile dragged into the Accessibility
-    /// list (`permission_guide::drag_supported`); macOS 27.3 adds Hex with +
+    /// list (`permission_guide::drag_supported`); macOS 27.3 adds Appa with +
     /// instead, so no copy asks for a drag there.
     pub(super) accessibility_drag_supported: bool,
     /// Whether macOS 27.3 split Accessibility from System & App Protection
     /// Override (`permission_guide::split_accessibility`). There posting key
     /// events is its own grant, and the post-event preflight can stay false
-    /// after a grant until Hex restarts, so a stale row offers a restart
+    /// after a grant until Appa restarts, so a stale row offers a restart
     /// rather than a TCC reset that would drop the grant.
     pub(super) accessibility_split: bool,
     /// Whether that one restart was already used (`onboarding::
     /// post_event_restart_recorded`). A row that still reads stale then takes
     /// the reset flow, so a grant that never lands cannot restart forever.
     pub(super) accessibility_restart_done: bool,
-    /// The Hex Microphone's live filter tuning
-    /// (`hex_microphone::current_tuned_config`).
+    /// The Appa Microphone's live filter tuning
+    /// (`appa_microphone::current_tuned_config`).
     pub(super) tuning: TunedFilterConfig,
-    /// The Voice Filter pane's try-it demo (`hex_microphone::demo_snapshot`); `None`
+    /// The Voice Filter pane's try-it demo (`appa_microphone::demo_snapshot`); `None`
     /// until the host has one. Refresh it every frame while it records or
     /// plays (`DemoSnapshot::is_recording`, `playing`).
     pub(super) demo: Option<DemoSnapshot>,
@@ -386,7 +386,7 @@ pub(super) struct PlatformState {
     pub(super) activity_log: Option<std::path::PathBuf>,
     /// The Scrawl pane, while the `capture` experiment is on; `None` hides
     /// it.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     pub(super) scrawl: Option<ScrawlView>,
 }
 
@@ -410,7 +410,7 @@ pub(super) struct HudLab {
     pub(super) hold: bool,
 }
 
-/// The Voice Filter pane's demo controls (`hex_microphone`'s demo functions).
+/// The Voice Filter pane's demo controls (`appa_microphone`'s demo functions).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DemoRequest {
     /// `start_demo_recording` (five seconds of the microphone).
@@ -449,7 +449,7 @@ impl PlatformState {
             login_item_checking: false,
             login_item_error: None,
             login_item_requested: None,
-            hex_microphone: None,
+            appa_microphone: None,
             meeting_folder_error: None,
             calendar: CalendarView::default(),
             relaunch_failed: false,
@@ -467,7 +467,7 @@ impl PlatformState {
             demo: None,
             hud: HudLab::default(),
             activity_log: None,
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             scrawl: None,
         }
     }
@@ -567,7 +567,7 @@ impl PlatformState {
         self.permissions_stale.retain(|entry| *entry != kind);
     }
 
-    /// Whether a stale row should offer Restart Hex rather than resetting TCC:
+    /// Whether a stale row should offer Restart Appa rather than resetting TCC:
     /// macOS 27.3's post-event preflight keeps its launch-time answer, so a
     /// reset there would drop a grant that may already be on. One restart is
     /// offered per pending grant; a row stale after it takes the reset flow.
@@ -586,7 +586,7 @@ impl PlatformState {
         if permitted {
             PermissionControl::Allowed
         } else if self.stale(kind) && self.restart_on_stale(kind) {
-            // macOS 27.3: the post-event preflight reads stale until Hex
+            // macOS 27.3: the post-event preflight reads stale until Appa
             // restarts, so resetting TCC would drop a grant that is already on.
             PermissionControl::Restart
         } else if self.stale(kind) {
@@ -615,8 +615,8 @@ impl PlatformState {
         if caps.fun {
             // Fixed, so the scenes' goldens don't change with the crate version.
             let version = "0.0.0".to_string();
-            let driver = caps.hex_microphone;
-            state.hex_microphone = Some(HexMicrophoneStatus {
+            let driver = caps.appa_microphone;
+            state.appa_microphone = Some(AppaMicrophoneStatus {
                 driver_bundle_installed: driver,
                 driver_loaded: true,
                 installed_version: driver.then(|| version.clone()),
@@ -628,7 +628,7 @@ impl PlatformState {
                 } else {
                     Vec::new()
                 },
-                action_state: crate::audio::hex_microphone::DriverActionState::Idle,
+                action_state: crate::audio::appa_microphone::DriverActionState::Idle,
             });
             state.demo = Some(super::fun::preview_demo(false, None));
         }
@@ -650,7 +650,7 @@ pub(super) enum MeetingRequest {
         id: String,
         entries: Vec<crate::meeting::TranscriptEntryKey>,
     },
-    /// Leave Hex's microphone out of the recording under way, or put it back
+    /// Leave Appa's microphone out of the recording under way, or put it back
     /// (macOS; Labs › Mute the microphone while recording).
     SetMicrophoneMuted(bool),
     Rename {
@@ -679,17 +679,17 @@ pub(super) enum PlatformRequest {
     SetLaunchAtLogin(bool),
     OpenLoginItemSettings,
     RefreshLoginItem,
-    InstallHexMicrophone,
-    UninstallHexMicrophone,
+    InstallAppaMicrophone,
+    UninstallAppaMicrophone,
     Meeting(MeetingRequest),
     Calendar(CalendarRequest),
-    /// Quit and reopen Hex so macOS applies new permissions.
+    /// Quit and reopen Appa so macOS applies new permissions.
     Relaunch,
-    /// Apply this tuning to the live Hex Microphone filter
-    /// (`hex_microphone::update_tuned_config`). The pane has already saved
+    /// Apply this tuning to the live Appa Microphone filter
+    /// (`appa_microphone::update_tuned_config`). The pane has already saved
     /// the mode, comfort noise, and strength in `settings.json`.
     SetTuning(TunedFilterConfig),
-    HexMicrophoneDemo(DemoRequest),
+    AppaMicrophoneDemo(DemoRequest),
     /// Show this on the dictation indicator: `DictationIndicatorEvent::
     /// ConfigureDotScope` with the tuning, then `Reset` and the
     /// demonstrated state.
@@ -702,19 +702,19 @@ pub(super) enum PlatformRequest {
     /// Save Dot scope's tuning as `dot-scope.json`, which the HUD loads at
     /// launch.
     SaveDotScope(crate::rune_hud::dot_scope::Tuning),
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     Scrawl(ScrawlRequest),
 }
 
-/// Performs a Voice Filter request on the Hex Microphone in this process.
+/// Performs a Voice Filter request on the Appa Microphone in this process.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) fn voice_filter_request(request: PlatformRequest) {
-    use crate::audio::hex_microphone as mic;
+    use crate::audio::appa_microphone as mic;
     match request {
-        PlatformRequest::InstallHexMicrophone => mic::install_driver_async(),
-        PlatformRequest::UninstallHexMicrophone => mic::uninstall_driver_async(),
+        PlatformRequest::InstallAppaMicrophone => mic::install_driver_async(),
+        PlatformRequest::UninstallAppaMicrophone => mic::uninstall_driver_async(),
         PlatformRequest::SetTuning(tuning) => mic::update_tuned_config(|current| *current = tuning),
-        PlatformRequest::HexMicrophoneDemo(request) => match request {
+        PlatformRequest::AppaMicrophoneDemo(request) => match request {
             DemoRequest::Record => mic::start_demo_recording(),
             DemoRequest::StopRecording => mic::stop_demo_recording(),
             DemoRequest::SelectSource(source) => mic::select_demo_source(source),
@@ -725,15 +725,15 @@ pub(super) fn voice_filter_request(request: PlatformRequest) {
     }
 }
 
-/// The Voice Filter pane's state from the Hex Microphone in this process:
+/// The Voice Filter pane's state from the Appa Microphone in this process:
 /// the demo every frame while it records or plays, and, when `refresh`, the
-/// tuning and Hex Microphone's status. Nothing decodes or renders while the
+/// tuning and Appa Microphone's status. Nothing decodes or renders while the
 /// Voice Filter is off.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) fn poll_voice_filter(state: &mut PlatformState, refresh: bool) -> bool {
-    use crate::audio::hex_microphone as mic;
+    use crate::audio::appa_microphone as mic;
     let mut changed = false;
-    let on = crate::app_settings::hex_microphone_enabled();
+    let on = crate::app_settings::appa_microphone_enabled();
     if on
         && (state.demo.is_none()
             || mic::demo_is_busy()
@@ -755,8 +755,8 @@ pub(super) fn poll_voice_filter(state: &mut PlatformState, refresh: bool) -> boo
         // A stable build has no filter, but an installed driver still needs
         // its Uninstall.
         let status = (on || mic::driver_bundle_installed()).then(mic::status);
-        if state.hex_microphone != status {
-            state.hex_microphone = status;
+        if state.appa_microphone != status {
+            state.appa_microphone = status;
             changed = true;
         }
     }
@@ -837,7 +837,7 @@ impl PlatformHost {
     pub(super) fn poll(&mut self, state: &mut PlatformState) -> bool {
         match self {
             Self::Native(host) => host.poll(state),
-            // Hex Microphone's status is a few atomics on Linux, so it
+            // Appa Microphone's status is a few atomics on Linux, so it
             // refreshes every frame.
             #[cfg(target_os = "linux")]
             Self::Local(_) => scrawl_poll(state) | poll_voice_filter(state, true),
@@ -961,7 +961,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
         Difference::Pending("a macOS event tap could pass the shortcut through too"),
     ),
     (
-        "hex_microphone",
+        "appa_microphone",
         Difference::OsPattern(
             "only macOS installs a driver; Linux creates a PipeWire source while the filter is on",
         ),
@@ -1019,7 +1019,7 @@ const DIFFERENCES: &[(&str, Difference)] = &[
     (
         "cli_link",
         Difference::OsPattern(
-            "hex stays inside Hex.app on macOS; the Linux and Windows installers put it on PATH",
+            "appa stays inside Appa.app on macOS; the Linux and Windows installers put it on PATH",
         ),
     ),
 ];
@@ -1038,7 +1038,7 @@ impl Capabilities {
             listener_control,
             terminal_paste,
             share_shortcut,
-            hex_microphone,
+            appa_microphone,
             practice_dictation,
             fun,
             modifier_sides,
@@ -1061,7 +1061,7 @@ impl Capabilities {
             ("listener_control", listener_control),
             ("terminal_paste", terminal_paste),
             ("share_shortcut", share_shortcut),
-            ("hex_microphone", hex_microphone),
+            ("appa_microphone", appa_microphone),
             ("practice_dictation", practice_dictation),
             ("fun", fun),
             ("modifier_sides", modifier_sides),
@@ -1078,8 +1078,8 @@ impl Capabilities {
     }
 }
 
-/// What this OS's Hex can do, by capability name, for `hex status` and the
-/// settings `hex settings` can change here.
+/// What this OS's Appa can do, by capability name, for `appa status` and the
+/// settings `appa settings` can change here.
 pub(crate) fn capabilities() -> std::collections::BTreeMap<String, bool> {
     Capabilities::current()
         .fields()
@@ -1088,7 +1088,7 @@ pub(crate) fn capabilities() -> std::collections::BTreeMap<String, bool> {
         .collect()
 }
 
-/// Whether this OS's Hex has the capability `name` ([`capabilities`]).
+/// Whether this OS's Appa has the capability `name` ([`capabilities`]).
 pub(crate) fn capability(name: &str) -> bool {
     Capabilities::current()
         .fields()

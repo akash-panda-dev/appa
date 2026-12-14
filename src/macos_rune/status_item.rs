@@ -57,7 +57,7 @@ pub enum StatusItemAction {
     /// leaves or returns.
     ToggleMeetingMicrophoneMute,
     CopyLastMeetingTranscript,
-    /// Pause Hex, or Resume Hex while shortcuts are suspended (Labs › Pause
+    /// Pause Appa, or Resume Appa while shortcuts are suspended (Labs › Pause
     /// from menu bar).
     TogglePause,
     /// Start or stop an annotation (Annotate on and Scrawl.app not owning it).
@@ -148,7 +148,7 @@ objc2::define_class!(
         /// corner, at once (it's safe from any thread).
         #[unsafe(method(restoreCapture:))]
         fn restore_capture(&self, _sender: &AnyObject) {
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             crate::screenshots::restore_last();
         }
 
@@ -250,7 +250,7 @@ objc2::define_class!(
             let _ = self.ivars().actions.try_send(StatusItemAction::StopMeeting);
         }
 
-        /// Labs › Mute the microphone while recording: Hex's microphone leaves
+        /// Labs › Mute the microphone while recording: Appa's microphone leaves
         /// the recording while the call's audio keeps it.
         #[unsafe(method(muteMeeting:))]
         fn mute_meeting(&self, _sender: &AnyObject) {
@@ -328,7 +328,7 @@ enum Row {
     /// Labs › Dictate from menu bar: hidden until the menu opens with it on.
     Dictate,
     /// Labs › Pause from menu bar: hidden until the menu opens with it on.
-    PauseHex,
+    PauseAppa,
     /// Annotate (or Stop Annotating while recording), shown while Annotate is
     /// on and Scrawl.app is not owning it.
     Annotate,
@@ -370,7 +370,7 @@ const ROWS: [Row; 27] = [
     Row::RecordMeeting,
     Row::MeetingSeparator,
     Row::Dictate,
-    Row::PauseHex,
+    Row::PauseAppa,
     Row::Annotate,
     Row::PasteLast,
     Row::CopyLastDictationAudio,
@@ -400,11 +400,11 @@ impl Row {
             Row::CopySection => label("Copy Section", tr("Copy section")),
             Row::RecordMeeting => label("Record Meeting", tr("Record meeting")),
             Row::Dictate => dictate::title(false),
-            Row::PauseHex => pause_title(false),
+            Row::PauseAppa => pause_title(false),
             Row::Annotate => annotate_title(false),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Row::PasteLast => label("Paste Last", tr("Paste last")),
-            #[cfg(not(hex_capture))]
+            #[cfg(not(appa_capture))]
             Row::PasteLast => label("Paste Last Dictation", tr("Paste last dictation")),
             Row::CopyLastDictationAudio => {
                 label("Copy Last Dictation Audio", tr("Copy last dictation audio"))
@@ -432,7 +432,7 @@ impl Row {
                 | Row::MeetingStatus
                 | Row::MuteMeeting
                 | Row::Dictate
-                | Row::PauseHex
+                | Row::PauseAppa
                 | Row::Annotate
         )
     }
@@ -445,7 +445,7 @@ impl Row {
             Row::MuteMeeting => sel!(muteMeeting:),
             Row::RecordMeeting => sel!(startMeeting:),
             Row::Dictate => sel!(toggleDictation:),
-            Row::PauseHex => sel!(togglePause:),
+            Row::PauseAppa => sel!(togglePause:),
             Row::Annotate => sel!(toggleAnnotate:),
             Row::PasteLast => sel!(pasteLast:),
             Row::CopyLastDictationAudio => sel!(copyLastDictationAudio:),
@@ -490,7 +490,7 @@ impl Row {
                 | Row::RecordMeeting
                 | Row::MeetingSeparator
                 | Row::Dictate
-                | Row::PauseHex
+                | Row::PauseAppa
                 | Row::Annotate
                 | Row::CopyLastDictationAudio
                 | Row::CopyRecentDictation
@@ -635,7 +635,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
         MainThreadMarker::new().ok_or_else(|| eyre!("status item requires the main thread"))?;
     let (actions, receiver) = sync_channel(8);
     let target = StatusItemTarget::new(actions, mtm);
-    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Hex"));
+    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Appa"));
     let meeting_sections_menu =
         NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Copy Section"));
     let recent_menu = NSMenu::initWithTitle(
@@ -739,8 +739,8 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
     let button = item
         .button(mtm)
         .ok_or_else(|| eyre!("status item button is unavailable"))?;
-    let symbol = status_bar_icon(IDLE_ICON_PNG, "Hex")?;
-    let recording_symbol = status_bar_icon(RECORDING_ICON_PNG, "Hex is recording a meeting")?;
+    let symbol = status_bar_icon(IDLE_ICON_PNG, "Appa")?;
+    let recording_symbol = status_bar_icon(RECORDING_ICON_PNG, "Appa is recording a meeting")?;
     button.setImage(Some(&symbol));
     button.setImagePosition(NSCellImagePosition::ImageLeading);
     // SAFETY: the target answers `menuNeedsUpdate:` and outlives the menu's
@@ -775,7 +775,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
             paste_last: row(Row::PasteLast),
             paste_last_key: RefCell::new(None),
             copy_last_dictation_audio: row(Row::CopyLastDictationAudio),
-            pause: row(Row::PauseHex),
+            pause: row(Row::PauseAppa),
             pause_state: RefCell::new((None, pause_title(false))),
             recent: row(Row::CopyRecentDictation),
             recent_menu,
@@ -805,7 +805,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
 fn status_bar_icon(png: &[u8], accessibility_description: &str) -> Result<Retained<NSImage>> {
     let data = NSData::with_bytes(png);
     let image = NSImage::initWithData(NSImage::alloc(), &data)
-        .ok_or_else(|| eyre!("could not decode Hex status item icon"))?;
+        .ok_or_else(|| eyre!("could not decode Appa status item icon"))?;
     image.setSize(NSSize::new(STATUS_ICON_POINTS, STATUS_ICON_POINTS));
     image.setTemplate(true);
     image.setAccessibilityDescription(Some(&NSString::from_str(accessibility_description)));
@@ -960,7 +960,7 @@ fn meeting_menu(state: &crate::meeting::watcher::MeetingMenuState, enabled: bool
             let mut status = format!("{} · {} · {elapsed}", tr("Recording"), menu_title(title));
             // Labs › Mute the microphone while recording says so in place of
             // the silence warning, which the microphone's own track no longer
-            // shows while Hex leaves it out.
+            // shows while Appa leaves it out.
             let muted = crate::meeting::microphone_muted();
             if muted {
                 status.push_str(" · ");
@@ -1021,13 +1021,13 @@ fn mute_title() -> String {
     }
 }
 
-/// Labs › Pause from menu bar's row: Pause Hex while shortcuts run, Resume
-/// Hex while they are paused or a resume waits for a neutral keyboard.
+/// Labs › Pause from menu bar's row: Pause Appa while shortcuts run, Resume
+/// Appa while they are paused or a resume waits for a neutral keyboard.
 fn pause_title(suspended: bool) -> String {
     if suspended {
-        tr("Resume Hex").into()
+        tr("Resume Appa").into()
     } else {
-        tr("Pause Hex").into()
+        tr("Pause Appa").into()
     }
 }
 
@@ -1047,10 +1047,10 @@ struct AnnotateMenu {
 }
 
 fn annotate_menu(settings: &AppSettings, scrawl_running: bool, recording: bool) -> AnnotateMenu {
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     let shown = !crate::policy::Policy::current().locks(crate::policy::Lock::Annotate)
         && (recording || (settings.capture.enabled && !scrawl_running));
-    #[cfg(not(hex_capture))]
+    #[cfg(not(appa_capture))]
     let shown = {
         let _ = (settings, scrawl_running, recording);
         false
@@ -1236,10 +1236,10 @@ fn hide_upcoming(controller: &StatusItemController) {
     controller.upcoming_meetings.borrow_mut().clear();
 }
 
-/// Shows Pause Hex while Labs › Pause from menu bar is on, reads Resume Hex
+/// Shows Pause Appa while Labs › Pause from menu bar is on, reads Resume Appa
 /// while shortcuts are suspended, and resumes at once if the lab turned off
 /// under a pause. The title follows the pause state itself, so it reads
-/// Resume Hex while a resume waits for a neutral keyboard too.
+/// Resume Appa while a resume waits for a neutral keyboard too.
 pub fn update_pause() {
     let on = crate::labs::pause_menu();
     if !on && crate::shortcut_pause::suspended() {
@@ -1263,12 +1263,12 @@ pub fn update_pause() {
     });
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 fn restore_capture_enabled() -> bool {
     crate::screenshots::can_restore()
 }
 
-#[cfg(not(hex_capture))]
+#[cfg(not(appa_capture))]
 fn restore_capture_enabled() -> bool {
     false
 }
@@ -1284,12 +1284,12 @@ fn apply_key_equivalent(item: &NSMenuItem, key: Option<&KeyEquivalent>) {
 /// Shows Annotate (or Stop Annotating while recording) with its shortcut
 /// while Annotate is on and Scrawl.app is not owning it.
 pub fn update_annotate(settings: &AppSettings) {
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     let (scrawl_running, recording) = (
         crate::capture_host::scrawl_running(),
         crate::capture_host::snapshot().recording.is_some(),
     );
-    #[cfg(not(hex_capture))]
+    #[cfg(not(appa_capture))]
     let (scrawl_running, recording) = (false, false);
     let menu = annotate_menu(settings, scrawl_running, recording);
     STATUS_ITEM.with(|c| {
@@ -1533,7 +1533,7 @@ mod tests {
                 "Record Meeting".into(),
                 "—".into(),
                 "Start Dictation".into(),
-                "Pause Hex".into(),
+                "Pause Appa".into(),
                 "Annotate".into(),
                 "Paste Last".into(),
                 "Copy Last Dictation Audio".into(),
@@ -1592,7 +1592,7 @@ mod tests {
         assert_eq!(menu_key("F99"), None);
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     #[test]
     fn annotate_menu_shows_shortcut_when_enabled_and_hides_for_scrawl() {
         let mut settings = AppSettings::default();
@@ -1660,12 +1660,12 @@ mod tests {
     #[test]
     fn the_pause_row_reads_pause_or_resume() {
         // Suspended covers a pause and the resume that waits for a neutral
-        // keyboard, so the row never says Pause Hex while keys are inert.
-        assert_eq!(pause_title(false), "Pause Hex");
-        assert_eq!(pause_title(true), "Resume Hex");
-        assert_eq!(Row::PauseHex.title().as_deref(), Some("Pause Hex"));
-        assert!(Row::PauseHex.action().is_some());
-        assert!(Row::PauseHex.starts_hidden());
+        // keyboard, so the row never says Pause Appa while keys are inert.
+        assert_eq!(pause_title(false), "Pause Appa");
+        assert_eq!(pause_title(true), "Resume Appa");
+        assert_eq!(Row::PauseAppa.title().as_deref(), Some("Pause Appa"));
+        assert!(Row::PauseAppa.action().is_some());
+        assert!(Row::PauseAppa.starts_hidden());
     }
 
     #[test]
@@ -1736,8 +1736,8 @@ mod tests {
     #[test]
     fn status_bar_icons_load_as_18pt_retina_templates() {
         for (png, description) in [
-            (IDLE_ICON_PNG, "Hex"),
-            (RECORDING_ICON_PNG, "Hex is recording a meeting"),
+            (IDLE_ICON_PNG, "Appa"),
+            (RECORDING_ICON_PNG, "Appa is recording a meeting"),
         ] {
             let icon = status_bar_icon(png, description).unwrap();
             assert!(icon.isTemplate());

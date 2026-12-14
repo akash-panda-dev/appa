@@ -554,7 +554,7 @@ mod tests {
 
         let mut sun: libc::sockaddr_un = unsafe { std::mem::zeroed() };
         sun.sun_family = libc::AF_UNIX as libc::sa_family_t;
-        let name = format!("hex_l2cap_test_{}", std::process::id());
+        let name = format!("appa_l2cap_test_{}", std::process::id());
         for (i, b) in name.bytes().enumerate() {
             sun.sun_path[1 + i] = b as libc::c_char;
         }

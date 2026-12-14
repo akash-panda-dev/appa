@@ -1,4 +1,4 @@
-//! The keys the capsule takes from Hex's tap or the Windows keyboard hook,
+//! The keys the capsule takes from Appa's tap or the Windows keyboard hook,
 //! which of them each of its states takes, and the grab that holds them.
 
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};

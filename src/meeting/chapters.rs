@@ -1,4 +1,4 @@
-//! Meeting chapters by topic. Earlier builds of Hex wrote them with Apple
+//! Meeting chapters by topic. Earlier builds of Appa wrote them with Apple
 //! Intelligence or OpenCode while a meeting recorded; nothing writes new
 //! ones now. Chapters already in a manifest still extend the shown title
 //! and give the menu bar's Copy Section.

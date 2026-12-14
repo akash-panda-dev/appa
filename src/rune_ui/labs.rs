@@ -12,7 +12,7 @@ mod group;
 #[cfg(target_os = "macos")]
 mod hud_height;
 mod keys;
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", appa_capture))]
 pub(super) mod screenshots;
 mod signature;
 mod stop_phrase;
@@ -36,7 +36,7 @@ use crate::labs::{Feature, Group};
 use keys::row_key;
 
 pub(super) static LABS_ICON: Icon = Icon {
-    name: "hex-labs",
+    name: "appa-labs",
     view: 16.0,
     body: r#"<path d="M6.25 2.5h3.5M6.75 2.5v4L3.2 12.3a.8.8 0 0 0 .7 1.2h8.2a.8.8 0 0 0 .7-1.2L9.25 6.5v-4M4.8 10h6.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
@@ -50,9 +50,9 @@ pub(super) fn main_panes(ui: &Ui) -> Vec<Pane> {
         panes.push(Pane::Modes);
     }
     panes.push(Pane::History);
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     let optional = [Pane::Meetings, Pane::Annotate, Pane::VoiceFilter];
-    #[cfg(not(hex_capture))]
+    #[cfg(not(appa_capture))]
     let optional = [Pane::Meetings, Pane::VoiceFilter];
     panes.extend(optional.into_iter().filter(|pane| pane.shown(ui)));
     panes
@@ -67,16 +67,16 @@ pub(super) fn order(ui: &Ui) -> Vec<Pane> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Lab {
     Feature(Feature),
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     Annotate,
 }
 
 impl Lab {
-    /// Its stable id, in `hex://labs/<id>`.
+    /// Its stable id, in `appa://labs/<id>`.
     pub(super) fn id(self) -> &'static str {
         match self {
             Self::Feature(feature) => feature.name(),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Self::Annotate => "annotate",
         }
     }
@@ -85,7 +85,7 @@ impl Lab {
     fn added(self) -> u32 {
         match self {
             Self::Feature(feature) => feature.added(),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Self::Annotate => 0,
         }
     }
@@ -96,7 +96,7 @@ impl Lab {
                 .iter()
                 .position(|known| *known == feature)
                 .unwrap_or(0),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Self::Annotate => 0,
         }
     }
@@ -104,7 +104,7 @@ impl Lab {
     fn audience(self) -> crate::labs::Audience {
         match self {
             Self::Feature(feature) => feature.audience(),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Self::Annotate => crate::labs::Audience::Everyone,
         }
     }
@@ -144,7 +144,7 @@ pub(super) struct Store {
     /// before release saves it.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(super) hud_gap: Option<u16>,
-    /// The lab a `hex://labs/<feature>` link named and when, so its card
+    /// The lab a `appa://labs/<feature>` link named and when, so its card
     /// shows a focus border for [`FLASH`].
     pub(super) flash: Option<(&'static str, std::time::Instant)>,
 }
@@ -354,7 +354,7 @@ fn rebase_field(field: &mut TextEdit, before: &str, after: &str) {
     }
 }
 
-/// What a `hex://labs` link asks the store to show.
+/// What a `appa://labs` link asks the store to show.
 #[cfg_attr(
     not(any(target_os = "macos", all(test, target_os = "linux"))),
     allow(dead_code)
@@ -408,7 +408,7 @@ pub(super) fn reveal(ui: &mut Ui, link: &LabsLink, tx: &mut Tx) {
             tx.scroll_into_view(format!("lab-card-{id}"));
             tx.wake_after(FLASH);
         }
-        None => tracing::warn!(feature = %id, "a Labs link named no feature this Hex has"),
+        None => tracing::warn!(feature = %id, "a Labs link named no feature this Appa has"),
     }
 }
 
@@ -444,7 +444,7 @@ struct Row {
     /// typing card explaining this desktop has no input method it can use).
     note: Option<String>,
     on: bool,
-    /// Can't be switched: on while an installed Hex Microphone driver or
+    /// Can't be switched: on while an installed Appa Microphone driver or
     /// the dictation model needs it, off under an organization's lock, or off
     /// because this desktop offers no input method Live typing uses.
     locked: bool,
@@ -536,7 +536,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
             on: super::fun::running(ui),
             locked,
             about: if locked {
-                tr("On while the Hex Microphone driver is installed. Uninstall the driver in Voice Filter to turn it off.").into()
+                tr("On while the Appa Microphone driver is installed. Uninstall the driver in Voice Filter to turn it off.").into()
             } else {
                 voice_filter.about.clone()
             },
@@ -670,13 +670,13 @@ fn rows(ui: &Ui) -> Vec<Row> {
             rows.push(row(Feature::HideMenuBarIcon, None));
             // A launch that is set up leaves the window closed (macOS).
             rows.push(row(Feature::StartInMenuBar, None));
-            // macOS's status item offers Pause Hex while its keyboard
+            // macOS's status item offers Pause Appa while its keyboard
             // listener stays up.
             rows.push(row(Feature::PauseMenu, None));
             // macOS's status item offers Start Dictation through the
             // listener's own toggle.
             rows.push(row(Feature::DictationMenu, None));
-            // macOS's app menu Quit Hex closes the window instead.
+            // macOS's app menu Quit Appa closes the window instead.
             // macOS's HUD reads the screen's notch from NSScreen.
             rows.push(row(Feature::NotchIndicator, Some(&WAVE)));
             // macOS's HUD reads its bottom gap from the saved setting.
@@ -686,22 +686,22 @@ fn rows(ui: &Ui) -> Vec<Row> {
             // macOS's HUD and floating surfaces draw the glass shell, and
             // the HUD reveals Lock -> Submit on hover while recording.
             rows.push(row(Feature::LiquidGlassHud, Some(&SPARKLES)));
-            // Hex's session tap takes the shortcut; ScreenCaptureKit shoots.
-            #[cfg(hex_capture)]
+            // Appa's session tap takes the shortcut; ScreenCaptureKit shoots.
+            #[cfg(appa_capture)]
             rows.push(row(Feature::Screenshots, Some(&CAMERA)));
             // The screenshot cards' own poll closes a card left alone.
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             rows.push(row(Feature::ScreenshotAutoClose, Some(&CAMERA)));
             // One capture bar in the picker, Shift to annotate, and a Trash target for cards.
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             rows.push(row(Feature::UnifiedCapture, Some(&CAMERA)));
             // macOS 27's SCClipBufferingOutput keeps a rolling 15 s display ring in replayd.
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             if Feature::AnnotateReplay.on_this_os() {
                 rows.push(row(Feature::AnnotateReplay, Some(Pane::Annotate.icon())));
             }
-            // Hex's session tap hands a finished capsule the capture shortcut.
-            #[cfg(hex_capture)]
+            // Appa's session tap hands a finished capsule the capture shortcut.
+            #[cfg(appa_capture)]
             if ui.platform.scrawl.is_some() {
                 rows.push(row(Feature::AnnotateShortcutPastes, Some(&KEYBOARD)));
             }
@@ -787,7 +787,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
         Some(_) => drop,
         None => Row {
             about: tr_fill(
-                "Drop a {} file on the Hex window to save its transcript as a text file next to it",
+                "Drop a {} file on the Appa window to save its transcript as a text file next to it",
                 super::drop_transcribe::formats(),
             )
             .into(),
@@ -842,7 +842,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
     if caps.os != super::platform::Os::Macos {
         rows.push(row(Feature::TerminalPasteShortcut, Some(&TERMINAL)));
     }
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     if ui.platform.scrawl.is_some() {
         // Every Annotate-group feature carries Lock::Annotate in its managed()
         // check, so `row` locks them under DisableAnnotate automatically.
@@ -919,7 +919,7 @@ fn live_text_note_for(
 fn flip(ui: &mut Ui, lab: Lab) {
     let feature = match lab {
         Lab::Feature(feature) => feature,
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         Lab::Annotate => {
             if ui.settings.capture.enabled {
                 group::keep_open(ui, Group::Annotate);
@@ -970,7 +970,7 @@ fn flip(ui: &mut Ui, lab: Lab) {
             let saved = ui.settings.labs.clipboard_phrase_text.clone();
             ui.lab_store.sync_clipboard_phrase(&saved);
         }
-        // Hex hears the browser through System Audio Recording.
+        // Appa hears the browser through System Audio Recording.
         Feature::PauseBrowser if on && !ui.platform.system_audio => {
             ui.ask(super::platform::PlatformRequest::SystemAudio);
         }
@@ -1064,7 +1064,7 @@ fn extras(ui: &Ui, p: Paint, entry: &Row, layer: &mut Vec<El>) -> Option<El> {
         ),
         // Wayland reports no file drags, so its card offers the file dialog.
         Lab::Feature(Feature::DropTranscribe) => Some(super::drop_transcribe::card(p)),
-        #[cfg(all(target_os = "macos", hex_capture))]
+        #[cfg(all(target_os = "macos", appa_capture))]
         Lab::Feature(Feature::Screenshots) => Some(screenshots::body(
             ui,
             p,

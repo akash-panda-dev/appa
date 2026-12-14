@@ -1,15 +1,15 @@
 [Desktop Entry]
 Type=Application
-Name=Hex
+Name=Appa
 Comment=Local voice dictation
-Exec=@HEX_BIN@
-Icon=anomaly.hex
+Exec=@APPA_BIN@
+Icon=io.github.akashpandadev.appa
 Terminal=false
 Categories=Utility;Accessibility;
 StartupNotify=true
-StartupWMClass=anomaly.hex
+StartupWMClass=io.github.akashpandadev.appa
 Actions=quit;
 
 [Desktop Action quit]
-Name=Quit Hex
-Exec=@HEX_BIN@ quit
+Name=Quit Appa
+Exec=@APPA_BIN@ quit

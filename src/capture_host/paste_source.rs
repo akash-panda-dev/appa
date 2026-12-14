@@ -14,7 +14,7 @@ use scrawl_capture::model::ScrawlBundle;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-const READY: &str = ".hex-annotate-v1";
+const READY: &str = ".appa-annotate-v1";
 const DAY_MS: u64 = 86_400_000;
 const MAX_MANIFEST: u64 = 16 << 20;
 
@@ -62,7 +62,7 @@ fn compute_binding(
     bundle: &ScrawlBundle,
 ) -> [u8; 32] {
     let mut h = Sha256::new();
-    h.update(b"hex-annotate-ready-v1\0");
+    h.update(b"appa-annotate-ready-v1\0");
     let dir_bytes = canonical_dir.as_os_str().as_encoded_bytes();
     h.update((dir_bytes.len() as u64).to_le_bytes());
     h.update(dir_bytes);
@@ -97,7 +97,7 @@ fn legacy_summary_matches(dir: &Path, canonical_dir: &Path) -> bool {
         return true;
     };
     if let Some(inner) = first.strip_prefix('[').and_then(|s| s.strip_suffix(']'))
-        && (inner.starts_with("hex-annotate") || inner.starts_with("scrawl"))
+        && (inner.starts_with("appa-annotate") || inner.starts_with("scrawl"))
         && let Some((_, locator)) = inner.rsplit_once(" · ")
         && locator != "."
     {
@@ -173,7 +173,7 @@ impl FileStamp {
 #[derive(Clone)]
 struct StampedEntry {
     name: OsString,
-    is_hex: bool,
+    is_appa: bool,
     stamp: Stamp,
 }
 
@@ -288,11 +288,11 @@ fn scan_root(raw_root: &Path, canonical_root: &Path) -> Vec<StampedEntry> {
             unstamped.push((name, FileStamp::from_meta(&dir_meta)));
             continue;
         };
-        let is_hex = mname == MANIFEST;
+        let is_appa = mname == MANIFEST;
         match read_stamp_cached(&child_canon) {
             Some(stamp) => stamped.push(StampedEntry {
                 name,
-                is_hex,
+                is_appa,
                 stamp,
             }),
             None => unstamped.push((name, FileStamp::from_meta(&dir_meta))),
@@ -397,7 +397,7 @@ impl<'a> Scope<'a> {
             for entry in scan_root(raw_root, canon_root) {
                 if self.within_window(entry.stamp.ready_at, now) {
                     candidates.push((
-                        entry.is_hex,
+                        entry.is_appa,
                         Id {
                             dir: raw_root.join(entry.name),
                             stamp: entry.stamp,
@@ -406,11 +406,11 @@ impl<'a> Scope<'a> {
                 }
             }
         }
-        candidates.sort_unstable_by(|(a_hex, a), (b_hex, b)| {
+        candidates.sort_unstable_by(|(a_appa, a), (b_appa, b)| {
             b.stamp
                 .ready_at
                 .cmp(&a.stamp.ready_at)
-                .then_with(|| (!a_hex).cmp(&(!b_hex)))
+                .then_with(|| (!a_appa).cmp(&(!b_appa)))
                 .then_with(|| b.cmp(a))
         });
         let mut seen_manifest_ids = HashSet::new();
@@ -545,7 +545,7 @@ mod tests {
         fs::create_dir_all(&root).unwrap();
         let scope = Scope::new(&root, Some(7));
         for name in ["contact-sheet.png", "contact-sheet.webp"] {
-            let dir = root.join(format!("{name}.hexannotation"));
+            let dir = root.join(format!("{name}.appaannotation"));
             fs::create_dir_all(&dir).unwrap();
             let mut bundle: ScrawlBundle = serde_json::from_slice(include_bytes!(
                 "../../tests/fixtures/annotations/marked-v1.json"
@@ -572,7 +572,7 @@ mod tests {
     #[test]
     fn rows_sorts_ready_stamps_before_resolving_and_caches_root_scans() {
         let root = std::env::temp_dir().join(format!(
-            "hex-paste-source-scale-{}-{}",
+            "appa-paste-source-scale-{}-{}",
             std::process::id(),
             crate::history::now_ms()
         ));
@@ -590,7 +590,7 @@ mod tests {
                     "displayId": 1,
                     "frame": { "x": 0, "y": 0, "width": 40, "height": 30, "scale": 1 }
                 },
-                "transcript": { "source": "hex", "text": text, "segments": [], "words": [] },
+                "transcript": { "source": "appa", "text": text, "segments": [], "words": [] },
                 "strokes": [],
                 "marks": [],
                 "events": [],
@@ -600,13 +600,13 @@ mod tests {
             .unwrap()
         };
         for i in 0..100u64 {
-            let dir = root.join(format!("old-{i}.hexannotation"));
+            let dir = root.join(format!("old-{i}.appaannotation"));
             fs::create_dir_all(&dir).unwrap();
             let b = make_bundle(&format!("old-{i}"), 1_000 + i, &format!("old {i}"));
             scrawl_capture::bundle::publish(&dir, &b).unwrap();
             mark_ready(&dir, 1_000 + i).unwrap();
         }
-        let newest = root.join("newest.hexannotation");
+        let newest = root.join("newest.appaannotation");
         fs::create_dir_all(&newest).unwrap();
         let b_newest = make_bundle("newest", 5_000, "latest ready capture");
         scrawl_capture::bundle::publish(&newest, &b_newest).unwrap();

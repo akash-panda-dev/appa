@@ -7,7 +7,7 @@ use crate::labs::Feature;
 pub(super) fn row_key(lab: super::Lab) -> &'static str {
     let feature = match lab {
         Lab::Feature(feature) => feature,
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         Lab::Annotate => return "lab-annotate",
     };
     match feature {

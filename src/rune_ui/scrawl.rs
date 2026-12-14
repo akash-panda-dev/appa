@@ -1,7 +1,7 @@
 //! The Annotate pane (macOS, Linux, and Windows): Scrawl's captures inside
 //! The shortcut and recording permissions, what happens after an annotation,
 //! optional agent setup, recording options, and a fold with the walkthrough.
-//! Scrawl keeps its own shortcut until "Use Hex for annotations" asks it to quit.
+//! Scrawl keeps its own shortcut until "Use Appa for annotations" asks it to quit.
 
 #[cfg(not(target_os = "macos"))]
 pub(super) mod folder;
@@ -111,7 +111,7 @@ fn retention_description(policy: Policy) -> Option<String> {
 /// draw. The Shortcut row above them shows its keys. `brief` keeps each
 /// step to what fits one line of the setup screen's narrow card.
 fn how_it_works_steps(p: Paint, brief: bool) -> Vec<El> {
-    // Wayland tells Hex nothing of Shift outside its own windows.
+    // Wayland tells Appa nothing of Shift outside its own windows.
     let draw_how = if cfg!(not(target_os = "linux")) && !brief {
         tr(
             "While it records, hold the shortcut and move the pointer. No click needed. Shift draws too.",
@@ -180,7 +180,7 @@ fn scrawl_running(p: Paint, view: &ScrawlView) -> El {
     let description = if view.quitting_scrawl {
         tr("Waiting for Scrawl to quit…")
     } else {
-        tr("Hex leaves the Annotate shortcut to Scrawl until you switch")
+        tr("Appa leaves the Annotate shortcut to Scrawl until you switch")
     };
     card(
         p,
@@ -192,8 +192,8 @@ fn scrawl_running(p: Paint, view: &ScrawlView) -> El {
             Some(description),
             row_button(
                 p,
-                "use-hex-for-captures",
-                tr("Use Hex for annotations"),
+                "use-appa-for-captures",
+                tr("Use Appa for annotations"),
                 ButtonKind::Primary,
                 |ui: &mut Ui, _| scrawl_request(ui, ScrawlRequest::QuitScrawl),
             ),
@@ -252,7 +252,7 @@ fn top_rows(ui: &Ui, p: Paint, view: &ScrawlView) -> Vec<CardRow> {
                     "capture-command",
                     tr("Annotate"),
                     tr("Start and stop an annotation"),
-                    &["hex annotate toggle"],
+                    &["appa annotate toggle"],
                 )
                 .into(),
             );
@@ -286,11 +286,11 @@ fn screen_recording_row(ui: &Ui, p: Paint, view: &ScrawlView) -> Option<El> {
             p,
             "screen-recording",
             tr("Screen Recording"),
-            Some(tr("Turns on when Hex restarts")),
+            Some(tr("Turns on when Appa restarts")),
             row_button(
                 p,
                 "screen-recording-restart",
-                tr("Restart Hex"),
+                tr("Restart Appa"),
                 ButtonKind::Secondary,
                 |ui: &mut Ui, _| ui.ask(PlatformRequest::Permission(PermissionAction::Restart)),
             ),
@@ -305,9 +305,9 @@ fn screen_recording_row(ui: &Ui, p: Paint, view: &ScrawlView) -> Option<El> {
         "screen-recording",
         tr("Screen Recording"),
         Some(if stale {
-            tr("An older Hex entry can keep this off")
+            tr("An older Appa entry can keep this off")
         } else {
-            tr("Hex can't see your screen yet")
+            tr("Appa can't see your screen yet")
         }),
         permission_control(
             p,
@@ -407,7 +407,7 @@ fn after_rows(ui: &Ui, p: Paint, view: &ScrawlView, layer: &mut Vec<El>) -> Vec<
     rows
 }
 
-/// Showing Hex in screen recordings for demos, and the replay Lab: settings
+/// Showing Appa in screen recordings for demos, and the replay Lab: settings
 /// most people never change. macOS only.
 fn more_rows(ui: &Ui, p: Paint) -> Vec<El> {
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
@@ -446,13 +446,13 @@ fn more_rows(ui: &Ui, p: Paint) -> Vec<El> {
     rows
 }
 
-/// Lets screen recordings, captures included, show Hex's overlays.
+/// Lets screen recordings, captures included, show Appa's overlays.
 fn recordings_row(ui: &Ui, p: Paint) -> El {
     icon_toggle_row(
         p,
         "capture-show-in-recordings",
         &rune_kit::glyphs::EYE,
-        tr("Show Hex in screen recordings"),
+        tr("Show Appa in screen recordings"),
         tr("Include the capsule, ink, and HUD"),
         ui.settings.capture.show_overlays_in_recordings,
         |ui: &mut Ui| {
@@ -573,8 +573,8 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         tr("After an annotation"),
         after_rows(ui, p, &view, layer),
     ));
-    // Apple's speech recognizer, keeping Hex out of recordings, and replay
-    // are macOS's; Linux and Windows transcribe with Hex's model.
+    // Apple's speech recognizer, keeping Appa out of recordings, and replay
+    // are macOS's; Linux and Windows transcribe with Appa's model.
     if cfg!(target_os = "macos") {
         content = content.child(section(p, "advanced", tr("Recording"), more_rows(ui, p)));
     }
@@ -765,7 +765,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn a_grant_this_hex_cant_use_yet_offers_a_restart() {
+    fn a_grant_this_appa_cant_use_yet_offers_a_restart() {
         let mut rt = pane("mac-scrawl-restart");
         assert!(
             rt.find(ALLOW).is_none(),

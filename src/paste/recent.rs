@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn mixed_tap_and_picker_revalidate_the_same_ready_item_without_promoting_it() {
-        let root = std::env::temp_dir().join(format!("hex-paste-model-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("appa-paste-model-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let mut history = HistoryStore::open(root.join("history.json"), HistoryRetention::Day, 10);
         history
@@ -261,11 +261,11 @@ mod tests {
         let history = History::new(history);
         let capture = root.join("12.scrawl");
         fs::create_dir(&capture).unwrap();
-        let manifest = r#"{"version":1,"id":"12","createdAtMs":12,"durationMs":1800,"target":{"mode":"display","displayId":1,"frame":{"x":0,"y":0,"width":40,"height":30,"scale":1}},"transcript":{"source":"hex","text":"move it down","segments":[],"words":[]},"strokes":[],"marks":[],"events":[],"keyframes":[],"contactSheet":"contact-sheet.png"}"#;
+        let manifest = r#"{"version":1,"id":"12","createdAtMs":12,"durationMs":1800,"target":{"mode":"display","displayId":1,"frame":{"x":0,"y":0,"width":40,"height":30,"scale":1}},"transcript":{"source":"appa","text":"move it down","segments":[],"words":[]},"strokes":[],"marks":[],"events":[],"keyframes":[],"contactSheet":"contact-sheet.png"}"#;
         fs::write(capture.join("scrawl.json"), manifest).unwrap();
         let scope = Scope::new(&root, Some(7));
-        // A readable manifest, even with Hex as its speech source, is not
-        // proof it came from Hex Annotate (standalone Scrawl shares the root).
+        // A readable manifest, even with Appa as its speech source, is not
+        // proof it came from Appa Annotate (standalone Scrawl shares the root).
         assert_eq!(snapshot(&history, Some(&scope), 8, 20).len(), 1);
         captures::mark_ready(&capture, 13).unwrap();
         let failed = root.join("14.scrawl");
@@ -299,7 +299,7 @@ mod tests {
     /// text, the first rows the same items in the same order.
     #[test]
     fn the_first_rows_open_and_the_deep_list_reaches_far_back() {
-        let root = std::env::temp_dir().join(format!("hex-paste-deep-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("appa-paste-deep-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir(&root).unwrap();
         let mut store = HistoryStore::open(root.join("history.json"), HistoryRetention::Week, 0);
@@ -345,12 +345,12 @@ mod tests {
     }
 
     #[test]
-    fn hex_annotation_and_legacy_receipts_coexist_across_roots_while_rejecting_copies() {
-        let tmp = std::env::temp_dir().join(format!("hex-paste-roots-{}", std::process::id()));
+    fn appa_annotation_and_legacy_receipts_coexist_across_roots_while_rejecting_copies() {
+        let tmp = std::env::temp_dir().join(format!("appa-paste-roots-{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
-        let hex_root = tmp.join("annotations");
+        let appa_root = tmp.join("annotations");
         let legacy_root = tmp.join("legacy");
-        fs::create_dir_all(&hex_root).unwrap();
+        fs::create_dir_all(&appa_root).unwrap();
         fs::create_dir_all(&legacy_root).unwrap();
 
         let mut store = HistoryStore::open(tmp.join("history.json"), HistoryRetention::Day, 10);
@@ -390,15 +390,15 @@ mod tests {
         )
         .unwrap();
         fs::write(
-            old_marked.join(".hex-annotate-v1"),
+            old_marked.join(".appa-annotate-v1"),
             r#"{"ready_at":15,"generation":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]}"#,
         )
         .unwrap();
 
-        // Copying that legacy `.scrawl` (receipt and summary included) to `hex_root` must not resolve.
-        let copied_legacy = hex_root.join("old-1.scrawl");
+        // Copying that legacy `.scrawl` (receipt and summary included) to `appa_root` must not resolve.
+        let copied_legacy = appa_root.join("old-1.scrawl");
         fs::create_dir_all(&copied_legacy).unwrap();
-        for name in ["scrawl.json", "summary.md", ".hex-annotate-v1"] {
+        for name in ["scrawl.json", "summary.md", ".appa-annotate-v1"] {
             fs::copy(old_marked.join(name), copied_legacy.join(name)).unwrap();
         }
 
@@ -409,30 +409,30 @@ mod tests {
         b_unmarked.transcript.text = "unmarked standalone capture".into();
         scrawl_capture::bundle::publish(&unmarked_legacy, &b_unmarked).unwrap();
 
-        // 2. Fresh `.hexannotation` receipt and a full copy with `.hex-annotate-v1`.
-        let fresh = hex_root.join("fresh.hexannotation");
+        // 2. Fresh `.appaannotation` receipt and a full copy with `.appa-annotate-v1`.
+        let fresh = appa_root.join("fresh.appaannotation");
         fs::create_dir_all(fresh.join("frames")).unwrap();
         rune::render::write_png(&fresh.join("contact-sheet.png"), 4, 4, &[255; 64]).unwrap();
         rune::render::write_png(&fresh.join("frames/frame-01.png"), 4, 4, &[255; 64]).unwrap();
         let mut b_fresh = b_old.clone();
         b_fresh.id = "fresh-1".into();
-        b_fresh.transcript.text = "fresh hex annotation".into();
+        b_fresh.transcript.text = "fresh appa annotation".into();
         scrawl_capture::bundle::publish(&fresh, &b_fresh).unwrap();
         captures::mark_ready(&fresh, 25).unwrap();
 
-        let copied_hex = hex_root.join("copied.hexannotation");
-        fs::create_dir_all(&copied_hex).unwrap();
-        for name in ["annotation.json", "contact-sheet.png", ".hex-annotate-v1"] {
-            fs::copy(fresh.join(name), copied_hex.join(name)).unwrap();
+        let copied_appa = appa_root.join("copied.appaannotation");
+        fs::create_dir_all(&copied_appa).unwrap();
+        for name in ["annotation.json", "contact-sheet.png", ".appa-annotate-v1"] {
+            fs::copy(fresh.join(name), copied_appa.join(name)).unwrap();
         }
 
-        let roots = [hex_root.clone(), legacy_root.clone()];
+        let roots = [appa_root.clone(), legacy_root.clone()];
         let scope = Scope::in_roots(&roots, Some(7));
         let rows = snapshot(&history, Some(&scope), 8, 30);
         let previews: Vec<_> = rows.iter().map(|r| r.preview.as_str()).collect();
         assert_eq!(
             previews,
-            ["fresh hex annotation", "dictated", "older scrawl receipt"]
+            ["fresh appa annotation", "dictated", "older scrawl receipt"]
         );
         assert!(matches!(
             resolve(&history, Some(&scope), &rows[0].id, Version::Cleaned, 30),

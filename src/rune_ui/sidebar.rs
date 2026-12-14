@@ -4,48 +4,48 @@
 use super::*;
 
 static SETTINGS_ICON: Icon = Icon {
-    name: "hex-settings",
+    name: "appa-settings",
     view: 24.0,
     body: include_str!("../../assets/icons/settings.svg"),
 };
 static MODES_ICON: Icon = Icon {
-    name: "hex-modes",
+    name: "appa-modes",
     view: 24.0,
     body: include_str!("../../assets/icons/modes.svg"),
 };
 static OUTPUT_ICON: Icon = Icon {
-    name: "hex-output",
+    name: "appa-output",
     view: 24.0,
     body: include_str!("../../assets/icons/output.svg"),
 };
 static HISTORY_ICON: Icon = Icon {
-    name: "hex-history",
+    name: "appa-history",
     view: 24.0,
     body: include_str!("../../assets/icons/history.svg"),
 };
 static ACTIVITY_ICON: Icon = Icon {
-    name: "hex-activity",
+    name: "appa-activity",
     view: 24.0,
     body: include_str!("../../assets/icons/activity.svg"),
 };
 static HUD_LAB_ICON: Icon = Icon {
-    name: "hex-hud-lab",
+    name: "appa-hud-lab",
     view: 24.0,
     body: include_str!("../../assets/icons/hud-lab.svg"),
 };
 pub(super) static VOICE_FILTER_ICON: Icon = Icon {
-    name: "hex-voice-filter",
+    name: "appa-voice-filter",
     view: 24.0,
     body: include_str!("../../assets/icons/voice-filter.svg"),
 };
 static MEETINGS_ICON: Icon = Icon {
-    name: "hex-meetings",
+    name: "appa-meetings",
     view: 24.0,
     body: include_str!("../../assets/icons/meetings.svg"),
 };
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub(super) static SCRAWL_ICON: Icon = Icon {
-    name: "hex-scrawl",
+    name: "appa-scrawl",
     view: 24.0,
     body: include_str!("../../assets/icons/scrawl.svg"),
 };
@@ -57,7 +57,7 @@ pub(super) enum Pane {
     /// Dictation, output, and application basics.
     #[default]
     General,
-    /// What Hex does to every dictation and in some apps, read-only: the
+    /// What Appa does to every dictation and in some apps, read-only: the
     /// person's agent edits it.
     Output,
     /// The old per-app editor, in the sidebar while Labs › Modes editor is on
@@ -66,11 +66,11 @@ pub(super) enum Pane {
     /// Recorded calls and their settings, or the setup screen while off.
     Meetings,
     History,
-    /// Annotate (Scrawl's captures inside Hex): past annotations (or captures
+    /// Annotate (Scrawl's captures inside Appa): past annotations (or captures
     /// when Labs › Screenshots is on) and its settings, switched in the header.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     Annotate,
-    /// The Hex Microphone's driver, tuning, and try-it demo (macOS, while
+    /// The Appa Microphone's driver, tuning, and try-it demo (macOS, while
     /// its Labs toggle is on).
     VoiceFilter,
     /// The dictation indicator's tuning scene (dev scene only).
@@ -88,7 +88,7 @@ impl Pane {
         Pane::Modes,
         Pane::Meetings,
         Pane::History,
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         Pane::Annotate,
         Pane::VoiceFilter,
         Pane::HudLab,
@@ -109,7 +109,7 @@ impl Pane {
             }
             // On from Labs (dev builds), or while its driver is installed.
             Pane::VoiceFilter => caps.fun && fun::running(ui),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Pane::Annotate => ui.platform.scrawl.is_some(),
             _ => true,
         }
@@ -122,7 +122,7 @@ impl Pane {
             Pane::Modes => tr("Modes"),
             Pane::History => tr("History"),
             Pane::Meetings => tr("Meetings"),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Pane::Annotate => tr("Annotate"),
             Pane::VoiceFilter => tr("Voice Filter"),
             Pane::HudLab => "HUD Lab",
@@ -138,7 +138,7 @@ impl Pane {
             Pane::Modes => "nav-modes",
             Pane::History => "nav-history",
             Pane::Meetings => "nav-meetings",
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Pane::Annotate => "nav-annotate",
             Pane::VoiceFilter => "nav-voice-filter",
             Pane::HudLab => "nav-hud-lab",
@@ -154,7 +154,7 @@ impl Pane {
             Pane::Modes => &MODES_ICON,
             Pane::History => &HISTORY_ICON,
             Pane::Meetings => &MEETINGS_ICON,
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Pane::Annotate => &SCRAWL_ICON,
             Pane::VoiceFilter => &VOICE_FILTER_ICON,
             Pane::HudLab => &HUD_LAB_ICON,
@@ -312,9 +312,11 @@ fn footer(ui: &Ui, p: Paint) -> El {
             .center_y()
             .child(version)
             .child(
-                line("quit", tr("Quit Hex"), c.text_muted)
+                // "Quit" alone keeps the English version and Quit on one line;
+                // the accessible name still says what quits.
+                line("quit", tr("Quit"), c.text_muted)
                     .role("button")
-                    .label(tr("Quit Hex"))
+                    .label(tr("Quit Appa"))
                     .hover(c.hover)
                     .press(c.pressed)
                     .focusable(true)
@@ -378,9 +380,9 @@ fn build_kind() -> BuildKind {
     if crate::app_paths::is_local_build() {
         BuildKind::Local {
             version: crate::VERSION,
-            commit: option_env!("HEX_COMMIT"),
+            commit: option_env!("APPA_COMMIT"),
         }
-    } else if option_env!("HEX_TEST_BUILD") == Some("1") {
+    } else if option_env!("APPA_TEST_BUILD") == Some("1") {
         BuildKind::Test
     } else {
         BuildKind::Release
@@ -395,7 +397,7 @@ pub(super) const FOOTER_LINE: f32 = 20.0;
 fn version_label() -> String {
     // Goldens render a fixed version.
     let version = if cfg!(test) { "0.0.0" } else { crate::VERSION };
-    match option_env!("HEX_COMMIT") {
+    match option_env!("APPA_COMMIT") {
         Some(commit) => version_badge(&format!("{version} (test {commit})")),
         None => version_badge(version),
     }

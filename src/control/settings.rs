@@ -1,4 +1,4 @@
-//! The `hex settings` registry: one key per persisted setting, named by its
+//! The `appa settings` registry: one key per persisted setting, named by its
 //! dotted path in `settings.json`, with the same rules and side effects the
 //! window applies when you change it there.
 
@@ -21,7 +21,7 @@ use hotkeys::check_shortcut;
 pub use hotkeys::{format_hotkey, parse_hotkey};
 use registry::{CAPTURE_KEYS, KEYS, Key, Kind, RETIRED};
 
-/// One setting as `hex settings get` reports it.
+/// One setting as `appa settings get` reports it.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct SettingValue {
     pub key: String,
@@ -42,7 +42,7 @@ fn available() -> bool {
     true
 }
 
-/// Why `hex settings set` refuses `name` on this OS, if it does.
+/// Why `appa settings set` refuses `name` on this OS, if it does.
 pub fn unavailable(name: &str) -> Option<ControlError> {
     unavailable_under(name, crate::policy::Policy::current())
 }
@@ -69,11 +69,11 @@ fn keys() -> impl Iterator<Item = &'static Key> {
     KEYS.iter().chain(CAPTURE_KEYS)
 }
 
-/// Settings `hex settings` never shows: Hex's own bookkeeping.
+/// Settings `appa settings` never shows: Appa's own bookkeeping.
 #[cfg(test)]
 const INTERNAL: &[&str] = &["migrations", "mouse_shortcut_notice", "labs.groups"];
 
-/// Settings another `hex` command edits instead (`hex vocabulary`).
+/// Settings another `appa` command edits instead (`appa vocabulary`).
 #[cfg(test)]
 const OWN_COMMAND: &[&str] = &["vocabulary"];
 
@@ -123,7 +123,7 @@ fn recognition_hints(settings: &AppSettings) -> SettingValue {
         kind: Kind::Text.name().into(),
         choices: Vec::new(),
         writable: true,
-        about: "Deprecated: the vocabulary's terms; setting it adds names to the vocabulary                 (use `hex vocabulary`)"
+        about: "Deprecated: the vocabulary's terms; setting it adds names to the vocabulary                 (use `appa vocabulary`)"
             .into(),
         available: true,
     }
@@ -156,7 +156,7 @@ fn unknown(name: &str) -> ControlError {
     if name == "labs.settings_search" {
         return ControlError::new(
             "unknown-setting",
-            "Settings search no longer needs a lab. Use Cmd+K (Ctrl+K off macOS) in the Hex window.",
+            "Settings search no longer needs a lab. Use Cmd+K (Ctrl+K off macOS) in the Appa window.",
         );
     }
     if name == "labs.transcript_edits" {
@@ -204,7 +204,7 @@ fn unknown(name: &str) -> ControlError {
     if let Some((_, replacement)) = RETIRED.iter().find(|(retired, _)| *retired == name) {
         return ControlError::new(
             "unknown-setting",
-            format!("`{name}` was replaced: use `hex settings set {replacement}`"),
+            format!("`{name}` was replaced: use `appa settings set {replacement}`"),
         );
     }
     let near = keys()
@@ -218,7 +218,7 @@ fn unknown(name: &str) -> ControlError {
         .unwrap_or_default();
     ControlError::new(
         "unknown-setting",
-        format!("unknown setting `{name}`.{near} Run `hex settings list` for every key."),
+        format!("unknown setting `{name}`.{near} Run `appa settings list` for every key."),
     )
 }
 
@@ -275,7 +275,7 @@ pub fn apply(
             settings: candidate,
             effects: Vec::new(),
             message: "Added the names to the vocabulary (transcription.recognition_hints is \
-                      deprecated; use `hex vocabulary`)"
+                      deprecated; use `appa vocabulary`)"
                 .into(),
         });
     }
@@ -405,7 +405,7 @@ pub fn apply(
                 validate_mode_speech(name, mode)?;
             }
         }
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         "capture.enabled"
             if candidate.capture.enabled
                 && candidate.hotkey_in_use(HotkeySlot::Capture, &candidate.capture.hotkey) =>
@@ -448,10 +448,10 @@ pub fn apply(
 }
 
 /// Validates every `key: value` in `values` against `settings` and returns
-/// the settings to save, all or none (`hex settings apply`, the Home Manager
+/// the settings to save, all or none (`appa settings apply`, the Home Manager
 /// module). Values are JSON: booleans, numbers, `null` for `none`, objects
 /// and arrays for json settings, text for the rest. `transcription.model`
-/// and `transcription.language` select a model, as `hex model use` would,
+/// and `transcription.language` select a model, as `appa model use` would,
 /// without needing it installed. Keys that depend on each other (a
 /// double-tap-only start and its shortcut) apply in any order.
 pub fn apply_all(
@@ -827,9 +827,9 @@ mod tests {
         }
     }
 
-    /// Fails when a persisted setting has no `hex settings` key: add one to
-    /// `KEYS` (or to `INTERNAL` if it is Hex's own bookkeeping, or to
-    /// `OWN_COMMAND` if another `hex` command edits it).
+    /// Fails when a persisted setting has no `appa settings` key: add one to
+    /// `KEYS` (or to `INTERNAL` if it is Appa's own bookkeeping, or to
+    /// `OWN_COMMAND` if another `appa` command edits it).
     #[test]
     fn every_persisted_setting_has_a_cli_key() {
         // Lists left empty and unchosen options are left out of the file;
@@ -858,7 +858,7 @@ mod tests {
                 .any(|key| path == key || path.starts_with(&format!("{key}.")));
             assert!(
                 covered,
-                "settings.json has `{path}`, which `hex settings` can't name"
+                "settings.json has `{path}`, which `appa settings` can't name"
             );
         }
         for key in keys() {
@@ -883,7 +883,7 @@ mod tests {
             let name = feature.settings_key();
             let key = keys().find(|key| key.key == name).unwrap_or_else(|| {
                 panic!(
-                    "Labs feature `{}` names no `hex settings` key `{name}`",
+                    "Labs feature `{}` names no `appa settings` key `{name}`",
                     feature.name()
                 )
             });
@@ -1139,12 +1139,12 @@ mod tests {
         let change = apply(
             &change.settings,
             "labs.signature_text",
-            "  Dax, from Hex ",
+            "  Dax, from Appa ",
             &rules(),
         )
         .unwrap();
         assert_eq!(
-            change.settings.labs.signature_text, "Dax, from Hex",
+            change.settings.labs.signature_text, "Dax, from Appa",
             "a saved signature is trimmed"
         );
         let error = apply(
@@ -1157,7 +1157,7 @@ mod tests {
         assert_eq!(error.code, "invalid-value");
         assert!(error.message.contains("one line"), "{}", error.message);
         assert_eq!(
-            change.settings.labs.signature_text, "Dax, from Hex",
+            change.settings.labs.signature_text, "Dax, from Appa",
             "a refused draft leaves the saved signature"
         );
         let change = apply(&change.settings, "labs.signature_text", "", &rules()).unwrap();
@@ -1597,7 +1597,7 @@ mod tests {
             format_hotkey(&change.settings.dictation_hotkey),
             "option+mic"
         );
-        // Screenshots never take it: their keys are read after Hex's session
+        // Screenshots never take it: their keys are read after Appa's session
         // tap has taken the press.
         let error = apply(&on, "screenshots.hotkey", "microphone", &rules()).unwrap_err();
         assert_eq!(error.code, "invalid-value");

@@ -27,7 +27,7 @@ fn leaving_a_recorder_releases_the_keyboard() {
     tap(&mut meetings, "meetings-view/segment0");
     assert_eq!(meetings.state.capture, Capture::Idle);
 
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     {
         let mut annotate = runtime("mac-scrawl", true, PANE_SIZE);
         settings::begin_capture(&mut annotate.state, ShortcutTarget::Capture);
@@ -43,7 +43,7 @@ fn leaving_a_recorder_releases_the_keyboard() {
 fn search_has_a_visible_anchor_even_during_setup() {
     for scene in [
         "meetings-off",
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         "mac-scrawl-off",
     ] {
         let mut rt = runtime(scene, true, (860.0, 560.0));

@@ -1,7 +1,7 @@
 # Roadmap
 
-Hex ships native local dictation, modes, user TypeScript
-transformations, History, Annotate (`.hexannotation` screen/window/area capture and session
+Appa ships native local dictation, modes, user TypeScript
+transformations, History, Annotate (`.appaannotation` screen/window/area capture and session
 routing), Meetings, and the Rune desktop app across
 Apple Silicon macOS, Windows (x64 and ARM64), and Linux (x64 and ARM64, X11 and compatible
 Wayland compositors).
@@ -14,13 +14,13 @@ behavior lives in [`docs/README.md`](docs/README.md) and the source.
 Automated tests and offscreen `--snap` goldens do not replace physical OS and device checks
 before stable releases:
 
-- **macOS clean-account & legacy upgrade:** Validate the notarized `anomaly.hex` DMG from a
+- **macOS clean-account & legacy upgrade:** Validate the notarized `io.github.akashpandadev.appa` DMG from a
   clean macOS account (TCC prompts for Microphone, Accessibility, and Screen/System Audio
   Recording, model download, `SMAppService` Launch at Login via `sfltool dumpbtm`, and
   source-free launch). Verify macOS 27.3 split Accessibility / event-posting grants on a real
   device.
 - **Linux X11 & Wayland:** Run physical Wayland smoke checks across wlroots
-  compositors, KDE, and GNOME (GlobalShortcuts portal triggers, `hex` keybinding commands,
+  compositors, KDE, and GNOME (GlobalShortcuts portal triggers, `appa` keybinding commands,
   `wtype` and RemoteDesktop paste, clipboard restore, and closing the window without
   stopping capture or accepted work; see [`docs/linux.md`](docs/linux.md)).
 - **Windows x64 & ARM64 desktop parity:** Run physical smoke checks of the tray host, WASAPI
@@ -30,7 +30,7 @@ before stable releases:
 
 ## Embedded Transcription SDK Helper Packaging
 
-`@kitlangton/hex` publishes Promise and Effect v4 clients against the authenticated local
+`appa-sdk` publishes Promise and Effect v4 clients against the authenticated local
 transcription service
 ([`docs/specs/local-transcription-service.md`](docs/specs/local-transcription-service.md),
 [`sdk/typescript/README.md`](sdk/typescript/README.md)), and local Electron integration
@@ -45,8 +45,8 @@ works with an explicit helper command. Remaining work before turnkey third-party
 ## Shared Engine Service
 
 Later, not started. Move local model ownership and inference into an on-demand per-user
-daemon (`hex engine`) coordinated by `engine.lock` and `local-api.json`, serving the
-existing [`/streams`](docs/streams.md) and `/transcriptions` routes while `Hex.app` and
+daemon (`appa engine`) coordinated by `engine.lock` and `local-api.json`, serving the
+existing [`/streams`](docs/streams.md) and `/transcriptions` routes while `Appa.app` and
 external clients share one warm model and one dictation-first queue. On macOS the daemon
 must run with interactive task policy (`ProcessType = Interactive` / `PRIO_DARWIN_PROCESS`),
 because `TASK_BACKGROUND_APPLICATION` clamps Metal and CPU decode threads to E-cores even
@@ -62,7 +62,7 @@ when thread QoS is interactive.
   exclusions for the `pause-menu` Lab ([#82](https://github.com/anomalyco/hex/issues/82)).
 - **Diagnostics & developer control:** Add process-liveness/heartbeat evidence to
   `live.ndjson` so a crash never leaves a stale `Listening` state looking live. Extend debug
-  `hex dev` over `/control` with deterministic capture/job/UI state assertions; publish an
+  `appa dev` over `/control` with deterministic capture/job/UI state assertions; publish an
   `npx` MCP wrapper only once it exposes a supported user capability rather than creating a
   second control server.
 
@@ -71,9 +71,9 @@ when thread QoS is interactive.
 - **Meetings:** Validate end-to-end call recordings on Windows and Linux; record capture
   arrival offsets so offline `meeting_echo_replay` runs need no manual offset; add EventKit
   attendees to `list_meetings`; evaluate on-device semantic search only if BM25 misses real
-  paraphrased queries; add a one-shot `hex meeting import-granola <csv>` CLI importer for
+  paraphrased queries; add a one-shot `appa meeting import-granola <csv>` CLI importer for
   exported Granola CSV transcripts (`microphone` -> `You`, `speaker` -> `Them`, keeping
-  Granola summaries separate from Hex notes).
+  Granola summaries separate from Appa notes).
 - **Model picker recommendations:** Add a gentle, dismissible update hint in Settings and
   the model picker when a user's saved model is superseded by a better recommendation for
   their language, without switching or downloading automatically.
@@ -91,7 +91,7 @@ hardware:
 
 ## Deliberate Deferrals
 
-- Keep `~/.config/hex/hex.config.ts` focused on deterministic user transformations; do not
+- Keep `~/.config/appa/appa.config.ts` focused on deterministic user transformations; do not
   turn it into a general plugin framework.
 - Introduce platform or browser-context seams only when a second concrete implementation
   requires one.
