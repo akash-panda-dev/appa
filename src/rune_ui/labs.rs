@@ -706,8 +706,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
             #[cfg(hex_capture)]
             if ui.platform.scrawl.is_some() {
                 rows.push(row(Feature::AnnotateShortcutPastes, Some(&KEYBOARD)));
-                // Hex's session tap hands the open suggestions their arrow keys.
-                rows.push(row(Feature::AnnotateArrowSuggestions, Some(&KEYBOARD)));
             }
         }
     }
@@ -869,7 +867,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
     }
     if caps.os == super::platform::Os::Windows {
         rows.push(row(Feature::TerminalPaste, Some(&TERMINAL)));
-        rows.push(row(Feature::OpenCodeInWsl, Some(&TERMINAL)));
         // Windows's keyboard hook holds a modifier-only shortcut through a
         // joining key.
         rows.push(row(Feature::HoldThroughKeys, Some(&KEYBOARD)));
@@ -888,14 +885,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
         // check, so `row` locks them under DisableAnnotate automatically.
         rows.push(row(Feature::CopyCaptureZip, Some(&FOLDER)));
         rows.push(row(Feature::AnnotateAgentTools, Some(&TERMINAL)));
-        rows.push(row(
-            Feature::AnnotateLastSession,
-            Some(Pane::Annotate.icon()),
-        ));
-        rows.push(row(
-            Feature::AnnotateRepeatSend,
-            Some(Pane::Annotate.icon()),
-        ));
         let locked = crate::policy::Policy::current().locks(crate::policy::Lock::Annotate);
         rows.push(Row {
             lab: Lab::Annotate,

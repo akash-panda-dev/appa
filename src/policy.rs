@@ -1,17 +1,16 @@
 //! Feature locks an organization sets through managed preferences (macOS
 //! configuration profiles) in the `anomaly.hex` domain: `DisableMeetings`,
-//! `DisableAnnotate`, `DisableOpenCodeProcessing`, `DisableTransforms`, and
-//! `DisableLabs`, plus `RestrictTransformsToLoopback`, which keeps
-//! transformations on but holds their `fetch` to this computer and runs no
-//! programs. Only a value the profile forces counts, so a key a person
+//! `DisableAnnotate`, `DisableTransforms`, and `DisableLabs`, plus
+//! `RestrictTransformsToLoopback`, which keeps transformations on but holds
+//! their `fetch` to this computer and runs no programs. Only a value the profile forces counts, so a key a person
 //! wrote with `defaults write` locks nothing. Other OSes have no locks.
 //!
 //! The policy is read once per process. A locked feature reads as off
 //! everywhere without its saved setting changing: `AppSettings` turns its
 //! switches off as they load and writes the saved values back on save
 //! ([`Policy::enforce`], [`Policy::keep_saved`]); work that follows a list
-//! rather than a switch (transformations, Annotate's sends, the
-//! transformation host) checks [`Policy::locks`] where it starts.
+//! rather than a switch (transformations, the transformation host) checks
+//! [`Policy::locks`] where it starts.
 
 use std::sync::OnceLock;
 
@@ -24,8 +23,6 @@ pub enum Lock {
     /// readable (`hex meetings`, `hex mcp`).
     Meetings,
     Annotate,
-    /// No sends from Annotate to OpenCode sessions.
-    OpenCodeProcessing,
     /// No transformations at all, built in or from `hex.config.ts`.
     Transforms,
     /// Every Labs feature off.
@@ -37,10 +34,9 @@ pub enum Lock {
 }
 
 impl Lock {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 5] = [
         Self::Meetings,
         Self::Annotate,
-        Self::OpenCodeProcessing,
         Self::Transforms,
         Self::Labs,
         Self::LoopbackTransforms,
@@ -51,7 +47,6 @@ impl Lock {
         match self {
             Self::Meetings => "DisableMeetings",
             Self::Annotate => "DisableAnnotate",
-            Self::OpenCodeProcessing => "DisableOpenCodeProcessing",
             Self::Transforms => "DisableTransforms",
             Self::Labs => "DisableLabs",
             Self::LoopbackTransforms => "RestrictTransformsToLoopback",
@@ -67,7 +62,6 @@ impl Lock {
         match self {
             Self::Meetings => "Meetings are managed by your organization",
             Self::Annotate => "Annotate is managed by your organization",
-            Self::OpenCodeProcessing => "OpenCode processing is managed by your organization",
             Self::Transforms => "Transformations are managed by your organization",
             Self::Labs => "Labs features are managed by your organization",
             Self::LoopbackTransforms => {
@@ -259,7 +253,6 @@ mod tests {
         assert!(policy.locks(Lock::Meetings));
         assert!(policy.locks(Lock::Labs));
         assert!(!policy.locks(Lock::Annotate));
-        assert!(!policy.locks(Lock::OpenCodeProcessing));
         assert!(!policy.locks(Lock::Transforms));
         assert!(!Policy::from_forced(|_| false).any());
         let keys: Vec<_> = Lock::ALL.map(Lock::key).into();
@@ -268,7 +261,6 @@ mod tests {
             [
                 "DisableMeetings",
                 "DisableAnnotate",
-                "DisableOpenCodeProcessing",
                 "DisableTransforms",
                 "DisableLabs",
                 "RestrictTransformsToLoopback"

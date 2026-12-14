@@ -613,12 +613,6 @@ pub(super) const KEYS: &[Key] = &[
          with Ctrl+Shift+V (Windows, Linux)",
     ),
     key(
-        "labs.opencode_in_wsl",
-        Kind::Bool,
-        "Labs: use an OpenCode service running in the default WSL distribution for Annotate's \
-         sends; looking for it can start WSL (Windows)",
-    ),
-    key(
         "labs.smart_spacing",
         Kind::Bool,
         "Labs: add a space before a dictation pasted right after a word (macOS)",
@@ -817,21 +811,6 @@ pub(super) const KEYS: &[Key] = &[
         "labs.annotate_agent_tools",
         Kind::Bool,
         "Labs: hex annotate inspect, zoom, and frames read a capture bundle in the CLI process (macOS, Linux, Windows)",
-    ),
-    key(
-        "labs.annotate_last_session",
-        Kind::Bool,
-        "Labs: a capture's suggestions lead with the session the last capture of the same site, terminal folder or app was sent to by hand in the past day; a suggestion only, never sent on its own, and saved rules still decide first (macOS, Linux, Windows)",
-    ),
-    key(
-        "labs.annotate_repeat_send",
-        Kind::Bool,
-        "Labs: a capture made within five minutes of sending one of the same site, terminal folder or app to a session by hand is sent to that session after the Undo countdown, and each send keeps the run going; Undo ends the run, and saved rules still decide first (macOS, Linux, Windows)",
-    ),
-    key(
-        "labs.annotate_arrow_suggestions",
-        Kind::Bool,
-        "Labs: a finished capture with sessions to offer opens its top five, most likely first; Up and Down move the highlight, Return sends to it (Shift-Return also saves a rule), and Escape or a click away folds the list and gives the keys back to the app in front (macOS)",
     ),
     key(
         "labs.screenshot_auto_close",
@@ -1271,21 +1250,6 @@ pub(super) const CAPTURE_KEYS: &[Key] = &[
         "capture.bundle_days",
         RETENTION_DAYS,
         "Days a capture is kept; none keeps it",
-    ),
-    key(
-        "capture.routing",
-        Kind::Json,
-        "Where captures go among OpenCode sessions: router settings (autoSend, sites, apps, smartRouting, …) as a JSON object",
-    ),
-    optional(
-        "capture.routing.agent_host",
-        Kind::Text,
-        "SSH host running OpenCode when sessions live on another computer; none uses this computer",
-    ),
-    optional(
-        "capture.routing.agent_opencode",
-        Kind::Text,
-        "The `opencode` command on `capture.routing.agent_host`; none uses direct HTTP over SSH (falling back to `opencode`)",
     ),
     key(
         "capture.show_overlays_in_recordings",

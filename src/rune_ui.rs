@@ -331,9 +331,6 @@ pub(crate) enum Destination {
     Meetings(Option<String>),
     Modes,
     History,
-    /// Annotate with the Auto-send rules sheet open.
-    #[cfg(hex_capture)]
-    RoutingRules,
 }
 
 /// Where `hex window show` opens the window. While Meetings is off, its
@@ -363,8 +360,6 @@ pub(crate) fn show(ui: &mut Ui, destination: Destination, tx: &mut Tx) {
             }
         }
         Destination::History => Pane::History,
-        #[cfg(hex_capture)]
-        Destination::RoutingRules => Pane::Annotate,
     };
     ui.close_dialogs();
     if pane.shown(ui) {
@@ -375,11 +370,6 @@ pub(crate) fn show(ui: &mut Ui, destination: Destination, tx: &mut Tx) {
         Destination::Meetings(Some(id)) => {
             ui.meetings.view = meetings::View::Recordings;
             ui.meetings.select(id);
-        }
-        #[cfg(hex_capture)]
-        Destination::RoutingRules => {
-            ui.captures.view = scrawl::View::Settings;
-            scrawl::routing_rules::open(ui);
         }
         _ => {}
     }
@@ -567,8 +557,6 @@ pub(crate) struct Ui {
     calls: calls::Calls,
     /// Meetings › Computer audio's app and output lists (Labs).
     meeting_audio: meetings::audio_source::Listing,
-    #[cfg(hex_capture)]
-    routing: scrawl::routing_rules::Routing,
     tour: Option<onboarding::Tour>,
     /// The new first run over the tour (Labs).
     first_run: Option<onboarding_kit::Onboard>,
@@ -707,8 +695,6 @@ impl Ui {
             sound_sets: sound_sets::SoundSets::default(),
             calls: calls::Calls::default(),
             meeting_audio: meetings::audio_source::Listing::default(),
-            #[cfg(hex_capture)]
-            routing: scrawl::routing_rules::Routing::default(),
             tour: None,
             first_run: None,
             platform: platform::PlatformState::new(platform::Capabilities::current()),
@@ -1093,8 +1079,6 @@ impl Ui {
             Modal::Vocabulary => vocabulary::on_close(self),
             Modal::Calls => calls::on_close(self),
             Modal::HistoryStats => {}
-            #[cfg(hex_capture)]
-            Modal::RoutingRules => scrawl::routing_rules::on_close(self),
         }
     }
 
@@ -1207,12 +1191,8 @@ fn on_key(ui: &mut Ui, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
         return true;
     }
     if let Some(modal) = ui.modal {
-        // A row's open menu or searchable picker inside Calls or Auto-send
-        // rules closes before the sheet itself.
-        #[cfg(hex_capture)]
-        if modal == Modal::RoutingRules && scrawl::routing_rules::close_picker(ui) {
-            return true;
-        }
+        // A row's open menu or searchable picker inside Calls closes
+        // before the sheet itself.
         let inner_menu = (modal == Modal::Calls && matches!(ui.open, Some(Menu::Call(_))))
             || (modal == Modal::Picker && ui.open == Some(Menu::Pick("picker-language")));
         if inner_menu {
@@ -1419,10 +1399,6 @@ fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     changed |= explainer::poll(ui, clock, on_screen, tx);
     changed |= sound_sets::poll(ui, clock, tx);
     changed |= calls::poll(ui, clock, on_screen);
-    #[cfg(hex_capture)]
-    {
-        changed |= scrawl::routing_rules::poll(ui, clock, on_screen);
-    }
     changed | settings::advance_capture(ui, clock, tx)
 }
 
@@ -1554,8 +1530,6 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         Some(Modal::HistoryStats) => {
             layer.extend(history::stats_modal(ui, p, cx).into_iter().flatten());
         }
-        #[cfg(hex_capture)]
-        Some(Modal::RoutingRules) => layer.extend(scrawl::routing_rules::modal(ui, p)),
         None => {}
     }
     #[cfg(all(target_os = "macos", hex_capture))]

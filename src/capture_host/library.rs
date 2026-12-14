@@ -1,15 +1,13 @@
-//! The captures folder as `hex capture list|show|send|route` read it. Reads
-//! and explanations run on the control thread, off the listener; a send goes
-//! through the `capture-route` thread so it orders with the capsule's.
+//! The captures folder as `hex capture list|show` read it. Reads run on the
+//! control thread, off the listener.
 
 use std::path::{Path, PathBuf};
 
 use scrawl_capture::bundle::{MANIFEST, manifest_name, read_manifest, resolve_bundle_dir_in};
-use scrawl_capture::delivery;
 use scrawl_capture::model::{CaptureMode, ScrawlBundle};
 
 use crate::control::{
-    ControlError, ControlReply, ScrawlCaptureDetail, ScrawlCaptureSession, ScrawlCaptureSummary,
+    ControlError, ControlReply, ScrawlCaptureDetail, ScrawlCaptureSummary,
 };
 
 /// How many captures `hex capture list` shows unless told.
@@ -82,30 +80,6 @@ pub fn show(capture: &str) -> Result<ControlReply, ControlError> {
     )))
 }
 
-pub fn send(capture: &str, to: Option<String>, always: bool) -> Result<ControlReply, ControlError> {
-    let dir = resolve(capture)?;
-    if manifest_name(&dir) != Some(MANIFEST) {
-        return Err(ControlError::new(
-            "unsupported",
-            "Legacy annotations open read-only; sending would change the original",
-        ));
-    }
-    if load(&dir).is_none() {
-        return Err(unreadable(&dir));
-    }
-    let message = super::routing::send_bundle(dir, to, always)
-        .map_err(|message| ControlError::new("failed", message))?;
-    Ok(ControlReply::done(message))
-}
-
-pub fn explain(capture: &str, ask_jev: bool) -> Result<ControlReply, ControlError> {
-    let dir = resolve(capture)?;
-    super::routing::router()
-        .run(|| scrawl_capture::routing::explain_bundle(&dir, None, ask_jev))
-        .map(|explanation| ControlReply::ScrawlCaptureRoute { explanation })
-        .map_err(|error| ControlError::new("failed", format!("{error:#}")))
-}
-
 /// A bundle name, path, or `latest`, inside the captures folder or not.
 pub(super) fn resolve(capture: &str) -> Result<PathBuf, ControlError> {
     let roots = crate::app_settings::capture_settings().annotation_roots();
@@ -164,14 +138,6 @@ fn summary(dir: &Path, bundle: &ScrawlBundle) -> ScrawlCaptureSummary {
         mode: mode.into(),
         app: bundle.target.app.clone(),
         words: scrawl_capture::transcribe::word_count(&bundle.transcript),
-        sent_to: bundle
-            .destination
-            .as_ref()
-            .map(|dest| ScrawlCaptureSession {
-                session: dest.session.clone(),
-                title: dest.title.clone(),
-            }),
-        queued: dir.join(delivery::PENDING).exists(),
     }
 }
 
@@ -209,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn a_capture_on_disk_summarizes_its_mode_words_and_send() {
+    fn a_capture_on_disk_summarizes_its_mode_and_words() {
         let root = std::env::temp_dir().join(format!(
             "hex-capture-library-{}",
             std::time::SystemTime::now()
@@ -231,7 +197,6 @@ mod tests {
             "destination":{{"session":"ses_1","title":"Hex","via":"chosen"}}}}"#
         );
         std::fs::write(dir.join("scrawl.json"), manifest).unwrap();
-        std::fs::write(dir.join(delivery::PENDING), "{}").unwrap();
 
         let resolved = resolve(dir.to_str().unwrap()).unwrap();
         let bundle = load(&resolved).expect("the manifest reads");
@@ -240,14 +205,6 @@ mod tests {
         assert_eq!(summary.mode, "window");
         assert_eq!(summary.app.as_deref(), Some("Brave"));
         assert_eq!(summary.words, 3);
-        assert_eq!(
-            summary.sent_to,
-            Some(ScrawlCaptureSession {
-                session: "ses_1".into(),
-                title: "Hex".into()
-            })
-        );
-        assert!(summary.queued);
         assert_eq!(
             resolve(root.join("missing.scrawl").to_str().unwrap())
                 .unwrap_err()

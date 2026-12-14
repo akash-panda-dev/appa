@@ -368,10 +368,6 @@ pub struct LabsSettings {
     pub meeting_shortcut: bool,
     /// With `labs.annotate_replay` on, keeps a rolling 15 s display buffer via `SCClipBufferingOutput` (macOS 27+).
     pub annotate_replay: bool,
-    /// An OpenCode service running in the default WSL distribution is used
-    /// for Annotate's sends ahead of a Windows one when it answers; Windows
-    /// answers when WSL answers nothing (Windows).
-    pub opencode_in_wsl: bool,
     /// Press Return after pasting a shortcut dictation.
     pub yolo_mode: bool,
     /// The apps Labs › YOLO mode sends in, by the names
@@ -416,18 +412,6 @@ pub struct LabsSettings {
     /// with no list open, pastes as clicking Paste does (macOS; Labs ›
     /// Shortcut pastes a capture).
     pub annotate_shortcut_pastes: bool,
-    /// A capture's suggestions lead with the session the last capture of the
-    /// same site, terminal folder or app was sent to by hand (Labs › Suggest
-    /// the last session).
-    pub annotate_last_session: bool,
-    /// A capture made within five minutes of a hand pick for the same site,
-    /// terminal folder or app is sent to that session after the Undo
-    /// countdown (Labs › Repeat the last send).
-    pub annotate_repeat_send: bool,
-    /// A finished capture opens its top five sessions, best first, and the
-    /// arrow keys, Return and Escape work them (macOS; Labs › Arrow keys
-    /// pick a session).
-    pub annotate_arrow_suggestions: bool,
     /// A screenshot card left alone in the corner closes by itself after a
     /// few seconds, as macOS's own thumbnail does (macOS; Labs › Auto-close
     /// screenshot cards).
@@ -696,7 +680,6 @@ impl Default for LabsSettings {
             rise_and_fall_sounds: false,
             voice_isolation: false,
             annotate_replay: false,
-            opencode_in_wsl: false,
             yolo_mode: false,
             yolo_mode_apps: Vec::new(),
             drop_transcribe: false,
@@ -709,9 +692,6 @@ impl Default for LabsSettings {
             auto_languages: Vec::new(),
             annotate_agent_tools: false,
             annotate_shortcut_pastes: false,
-            annotate_last_session: false,
-            annotate_repeat_send: false,
-            annotate_arrow_suggestions: false,
             screenshot_auto_close: false,
             unified_capture: false,
             api_processing: false,

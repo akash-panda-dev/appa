@@ -31,7 +31,6 @@ pub(crate) fn print(reply: ControlReply, output: Output) -> u8 {
         ControlReply::ScrawlCapture(report) => print!("{}", human_scrawl_capture(&report)),
         ControlReply::ScrawlCaptures { captures } => print!("{}", human_captures(&captures)),
         ControlReply::ScrawlCaptureDetail(detail) => print!("{}", human_capture_detail(&detail)),
-        ControlReply::ScrawlCaptureRoute { explanation } => print!("{explanation}"),
         ControlReply::Transcript { text } => println!("{text}"),
         ControlReply::Error { message, .. } => eprintln!("hex: {message}"),
     }
@@ -112,12 +111,6 @@ pub(super) fn capture_line(capture: &crate::control::ScrawlCaptureSummary) -> St
         line.push_str(&format!(" · {app}"));
     }
     line.push_str(&format!("  {} words", capture.words));
-    if let Some(sent) = &capture.sent_to {
-        line.push_str(&format!("  → {}", sent.title));
-    }
-    if capture.queued {
-        line.push_str(" (queued)");
-    }
     line
 }
 
@@ -129,9 +122,6 @@ pub(super) fn human_capture_detail(detail: &crate::control::ScrawlCaptureDetail)
     );
     if let Some(title) = &detail.window_title {
         out.push_str(&format!("Window: {title}\n"));
-    }
-    if let Some(sent) = &detail.summary.sent_to {
-        out.push_str(&format!("Sent to: {} ({})\n", sent.title, sent.session));
     }
     out.push_str(&format!(
         "{} marks, {} keyframes\n",

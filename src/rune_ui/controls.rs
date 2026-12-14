@@ -406,18 +406,6 @@ pub(super) fn section_with(
     section_line(p, key, title, accessory, rows, 0.0)
 }
 
-/// A [`section_with`] in a modal, whose label line sits on the modal's text
-/// rail, under its title.
-pub(super) fn modal_section_with(
-    p: Paint,
-    key: &str,
-    title: &str,
-    accessory: El,
-    rows: Vec<impl Into<CardRow>>,
-) -> El {
-    section_line(p, key, title, accessory, rows, METRICS.row_px)
-}
-
 fn section_line(
     p: Paint,
     key: &str,

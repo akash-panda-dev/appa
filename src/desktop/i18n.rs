@@ -760,10 +760,6 @@ mod tests {
         #[cfg(hex_capture)]
         include_str!("../rune_ui/capture_capsule/flow/step.rs"),
         #[cfg(hex_capture)]
-        include_str!("../rune_ui/capture_capsule/list_view.rs"),
-        #[cfg(hex_capture)]
-        include_str!("../rune_ui/capture_capsule/flow/routes.rs"),
-        #[cfg(hex_capture)]
         include_str!("../rune_ui/capture_capsule/flow/done.rs"),
         #[cfg(hex_capture)]
         include_str!("../rune_ui/capture_capsule/flow/press.rs"),
@@ -771,8 +767,6 @@ mod tests {
         include_str!("../rune_ui/capture_capsule/flow/words.rs"),
         #[cfg(hex_capture)]
         include_str!("../rune_ui/capture_capsule/surface.rs"),
-        #[cfg(hex_capture)]
-        include_str!("../rune_ui/capture_capsule/undo_ring.rs"),
         #[cfg(hex_capture)]
         include_str!("../rune_ui/capture_capsule/view.rs"),
         #[cfg(hex_capture)]

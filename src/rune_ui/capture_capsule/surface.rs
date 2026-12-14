@@ -80,28 +80,6 @@ pub(crate) const SEG_PL: f32 = 8.0;
 pub(crate) const SEG_PR: f32 = 10.0;
 /// Between a chip's label and its shortcut.
 pub(crate) const HINT_GAP: f32 = 6.0;
-/// The split destination chip's leading icon and trailing `⌄` half.
-pub(crate) const SEND_ICON: f32 = 14.0;
-/// Inside the send button: 8 pt before the arrow (its ink starts 2.5 pt
-/// inside its square, so it reads as 10.5), 4 pt to the name, and 10 pt
-/// after the name, so the arrow and the name sit evenly between its ends.
-pub(crate) const SEND_PL: f32 = 8.0;
-pub(crate) const SEND_ICON_GAP: f32 = 4.0;
-pub(crate) const SEND_PR: f32 = 10.0;
-pub(crate) const CHEVRON_W: f32 = CHIP_H - 2.0 * BUTTON_INSET;
-/// Between the split chip's send button and its ⌄ button: two buttons side
-/// by side, never one fill with a rule inside it.
-pub(crate) const SPLIT_GAP: f32 = 4.0;
-
-/// The open capsule is as wide as the list under it; its field takes what
-/// the rest leaves.
-pub(crate) const LIST_W: f32 = 360.0;
-pub(crate) const LIST_Y: f32 = TOP + ISLAND_H + 6.0;
-pub(crate) const LIST_PAD: f32 = CAPSULE.row_inset;
-pub(crate) const HEADER_H: f32 = 24.0;
-/// A list row, and the search field over them: the capsules' 32 pt action row.
-pub(crate) const ROW_H: f32 = CAPSULE.row_h;
-
 /// The capsule is a rounded rect, its corners the list's, so the two
 /// match and the square thumbnail sits in a corner that follows it.
 pub(crate) const SHELL_RADIUS: f32 = CAPSULE.radius;
@@ -189,10 +167,6 @@ pub(crate) fn ellipsize(text: &str, style: TextStyle, max: f32) -> String {
         .unwrap_or_else(|| "…".into())
 }
 
-/// The Undo chip's label; the seconds left show in the ring.
-pub(crate) fn undo_label() -> &'static str {
-    tr("Undo")
-}
 /// The recording's ✕ asks before it discards.
 pub(crate) fn keep_label() -> &'static str {
     tr("Keep recording")
@@ -201,7 +175,7 @@ pub(crate) fn discard_label() -> &'static str {
     tr("Discard")
 }
 
-/// Something the capsule shows, or a click on a row of its list.
+/// Something the capsule shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Id {
     Mode(Mode),
@@ -220,32 +194,11 @@ pub(crate) enum Id {
     Done,
     /// A quiet word on why, after the label.
     Why,
-    /// The Undo chip, while a send can be taken back.
-    Undo,
-    /// The unified split destination chip (`[→ ACME ⌄]` or `[⏱ ACME ⌄]`).
-    Split,
-    /// Left half of the split chip: sends immediately to the top suggestion.
-    QuickSend,
-    /// Right `⌄` half of the split chip: opens the Send-to list.
-    More,
-    /// Post-send `Always…` button beside Undo.
-    Always,
-    /// Options inside the inline `Always…` configurator popover.
-    AlwaysScopeNarrow,
-    AlwaysScopeWide,
-    AlwaysToSession,
-    AlwaysToProject,
-    AlwaysSave,
-    /// Opens Hex's Settings window directly to `Modal::RoutingRules`.
-    OpenRules,
     /// Pastes the capture.
     Paste,
-    /// The Send to… chip.
+    /// The one thing to do (Allow, Restart Hex, Try again, Annotate).
     Ask,
-    Search,
     Inspect,
-    /// A destination in the list below the capsule.
-    Row(usize),
     /// The recording's pen, lit while drawing; a click toggles drawing.
     Pen,
     /// The recording's source button beside the pen: it opens Area, Window,
@@ -272,22 +225,9 @@ impl Id {
             Id::Processing => "processing",
             Id::Done => "done",
             Id::Why => "why",
-            Id::Undo => "undo",
-            Id::Split => "split",
-            Id::QuickSend => "quick-send",
-            Id::More => "more",
-            Id::Always => "always",
-            Id::AlwaysScopeNarrow => "always-scope-narrow",
-            Id::AlwaysScopeWide => "always-scope-wide",
-            Id::AlwaysToSession => "always-to-session",
-            Id::AlwaysToProject => "always-to-project",
-            Id::AlwaysSave => "always-save",
-            Id::OpenRules => "open-rules",
             Id::Paste => "paste",
             Id::Ask => "ask",
-            Id::Search => "search",
             Id::Inspect => "inspect",
-            Id::Row(_) => "row",
             Id::Pen => "pen",
             Id::Source => "source",
         }
@@ -295,7 +235,7 @@ impl Id {
 
     /// Whether a lit chip of this kind wears the sliding highlight: the mode
     /// chips, whose selection travels. Every other lit button fills its own
-    /// box, and a queued split chip is two buttons, never one fill.
+    /// box.
     const fn lights(self) -> bool {
         matches!(self, Id::Mode(_))
     }
@@ -311,17 +251,15 @@ impl Id {
 
     /// The space between `self` and the item after it. The finished
     /// capsule's label stands clear of its actions, and the actions and ✕
-    /// sit together as one cluster, so Undo never floats between them.
+    /// sit together as one cluster.
     /// `self_active` / `next_active` distinguish a filled pill `Id::Ask`
     /// (Allow, Restart Hex, Try again) from plain text asks.
     fn gap_before(self, self_active: bool, next: Id, next_active: bool) -> f32 {
-        let next_button = matches!(next, Id::Paste | Id::Undo | Id::Split | Id::Always)
-            || (next == Id::Ask && next_active);
-        let self_button = matches!(self, Id::Paste | Id::Undo | Id::Split | Id::Always)
-            || (self == Id::Ask && self_active);
+        let next_button = next == Id::Paste || (next == Id::Ask && next_active);
+        let self_button = self == Id::Paste || (self == Id::Ask && self_active);
         match (self, next) {
             (Id::Done, Id::Why) => CHIP_GAP,
-            // Button fills (Paste, Undo, Allow, Restart Hex, Try again)
+            // Button fills (Paste, Allow, Restart Hex, Try again)
             // start 16 pt after the words, as far as the lead sits from the
             // wall and ✕ from the other: the words' trail, this, and the
             // box's 2 pt inset in its chip.
@@ -335,7 +273,7 @@ impl Id {
             // (the same-group arm below).
             // Boxed buttons and icons keep one even step beside ✕.
             (_, Id::Close) if self_button => CHIP_GAP,
-            (Id::Inspect | Id::Search, Id::Close) => CHIP_GAP,
+            (Id::Inspect, Id::Close) => CHIP_GAP,
             // The picker's line is one row of boxes too: the lit mode,
             // Record and ✕ stand 6 pt apart, so ✕ sits midway between the
             // fill before it and the wall.
@@ -363,22 +301,10 @@ impl Id {
             Id::Record => 8,
             Id::Cancel | Id::Keep => 9,
             Id::Finish | Id::Discard => 10,
-            Id::Always => 12,
-            Id::Undo => 13,
-            Id::Split => 14,
             Id::Paste => 14,
             Id::Inspect => 15,
-            Id::QuickSend
-            | Id::More
-            | Id::AlwaysScopeNarrow
-            | Id::AlwaysScopeWide
-            | Id::AlwaysToSession
-            | Id::AlwaysToProject
-            | Id::AlwaysSave
-            | Id::OpenRules => 22,
-            Id::Ask | Id::Search => 18,
+            Id::Ask => 18,
             Id::Close => 20,
-            Id::Row(_) => 21,
         }
     }
 }
@@ -417,17 +343,6 @@ pub(crate) fn shortcut_keycaps() -> Vec<String> {
         return ["⌥", "⇧", "S"].map(str::to_owned).into();
     }
     crate::app_settings::capture_hotkey_keycaps()
-}
-
-/// Width of the left send/queued half inside the split destination chip.
-pub(crate) fn split_send_width(name: &str) -> f32 {
-    SEND_PL + SEND_ICON + SEND_ICON_GAP + measure(name, medium()) + SEND_PR
-}
-
-/// Total chip width of the split destination chip: the send button, a
-/// 4 pt gap and the square ⌄ button.
-pub(crate) fn split_width(name: &str) -> f32 {
-    split_send_width(name) + SPLIT_GAP + CHEVRON_W + 2.0 * BUTTON_INSET
 }
 
 /// A chip's label, then its shortcut in quiet text, or a plain chip
@@ -497,83 +412,37 @@ fn done_row(done: &Done, cap: f32, raw: &mut Vec<(Id, String, f32, bool)>) {
             false,
         ));
     }
-    // Searching, the capsule keeps its own line (`Copied [→ SEER | ⌄] ✕`):
-    // the search field lives in the list under it.
-    // One action at most, the most urgent: take a send back, paste or
-    // inspect the capture (two quiet icons), or open the list. Where to
-    // send it lives in the list under the capsule, never in chips beside
-    // the label.
-    let listed = done.open.is_some();
-    if let Some(lit) = done.always_button {
-        let label = tr("Always…");
+    // One action at most, the most urgent: paste or inspect the capture
+    // (two quiet icons), or what the capsule asks for.
+    if done.paste {
+        let label = tr("Paste");
         raw.push((
-            Id::Always,
+            Id::Paste,
             label.into(),
-            keyed_width(&[], label, medium()),
-            lit,
-        ));
-    }
-    if done.undo {
-        raw.push((
-            Id::Undo,
-            String::new(),
-            keyed_width(&[], undo_label(), medium()),
+            keyed_width(&[], label, medium()).max(44.0),
             false,
         ));
-    } else if let Some(split) = &done.split {
-        let name = ellipsize(&split.name, medium(), cap);
-        raw.push((
-            Id::Split,
-            name.clone(),
-            split_width(&name),
-            split.kind == super::flow::SplitKind::Queued,
-        ));
-    } else {
-        if done.paste {
-            let label = tr("Paste");
-            raw.push((
-                Id::Paste,
-                label.into(),
-                keyed_width(&[], label, medium()).max(44.0),
-                false,
-            ));
-        }
-        // A filled primary ask (Allow, Restart Hex, Try again) sits in
-        // Paste's slot before any icon button (Inspect).
-        if let Some(ask) = done
-            .ask
-            .as_ref()
-            .filter(|_| done.ask_button && (!listed || done.ask_keys))
-        {
-            let width = keyed_width(&[], ask, medium()).max(44.0);
-            raw.push((Id::Ask, ask.clone(), width, true));
-        }
-        if done.inspect && !done.inspect_preview() {
-            raw.push((Id::Inspect, String::new(), CHIP_H, false));
-        }
-        // Where to send it is a click away, beside Paste, never opened for you.
-        // Over the suggestions it's Search, with the capture shortcut that
-        // opens it.
-        if let Some(ask) = done
-            .ask
-            .as_ref()
-            .filter(|_| !done.ask_button && (!listed || done.ask_keys))
-        {
-            if listed && done.ask_keys {
-                raw.push((Id::Search, ask.clone(), CHIP_H, false));
-            } else {
-                // A shortcut ask (Annotate ⌥⇧S) is a filled button, its own
-                // box beside ✕ rather than words ✕ tucks into.
-                let width = if done.ask_keys {
-                    let keys = shortcut_keycaps();
-                    let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
-                    keyed_width(&keys, ask, medium()) + 2.0 * BUTTON_INSET
-                } else {
-                    keyed_width(&[], ask, medium())
-                };
-                raw.push((Id::Ask, ask.clone(), width, done.ask_keys));
-            }
-        }
+    }
+    // A filled primary ask (Allow, Restart Hex, Try again) sits in
+    // Paste's slot before any icon button (Inspect).
+    if let Some(ask) = done.ask.as_ref().filter(|_| done.ask_button) {
+        let width = keyed_width(&[], ask, medium()).max(44.0);
+        raw.push((Id::Ask, ask.clone(), width, true));
+    }
+    if done.inspect && !done.inspect_preview() {
+        raw.push((Id::Inspect, String::new(), CHIP_H, false));
+    }
+    if let Some(ask) = done.ask.as_ref().filter(|_| !done.ask_button) {
+        // A shortcut ask (Annotate ⌥⇧S) is a filled button, its own
+        // box beside ✕ rather than words ✕ tucks into.
+        let width = if done.ask_keys {
+            let keys = shortcut_keycaps();
+            let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+            keyed_width(&keys, ask, medium()) + 2.0 * BUTTON_INSET
+        } else {
+            keyed_width(&[], ask, medium())
+        };
+        raw.push((Id::Ask, ask.clone(), width, done.ask_keys));
     }
     raw.push((Id::Close, String::new(), CHIP_H, false));
 }
@@ -681,28 +550,6 @@ pub(crate) fn layout_at(
                 .map(gap_after)
                 .sum::<f32>()
     };
-    // An open list is never narrower than `LIST_W`, and the capsule above
-    // it is as wide: the search grows, or ✕ moves out to the list's edge.
-    // A card's top line is as wide as the card, as the list's is.
-    let listed = matches!(pres, Pres::Done(Done { open: Some(_), .. }));
-    let configuring = matches!(
-        pres,
-        Pres::Done(Done {
-            always_popover: Some(_),
-            ..
-        })
-    );
-    let min_w = if listed {
-        LIST_W
-    } else if configuring {
-        super::always_view::POP_W
-    } else {
-        0.0
-    };
-    let mut spread = 0.0;
-    if min_w > 0.0 && raw.last().is_some_and(|r| r.0 == Id::Close) {
-        spread = (min_w - 2.0 * ISLAND_INSET - span(&widths, 0)).max(0.0);
-    }
     let (l, r) = if held_row {
         let row = span(&widths, 1);
         (
@@ -710,15 +557,9 @@ pub(crate) fn layout_at(
             CX + row * 0.5 + ISLAND_INSET,
         )
     } else {
-        let w = span(&widths, 0) + spread + 2.0 * ISLAND_INSET;
+        let w = span(&widths, 0) + 2.0 * ISLAND_INSET;
         (CX - w * 0.5, CX + w * 0.5)
     };
-    // The room a wide list leaves goes between the label and the actions,
-    // so they and ✕ stay one cluster at the right.
-    let cluster = raw
-        .iter()
-        .position(|r| r.0.group() != 0)
-        .unwrap_or(raw.len().saturating_sub(1));
     let mut x = l + ISLAND_INSET;
     let mut items = Vec::with_capacity(raw.len());
     for (i, (id, ident, _, active)) in raw.iter().enumerate() {
@@ -731,9 +572,6 @@ pub(crate) fn layout_at(
         });
         if i + 1 < raw.len() {
             x += w + gap_after(i);
-        }
-        if i + 1 == cluster {
-            x += spread;
         }
     }
     ([l, TOP, r - l, ISLAND_H], items)
@@ -1057,7 +895,7 @@ impl Surface {
 
 #[cfg(test)]
 mod tests {
-    use super::super::flow::{Dest, Footer, Lead, List};
+    use super::super::flow::Lead;
     use super::*;
 
     fn recording(chips: bool) -> Pres {
@@ -1079,36 +917,11 @@ mod tests {
         now
     }
 
-    fn ruled(undo: bool) -> Pres {
+    fn copied() -> Pres {
         Pres::Done(Done {
-            why: Some("rule".into()),
-            undo,
-            ask: Some("Send to…".into()),
-            ..Done::plain(Lead::Check, "Sent to SEER")
-        })
-    }
-
-    fn open() -> Pres {
-        Pres::Done(Done {
-            open: Some((
-                rune::TextEdit::default(),
-                List {
-                    rows: vec![
-                        Dest::new("SEER", "same page"),
-                        Dest::new("HOME", "yesterday"),
-                    ],
-                    title: "Send to",
-                    min_rows: 0,
-                    selected: 0,
-                    target: Some(0),
-                    footer: Footer::Search { remember: false },
-                    always: None,
-                    queued: false,
-                    suggested: 1,
-                    arrows: false,
-                },
-            )),
-            ..Done::plain(Lead::Check, "")
+            why: Some("copied".into()),
+            ask: Some("Paste".into()),
+            ..Done::plain(Lead::Check, "Saved")
         })
     }
 
@@ -1175,8 +988,7 @@ mod tests {
                 mode: Mode::Screen,
                 phone: false,
             },
-            ruled(true),
-            open(),
+            copied(),
         ] {
             let (shell, items) = layout(&pres, "0:00");
             let first = items.first().unwrap().rect;
@@ -1192,14 +1004,7 @@ mod tests {
                 let want = pair[0]
                     .id
                     .gap_before(pair[0].active, pair[1].id, pair[1].active);
-                // An open list's capsule is the list's width: the room that
-                // leaves goes after the label, before the actions.
-                let spread = matches!(pres, Pres::Done(Done { open: Some(_), .. }))
-                    && matches!(pair[0].id, Id::Done | Id::Why);
-                assert!(
-                    (gap - want).abs() < 1e-3 || (spread && gap > want),
-                    "{gap} != {want}"
-                );
+                assert!((gap - want).abs() < 1e-3, "{gap} != {want}");
                 assert!(
                     [
                         CHIP_GAP,
@@ -1214,29 +1019,11 @@ mod tests {
                 );
             }
         }
-        let (shell, _) = layout(&open(), "0:00");
-        assert!(
-            (shell[2] - LIST_W).abs() < 0.5,
-            "the open capsule is the list's width"
-        );
-    }
-
-    /// The Undo chip is laid out as wide as it's drawn: its label in
-    /// the kit's `ui_medium`, with no shortcut beside it.
-    #[test]
-    fn the_undo_chip_is_as_wide_as_its_label_is_drawn() {
-        let (_, items) = layout(&ruled(true), "0:00");
-        let undo = items.iter().find(|i| i.id == Id::Undo).unwrap();
-        assert_eq!(undo.rect[2], keyed_width(&[], undo_label(), medium()));
-        assert_ne!(
-            keyed_width(&[], undo_label(), medium()),
-            keyed_width(&[], undo_label(), small())
-        );
     }
 
     #[test]
     fn a_new_label_is_a_new_piece() {
-        let mut s = Surface::new().settled(ruled(false));
+        let mut s = Surface::new().settled(copied());
         let old = s
             .items
             .iter()
@@ -1244,7 +1031,7 @@ mod tests {
             .unwrap()
             .key
             .clone();
-        s.set(Pres::Done(Done::plain(Lead::Check, "Taken back")), 1.0);
+        s.set(Pres::Done(Done::plain(Lead::Check, "Copied")), 1.0);
         run(&mut s, 1.0, 2.0);
         let new = s
             .items
@@ -1291,9 +1078,9 @@ mod tests {
         assert!(s.items.iter().all(|i| i.motion == tuning::get().island));
 
         s.set(Pres::Processing, now + 1.0);
-        s.set(ruled(true), now + 2.0);
+        s.set(copied(), now + 2.0);
         assert!(s.items.iter().any(|i| i.id == Id::Close));
-        assert!(s.items.iter().any(|i| i.id == Id::Undo));
+        assert!(s.items.iter().any(|i| i.id == Id::Ask));
     }
 
     #[test]
@@ -1354,7 +1141,7 @@ mod tests {
 
     #[test]
     fn long_names_end_in_an_ellipsis() {
-        let cut = ellipsize("OpenCode Desktop · Problems board rewrite", medium(), 120.0);
+        let cut = ellipsize("Project Notes · Problems board rewrite", medium(), 120.0);
         assert!(
             cut.ends_with('…') && measure(&cut, medium()) <= 120.0,
             "{cut}"

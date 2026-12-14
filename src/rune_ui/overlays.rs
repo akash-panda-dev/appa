@@ -9,8 +9,6 @@ pub(crate) enum Modal {
     Vocabulary,
     Calls,
     HistoryStats,
-    #[cfg(hex_capture)]
-    RoutingRules,
 }
 
 /// The one anchored menu or popover that is open.

@@ -907,11 +907,6 @@ pub(crate) fn open_paste_history() {
     });
 }
 
-#[cfg(hex_capture)]
-pub(crate) fn open_routing_rules() {
-    with_window(|window| show(window, Destination::RoutingRules));
-}
-
 fn spawn_clipboard_copy(
     what: &'static str,
     render: impl FnOnce() -> Result<String> + Send + 'static,

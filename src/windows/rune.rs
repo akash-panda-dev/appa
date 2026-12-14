@@ -705,19 +705,6 @@ impl crate::control::host::Host for WindowsControl {
             }
             C::ScrawlCaptureList { limit } => capture::list_captures(limit),
             C::ScrawlCaptureShow { capture } => capture::show_capture(&capture),
-            C::ScrawlCaptureSend {
-                capture,
-                to,
-                always,
-            } => capture::send_capture(&capture, to, always),
-            C::ScrawlCaptureUndo => {
-                capture::send_to_listener(CaptureControl::Command(CaptureCommand::Undo))
-                    .map(|()| ControlReply::done("Asked Hex to take the newest send back"))
-                    .map_err(|error| ControlError::new("not-ready", format!("{error:#}")))
-            }
-            C::ScrawlCaptureRoute { capture, ask_jev } => {
-                capture::explain_capture(&capture, ask_jev)
-            }
             _ => unreachable!("only Annotate's commands"),
         };
         result.unwrap_or_else(ControlReply::from)

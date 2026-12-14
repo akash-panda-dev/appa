@@ -259,11 +259,7 @@ fn describe(key: &Key, json: &Value, environment: &access::Environment<'_>) -> S
 }
 
 fn pointer(key: &str) -> String {
-    match key {
-        "capture.routing.agent_host" => "/capture/routing/agentHost".into(),
-        "capture.routing.agent_opencode" => "/capture/routing/agentOpencode".into(),
-        _ => format!("/{}", key.replace('.', "/")),
-    }
+    format!("/{}", key.replace('.', "/"))
 }
 
 /// Validates `raw` for `name` against `settings` and returns the settings
@@ -644,23 +640,6 @@ fn parse(key: &Key, raw: &str, shortcuts: &ShortcutRules) -> Result<Value, Contr
                 }
                 _ => Value::String((*choice).into()),
             })
-        }
-        #[cfg(hex_capture)]
-        Kind::Text
-            if matches!(
-                name,
-                "capture.routing.agent_host" | "capture.routing.agent_opencode"
-            ) =>
-        {
-            if trimmed.starts_with('-') || !scrawl_capture::config::safe_word(trimmed) {
-                let what = if name == "capture.routing.agent_host" {
-                    "expected an SSH host name or user@host"
-                } else {
-                    "expected a command name or path"
-                };
-                return Err(invalid(name, what));
-            }
-            Ok(Value::String(trimmed.into()))
         }
         Kind::Text => Ok(Value::String(raw.into())),
         Kind::Path => {
@@ -1208,29 +1187,6 @@ mod tests {
                 "`{prefix}` names no setting"
             );
         }
-    }
-
-    #[cfg(hex_capture)]
-    #[test]
-    fn capture_routing_is_set_as_one_object_without_a_jev_key() {
-        let settings = AppSettings::default();
-        let value = concat!(
-            r#"{"smartRouting": true, "sites": {"https://example.com": "ses_a"}, "#,
-            r#""jevApiKey": "not-a-real-key"}"#
-        );
-        let change = apply(&settings, "capture.routing", value, &rules()).unwrap();
-        let config = change.settings.capture.routing.config();
-        assert!(config.smart_routing);
-        assert_eq!(config.sites.len(), 1);
-        assert_eq!(config.jev_api_key, None);
-        let shown = get(&change.settings, "capture.routing").unwrap();
-        assert!(!shown[0].value.to_string().contains("not-a-real-key"));
-        assert_eq!(
-            apply(&settings, "capture.routing", "[", &rules())
-                .unwrap_err()
-                .code,
-            "invalid-value"
-        );
     }
 
     #[test]
@@ -2115,79 +2071,5 @@ mod tests {
         .unwrap();
         assert!(!change.settings.labs.parakeet_ultra);
         assert_eq!(change.settings.transcription.model.as_str(), "parakeet_v3");
-    }
-
-    #[cfg(hex_capture)]
-    #[test]
-    fn capture_routing_agent_host_and_opencode_read_write_and_save_compatibly() {
-        let base = AppSettings::default();
-        assert_eq!(
-            get(&base, "capture.routing.agent_host").unwrap()[0].value,
-            Value::Null
-        );
-        assert_eq!(
-            get(&base, "capture.routing.agent_opencode").unwrap()[0].value,
-            Value::Null
-        );
-
-        let updated = apply(
-            &base,
-            "capture.routing.agent_host",
-            "  user@devbox.example  ",
-            &rules(),
-        )
-        .unwrap()
-        .settings;
-        let updated = apply(
-            &updated,
-            "capture.routing.agent_opencode",
-            "~/bin/opencode",
-            &rules(),
-        )
-        .unwrap()
-        .settings;
-
-        assert_eq!(
-            updated.capture.routing.config().agent_host(),
-            Some("user@devbox.example")
-        );
-        assert_eq!(
-            updated.capture.routing.config().configured_agent_opencode(),
-            Some("~/bin/opencode")
-        );
-        assert_eq!(
-            get(&updated, "capture.routing.agent_host").unwrap()[0].value,
-            Value::String("user@devbox.example".into())
-        );
-        assert_eq!(
-            get(&updated, "capture.routing.agent_opencode").unwrap()[0].value,
-            Value::String("~/bin/opencode".into())
-        );
-
-        // Saved JSON preserves camelCase keys inside capture.routing.
-        let saved = serde_json::to_value(&updated).unwrap();
-        assert_eq!(
-            saved.pointer("/capture/routing/agentHost"),
-            Some(&Value::String("user@devbox.example".into()))
-        );
-        assert_eq!(
-            saved.pointer("/capture/routing/agentOpencode"),
-            Some(&Value::String("~/bin/opencode".into()))
-        );
-
-        // Clearing with `none` restores None; invalid values are rejected.
-        let cleared = apply(&updated, "capture.routing.agent_host", "none", &rules())
-            .unwrap()
-            .settings;
-        assert_eq!(cleared.capture.routing.config().agent_host, None);
-        for bad in ["-oProxyCommand=id", "bad host", "host;id"] {
-            assert_eq!(
-                apply(&base, "capture.routing.agent_host", bad, &rules())
-                    .unwrap_err()
-                    .code,
-                "invalid-value",
-                "{bad}"
-            );
-        }
     }
 }

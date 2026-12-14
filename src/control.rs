@@ -214,26 +214,6 @@ pub enum ControlCommand {
     ScrawlCaptureShow {
         capture: String,
     },
-    /// Sends a capture to an OpenCode session: `to`, or where its route or
-    /// its last send says.
-    ScrawlCaptureSend {
-        capture: String,
-        #[serde(default)]
-        to: Option<String>,
-        /// Also save a rule sending the capture's site or app there (the
-        /// newest routed capture only).
-        #[serde(default)]
-        always: bool,
-    },
-    /// Takes the newest send back while it can be undone.
-    ScrawlCaptureUndo,
-    /// What routing sees for a capture and what it decides. `ask_jev` asks
-    /// Jev again (one call).
-    ScrawlCaptureRoute {
-        capture: String,
-        #[serde(default)]
-        ask_jev: bool,
-    },
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -279,9 +259,6 @@ pub enum ControlReply {
         captures: Vec<ScrawlCaptureSummary>,
     },
     ScrawlCaptureDetail(Box<ScrawlCaptureDetail>),
-    ScrawlCaptureRoute {
-        explanation: String,
-    },
     /// `hex dictation stop --print` or `hex transcribe`: the transcript.
     Transcript {
         text: String,
@@ -433,7 +410,7 @@ pub struct ScrawlCaptureOutcome {
 /// A capture on disk, as `hex capture list` shows it.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct ScrawlCaptureSummary {
-    /// The bundle's folder name, which `show`, `send`, and `route` take.
+    /// The bundle's folder name, which `show` takes.
     pub id: String,
     pub bundle: std::path::PathBuf,
     pub created_at_ms: u64,
@@ -442,17 +419,6 @@ pub struct ScrawlCaptureSummary {
     pub mode: String,
     pub app: Option<String>,
     pub words: usize,
-    /// The session it was sent to, if it was.
-    pub sent_to: Option<ScrawlCaptureSession>,
-    /// OpenCode didn't take its send yet; Hex retries it.
-    #[serde(default)]
-    pub queued: bool,
-}
-
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-pub struct ScrawlCaptureSession {
-    pub session: String,
-    pub title: String,
 }
 
 /// `hex capture show`: a capture's summary with its words and files.
@@ -1910,18 +1876,6 @@ mod tests {
                 action: ScrawlCaptureAction::Stop
             }
         );
-        let send: ControlRequest = serde_json::from_str(&format!(
-            r#"{{"version":{CONTROL_VERSION},"command":"scrawl-capture-send","capture":"latest"}}"#
-        ))
-        .unwrap();
-        assert_eq!(
-            send.command,
-            ControlCommand::ScrawlCaptureSend {
-                capture: "latest".into(),
-                to: None,
-                always: false,
-            }
-        );
     }
 
     #[test]
@@ -2022,10 +1976,6 @@ mod tests {
             ControlReply::ScrawlCaptures {
                 captures: vec![ScrawlCaptureSummary {
                     id: "1.scrawl".into(),
-                    sent_to: Some(ScrawlCaptureSession {
-                        session: "ses_1".into(),
-                        title: "Hex".into(),
-                    }),
                     ..ScrawlCaptureSummary::default()
                 }],
             },
@@ -2039,9 +1989,6 @@ mod tests {
                 video: Some("/tmp/1.scrawl/video.mp4".into()),
                 ..ScrawlCaptureDetail::default()
             })),
-            ControlReply::ScrawlCaptureRoute {
-                explanation: "Capture   1.scrawl".into(),
-            },
             ControlReply::Transcript {
                 text: "Ship it.".into(),
             },

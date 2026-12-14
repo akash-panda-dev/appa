@@ -67,7 +67,6 @@ impl Feature {
             Self::Screenshots => "Screenshots",
             Self::AnnotateReplay => "Annotate last 15 seconds",
             Self::CapsLockDictation => "Caps Lock dictation",
-            Self::OpenCodeInWsl => "OpenCode in WSL",
             Self::ApiProcessing => "Process API transcripts",
             Self::ApiTimestamps => "Timestamps in API transcripts",
             Self::SpeakersOnly => "Only on speakers",
@@ -86,9 +85,6 @@ impl Feature {
             Self::VocabularyMenu => "Vocabulary menu",
             Self::AnnotateAgentTools => "Agent tools for captures",
             Self::AnnotateShortcutPastes => "Shortcut pastes a capture",
-            Self::AnnotateLastSession => "Suggest the last session",
-            Self::AnnotateRepeatSend => "Repeat the last send",
-            Self::AnnotateArrowSuggestions => "Arrow keys pick a session",
             Self::Signature => "Signature",
             Self::DictationStyle => "Dictation style",
             Self::HudHeight => "HUD height",
@@ -298,9 +294,6 @@ impl Feature {
             Self::CapsLockDictation => {
                 "Press Caps Lock to start dictating and again to finish. Hex keeps Caps Lock off and uses its light while it records and writes the text"
             }
-            Self::OpenCodeInWsl => {
-                "Use OpenCode running in your default WSL distribution for Annotate's sends. Looking for it can start WSL"
-            }
             Self::ApiProcessing => {
                 "Apps that use Hex's local API can ask for text with Global mode's replacements, corrections, rewriting, and transformations applied"
             }
@@ -357,15 +350,6 @@ impl Feature {
             }
             Self::AnnotateShortcutPastes => {
                 "Press the Annotate shortcut again to paste a finished capture when its capsule shows Paste"
-            }
-            Self::AnnotateLastSession => {
-                "Suggests the session your last capture of the same site, terminal folder, or app went to"
-            }
-            Self::AnnotateArrowSuggestions => {
-                "Opens a finished capture's top five sessions so the arrow keys and Return send it"
-            }
-            Self::AnnotateRepeatSend => {
-                "Sends a capture to the session you picked for the same site, terminal folder, or app in the last five minutes"
             }
             Self::Signature => "Add a line to the end of each dictation, such as \"Sent from Hex\"",
             Self::DictationStyle => {

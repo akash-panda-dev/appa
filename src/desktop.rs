@@ -12,7 +12,6 @@ pub(crate) mod log_trim;
 pub(crate) mod login_item;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 pub(crate) mod onboarding;
-pub(crate) mod opencode_service;
 pub(crate) mod overlay_dock;
 #[cfg(target_os = "macos")]
 pub(crate) mod permission_guide;

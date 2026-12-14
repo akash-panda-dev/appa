@@ -807,18 +807,6 @@ unsafe extern "C" fn event_callback(
     } else {
         None
     };
-    // A press anywhere while the list or suggestions are open may fold it; the click still
-    // goes to the app and to the listener as chord evidence.
-    #[cfg(hex_capture)]
-    if matches!(
-        event_type,
-        EVENT_LEFT_MOUSE_DOWN | EVENT_RIGHT_MOUSE_DOWN | EVENT_OTHER_MOUSE_DOWN
-    ) && (crate::capture_host::list_open()
-        || crate::capture_host::suggesting()
-        || crate::capture_host::popover_open())
-    {
-        crate::capture_host::capsule_key(crate::capture_host::CapsuleKey::Press);
-    }
     if matches!(
         event_type,
         EVENT_LEFT_MOUSE_DRAGGED | EVENT_RIGHT_MOUSE_DRAGGED | EVENT_OTHER_MOUSE_DRAGGED
@@ -945,28 +933,18 @@ unsafe extern "C" fn event_callback(
     }
 }
 
-/// What the session tap does with a key while the capture capsule's list
-/// is open (`capture_host::list_open`).
+/// What the session tap does with a key while the Paste Last browser is
+/// open (`paste::browse::active`).
 #[cfg(hex_capture)]
 enum ListSwallow {
     /// Not the list's.
     No,
-    /// The list's Escape: kept from the app and from the listener, so it
-    /// cancels nothing else.
+    /// The list's: kept from the app and from the listener, so it cancels
+    /// nothing else.
     Only,
-    /// The list's, or the release of a key it took: kept from the app, but
-    /// the listener still sees it, so a held ⌥ typing a character stays a
-    /// chord rather than a dictation.
+    /// The release of a key it took: kept from the app, but the listener
+    /// still sees it, so a held ⌥ stays a chord rather than a dictation.
     AfterListener,
-}
-
-/// Whether the capsule's list or suggestions may take a key press: only
-/// while captures are on, something is open, and shortcuts are live (no
-/// binding is being recorded and Hex isn't paused). With captures turned
-/// off, a capsule left open takes nothing.
-#[cfg(hex_capture)]
-fn list_takes_keys(capture_on: bool, open: bool, suspended: bool) -> bool {
-    capture_on && open && !suspended
 }
 
 /// Hands Labs › Screenshots its keys (`screenshots::key`): its shortcut,
@@ -1003,10 +981,8 @@ fn screenshot_tap(event_type: u32, event: EventRef) -> crate::screenshots::Take 
     })
 }
 
-/// Hands the open list its keys (`capture_host::list_key`) on the tap's
-/// thread; their releases stay with it even after it closes.
-#[cfg(hex_capture)]
 /// What a key press types in the active layout.
+#[cfg(hex_capture)]
 fn typed_text(event: EventRef) -> String {
     let mut typed = [0u16; 8];
     let mut length = 0usize;
@@ -1017,27 +993,11 @@ fn typed_text(event: EventRef) -> String {
     String::from_utf16_lossy(&typed[..length.min(typed.len())])
 }
 
+/// Hands the Paste Last browser its keys on the tap's thread; their releases
+/// stay with it even after it closes.
+#[cfg(hex_capture)]
 fn list_tap(event_type: u32, event: EventRef) -> ListSwallow {
-    use crate::capture_host::{CapsuleKey, ListTap, capsule_key, list_key, list_open, suggesting};
     static TAKEN: Mutex<u128> = Mutex::new(0);
-    // Shift is followed always, so a release while nothing showed never
-    // leaves it stuck down; the list or suggestions hear each change.
-    static SHIFT: AtomicBool = AtomicBool::new(false);
-    if event_type == EVENT_FLAGS_CHANGED {
-        const SHIFT_MASK: u64 = 1 << 17;
-        // SAFETY: CoreGraphics supplied a valid event.
-        let down = unsafe { CGEventGetFlags(event) } & SHIFT_MASK != 0;
-        if SHIFT.swap(down, Ordering::Relaxed) != down
-            && list_takes_keys(
-                crate::app_settings::capture_on(),
-                list_open() || suggesting(),
-                crate::app_settings::shortcuts_suspended(),
-            )
-        {
-            capsule_key(CapsuleKey::Shift(down));
-        }
-        return ListSwallow::No;
-    }
     if !matches!(event_type, EVENT_KEY_DOWN | EVENT_KEY_UP) {
         return ListSwallow::No;
     }
@@ -1057,22 +1017,6 @@ fn list_tap(event_type: u32, event: EventRef) -> ListSwallow {
         };
     }
     if *taken & bit != 0 {
-        if !crate::paste::browse::active()
-            && list_takes_keys(
-                crate::app_settings::capture_on(),
-                list_open(),
-                crate::app_settings::shortcuts_suspended(),
-            )
-        {
-            // SAFETY: CoreGraphics supplied a valid event.
-            let flags = unsafe { CGEventGetFlags(event) };
-            if let ListTap::Key(key) = list_key(code, flags, &typed_text(event))
-                && key.repeats_in_search()
-            {
-                drop(taken);
-                capsule_key(key);
-            }
-        }
         return ListSwallow::Only;
     }
     if crate::paste::browse::active() && !crate::app_settings::shortcuts_suspended() {
@@ -1118,57 +1062,7 @@ fn list_tap(event_type: u32, event: EventRef) -> ListSwallow {
             }
         }
     }
-    let suggesting = suggesting();
-    if !list_takes_keys(
-        crate::app_settings::capture_on(),
-        list_open() || suggesting,
-        crate::app_settings::shortcuts_suspended(),
-    ) {
-        return ListSwallow::No;
-    }
-    // SAFETY: CoreGraphics supplied a valid event.
-    let flags = unsafe { CGEventGetFlags(event) };
-    if crate::app_settings::runtime_hotkeys()
-        .all()
-        .iter()
-        .flatten()
-        .any(|hotkey| hotkey.matches_key_press(code, flags))
-    {
-        return ListSwallow::No;
-    }
-    let typed = typed_text(event);
-    match list_key(code, flags, &typed) {
-        // The suggestions take only what their keys say (the toast's Return
-        // and Tab, and text once the pointer moved onto them); the rest goes
-        // on (the capture shortcut reaches them through the listener).
-        ListTap::Key(key) if suggesting => {
-            *taken |= bit;
-            drop(taken);
-            if capsule_key(key) {
-                ListSwallow::AfterListener
-            } else {
-                *TAKEN.lock().unwrap_or_else(|error| error.into_inner()) &= !bit;
-                ListSwallow::No
-            }
-        }
-        _ if suggesting => ListSwallow::No,
-        ListTap::Pass => ListSwallow::No,
-        ListTap::Swallow => {
-            *taken |= bit;
-            ListSwallow::AfterListener
-        }
-        ListTap::Key(key) => {
-            *taken |= bit;
-            drop(taken);
-            let escape = key == CapsuleKey::Escape;
-            capsule_key(key);
-            if escape {
-                ListSwallow::Only
-            } else {
-                ListSwallow::AfterListener
-            }
-        }
-    }
+    ListSwallow::No
 }
 
 /// What the session tap does with an event while a capture records.

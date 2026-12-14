@@ -19,9 +19,6 @@ impl Feature {
                     | Self::CopyCaptureZip
                     | Self::AnnotateAgentTools
                     | Self::AnnotateShortcutPastes
-                    | Self::AnnotateLastSession
-                    | Self::AnnotateRepeatSend
-                    | Self::AnnotateArrowSuggestions
                     | Self::ScreenshotAutoClose
                     | Self::UnifiedCapture
             )
@@ -133,9 +130,6 @@ mod tests {
             Feature::CopyCaptureZip,
             Feature::AnnotateAgentTools,
             Feature::AnnotateShortcutPastes,
-            Feature::AnnotateLastSession,
-            Feature::AnnotateRepeatSend,
-            Feature::AnnotateArrowSuggestions,
             Feature::ScreenshotAutoClose,
             Feature::UnifiedCapture,
         ] {

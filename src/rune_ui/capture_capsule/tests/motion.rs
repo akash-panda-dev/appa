@@ -89,88 +89,21 @@ fn scripts() -> Vec<Script> {
             beats: vec![(0.2, stage(Stage::Recording)), (1.0, Click(Id::Cancel))],
             end: 1.0 + super::flow::DISCARD_ASK_S + 1.2,
         },
+        // A new capture over a finished one: the finished capsule's
+        // content gives way to the recording's, then the picker's.
         Script {
-            name: "rule-undo",
-            beats: vec![
-                (0.2, stage(Stage::Recording)),
-                (1.2, stage(Stage::Transcribing)),
-                (2.4, In(Input::Routed(rule()))),
-                (3.6, Click(Id::Undo)),
-                (4.0, In(Input::Undone(Undone::TakenBack))),
-            ],
-            end: 8.8,
-        },
-        // A new capture over a sent one: the finished capsule's content
-        // gives way to the recording's, then the picker's.
-        Script {
-            name: "sent-then-record",
+            name: "done-then-record",
             beats: vec![
                 (0.2, stage(Stage::Transcribing)),
-                (1.2, In(Input::Routed(rule()))),
+                (1.2, stage(Stage::Done)),
                 (2.4, stage(Stage::Recording)),
                 (2.6, Click(Id::Source)),
                 (3.4, Click(Id::Mode(Mode::Area))),
             ],
             end: 5.0,
         },
-        // The main path: the suggestions, Shift down, then a digit.
-        Script {
-            name: "suggest-pick",
-            beats: vec![
-                (0.2, stage(Stage::Transcribing)),
-                (1.2, In(Input::Routed(guess()))),
-                (2.2, In(Input::Shift(true))),
-                (2.8, In(Input::SendRow(1))),
-                (3.0, In(Input::Shift(false))),
-            ],
-            end: 6.4,
-        },
-        Script {
-            name: "suggest-escape",
-            beats: vec![
-                (0.2, stage(Stage::Transcribing)),
-                (1.2, In(Input::Routed(guess_five()))),
-                (2.6, In(Input::Escape)),
-            ],
-            end: 4.4,
-        },
-        Script {
-            name: "rule-sends",
-            beats: vec![
-                (0.2, stage(Stage::Transcribing)),
-                (1.2, In(Input::Routed(rule()))),
-                (1.5, In(Input::Settled)),
-            ],
-            // "Sent" at once, its Undo, then the list chip once it ends.
-            end: 1.2 + undo_s() + 1.9,
-        },
-        Script {
-            name: "guess-list-send",
-            beats: vec![
-                (0.2, stage(Stage::Transcribing)),
-                (1.2, In(Input::Routed(guess()))),
-                (2.2, In(Input::OpenList)),
-                (3.0, In(Input::Move(1))),
-                (3.5, In(Input::Move(1))),
-                (4.0, In(Input::Type("ho".into()))),
-                (4.8, In(Input::Send { always: false })),
-            ],
-            end: 9.0,
-        },
-        Script {
-            name: "no-answer",
-            beats: vec![
-                (0.2, stage(Stage::Transcribing)),
-                (1.2, In(Input::Routed(no_answer()))),
-                (2.4, In(Input::OpenList)),
-                (3.4, In(Input::Escape)),
-                (4.4, In(Input::Dismiss)),
-            ],
-            end: 5.4,
-        },
         // The whole path: a recording that ⌥⇧S stops (the host's stages),
-        // the guesses come, one is picked, Sent with Undo, gone; then a
-        // saved rule sends on its own and leaves by itself.
+        // is saved, and leaves; then a second one is saved and leaves.
         Script {
             name: "flow",
             beats: flow_beats(),
@@ -186,21 +119,14 @@ fn scripts() -> Vec<Script> {
 
 fn flow_beats() -> Vec<(f64, Beat)> {
     let stage = |s| In(Input::Stage(s));
-    let mut beats = vec![
+    vec![
         (0.2, stage(Stage::Recording)),
         (1.6, stage(Stage::Stopping)),
         (1.8, stage(Stage::Transcribing)),
         (2.4, stage(Stage::Done)),
-        (2.4, In(Input::Routed(guess()))),
-        (3.8, In(Input::SendRow(0))),
-    ];
-    beats.extend([
         (6.4, stage(Stage::Transcribing)),
         (7.0, stage(Stage::Done)),
-        (7.0, In(Input::Routed(rule()))),
-        (7.2, In(Input::Settled)),
-    ]);
-    beats
+    ]
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -270,7 +196,6 @@ fn play(
                     tx.wake_after(std::time::Duration::ZERO);
                 }
                 Click(id) => s.click(id, tx),
-                Point(row) => s.point(row, true, tx),
             });
             next += 1;
         }
@@ -380,12 +305,6 @@ fn presses_reach_the_host() {
         .unwrap();
     let (_, actions) = play(&script, Variant::Calm, true, None, |_, _| {});
     assert_eq!(actions, vec![Action::Discard, Action::Finish]);
-    let script = scripts()
-        .into_iter()
-        .find(|s| s.name == "rule-undo")
-        .unwrap();
-    let (_, actions) = play(&script, Variant::Calm, true, None, |_, _| {});
-    assert_eq!(actions, vec![Action::Undo { to: "SEER".into() }]);
     for (name, expected) in [
         ("cancel", vec![Action::Cancel]),
         ("discard-ask", Vec::new()),
@@ -440,9 +359,7 @@ fn settle(rt: &mut Runtime<CapsuleState>) {
 }
 
 /// Clicks the middle of the live element keyed `key` as a Mac delivers it:
-/// the pointer gets there, Hex's session tap hears the press first and
-/// tells the capsule it may be a click away (`CapsuleKey::Press`), and only
-/// then does the overlay get the press and the release.
+/// the pointer gets there, then the overlay gets the press and the release.
 fn click_on(rt: &mut Runtime<CapsuleState>, key: &str, nth: usize) {
     let [x, y, w, h] = rt
         .elements()
@@ -460,11 +377,6 @@ fn click_on(rt: &mut Runtime<CapsuleState>, key: &str, nth: usize) {
         rt.hit_regions()
     );
     rt.pointer_move(cx, cy);
-    rt.frame(1.0 / FPS);
-    rt.update(|s, tx| {
-        s.inbox.push(Input::ClickAway);
-        tx.wake_after(std::time::Duration::ZERO);
-    });
     rt.frame(1.0 / FPS);
     rt.pointer_down(cx, cy);
     rt.frame(1.0 / FPS);
@@ -499,8 +411,8 @@ fn tap(rt: &mut Runtime<CapsuleState>, input: Input) {
 }
 
 /// `HEX_CAPSULE_HOVER_SNAPS=<folder>` writes the live capsule with the
-/// pointer resting on RUNE, the fourth row, and Shift down, over the
-/// suggestions and over the search, light and dark.
+/// pointer resting on each of the ready line's controls, and Paste held
+/// down, light and dark.
 #[test]
 fn capture_capsule_hover_snapshots() {
     let Some(folder) = std::env::var_os("HEX_CAPSULE_HOVER_SNAPS") else {
@@ -512,52 +424,19 @@ fn capture_capsule_hover_snapshots() {
     };
     let folder = std::path::PathBuf::from(folder);
     std::fs::create_dir_all(&folder).unwrap();
-    for (name, search) in [("suggestions", false), ("search", true)] {
-        for dark in [false, true] {
-            let mut inputs = vec![processing_input(), Input::Routed(guess())];
-            if search {
-                inputs.push(Input::OpenList);
-            }
-            let (mut rt, _) = live_in(inputs, dark);
-            rt.state.backdrop = true;
-            point_at(&mut rt, "row-RUNE");
-            tap(&mut rt, Input::Shift(true));
-            let height = match &rt.state.surface.pres {
-                Pres::Done(super::flow::Done {
-                    open: Some((_, list)),
-                    ..
-                }) => super::surface::LIST_Y + super::list_height(list) + 28.0,
-                pres => panic!("{name}: no list in {pres:?}"),
-            };
-            let (w, h, pixels) = draw(&gpu, &mut rt, height);
-            let theme = if dark { "dark" } else { "light" };
-            let path = folder.join(format!("shift-hover-{name}-{theme}.png"));
-            rune::render::write_png(&path, w, h, &pixels).unwrap();
-        }
-    }
-    // The pointer resting on each of the ready line's controls, and Paste
-    // held down.
     for (key, held) in [
         ("done", false),
         ("paste", false),
         ("paste", true),
-        ("search", false),
         ("close", false),
     ] {
         for dark in [false, true] {
-            // The preview is a button only on the folded capsule.
-            let routing = key != "done";
-            let mut inputs = vec![Input::Written {
+            let inputs = vec![Input::Written {
                 bundle: "example.scrawl".into(),
-                routing,
             }];
-            if routing {
-                inputs.push(Input::Routed(guess()));
-            }
             let (mut rt, _) = live_in(inputs, dark);
             rt.state.backdrop = true;
             rt.state.live.thumb = thumb();
-            tap(&mut rt, Input::Shift(false));
             let [x, y, w, h] = rt
                 .elements()
                 .iter()
@@ -580,130 +459,23 @@ fn capture_capsule_hover_snapshots() {
     }
 }
 
-/// Clicking any of the capsule's choices does what it says: a suggestion,
-/// a search result, Search, Undo and the list it brings back, and ✕. The
-/// tap's press arrives before the click, so a click on the list must not
-/// read as a click away from it.
+/// Clicking the finished capsule's choices does what they say: Paste
+/// pastes the saved capture, and ✕ closes.
 #[test]
 fn clicks_on_the_capsule_do_what_they_say() {
-    let routed = |route: Route| vec![processing_input(), Input::Routed(route)];
-    let send = |to: &str| Action::Send {
-        to: to.into(),
-        always: None,
+    let written = || Input::Written {
+        bundle: "marked.scrawl".into(),
     };
-    {
-        let written = Input::Written {
-            bundle: "marked.scrawl".into(),
-            routing: true,
-        };
-        // Without suggestions, Paste acts directly on the saved capture.
-        let (mut rt, actions) = live(vec![Input::Written {
-            bundle: "marked.scrawl".into(),
-            routing: false,
-        }]);
-        click_on(&mut rt, "paste", 0);
-        assert_eq!(
-            *actions.lock().unwrap(),
-            [Action::Paste("marked.scrawl".into())]
-        );
+    let (mut rt, actions) = live(vec![written()]);
+    click_on(&mut rt, "paste", 0);
+    assert_eq!(
+        *actions.lock().unwrap(),
+        [Action::Paste("marked.scrawl".into())]
+    );
 
-        // With a suggestion, clicking the left half of the split chip sends at once.
-        let (mut rt, actions) = live(vec![written.clone(), Input::Routed(guess())]);
-        click_on(&mut rt, "send", 0);
-        assert_eq!(*actions.lock().unwrap(), [send("SEER")]);
-
-        // Return in the explicitly opened search confirms its selected row once.
-        let (mut rt, actions) = live(vec![written, Input::Routed(guess()), Input::OpenList]);
-        tap(&mut rt, Input::Move(1));
-        tap(&mut rt, Input::Send { always: false });
-        tap(&mut rt, Input::Send { always: false });
-        assert_eq!(*actions.lock().unwrap(), [send("HEX")]);
-
-        // Clicking ⌄ opens the Send-to list without sending; clicking a row sends there.
-        let (mut rt, actions) = live(routed(guess()));
-        click_on(&mut rt, "more", 0);
-        assert!(keys(&rt).iter().any(|k| k == "field"), "{:?}", keys(&rt));
-        click_on(&mut rt, "row-HEX", 0);
-        assert_eq!(*actions.lock().unwrap(), vec![send("HEX")]);
-
-        // A search result in the opened list.
-        let mut inputs = routed(guess());
-        inputs.push(Input::OpenList);
-        let (mut rt, actions) = live(inputs);
-        click_on(&mut rt, "row-RUNE", 0);
-        assert_eq!(*actions.lock().unwrap(), vec![send("RUNE")]);
-
-        // A rule's send: pointing at Undo holds it, Undo takes it back and
-        // offers the list again, where a click redirects it.
-        let (mut rt, actions) = live(routed(rule()));
-        click_on(&mut rt, "undo", 0);
-        let undo = [
-            Action::Hold(true),
-            Action::Undo { to: "SEER".into() },
-            Action::Hold(false),
-        ];
-        assert_eq!(*actions.lock().unwrap(), undo);
-        click_on(&mut rt, "row-HOME", 0);
-        assert_eq!(
-            *actions.lock().unwrap(),
-            [undo.as_slice(), &[send("HOME")]].concat()
-        );
-
-        // ✕ closes.
-        let (mut rt, _) = live(routed(rule()));
-        click_on(&mut rt, "close", 0);
-        assert_eq!(rt.state.surface.pres, Pres::Hidden);
-    }
-}
-
-/// Kit: holding Shift over a row marked the keyboard's row instead. The
-/// live capsule marks the row under the pointer, its header says where,
-/// and a Shift click there saves the rule for it, over the suggestions
-/// and in the search.
-#[test]
-fn shift_marks_and_saves_the_row_under_the_pointer() {
-    let always = |rt: &Runtime<CapsuleState>| -> Vec<String> {
-        let Pres::Done(super::flow::Done {
-            open: Some((_, list)),
-            ..
-        }) = &rt.state.surface.pres
-        else {
-            panic!("no list in {:?}", rt.state.surface.pres);
-        };
-        list.rows()
-            .filter(|dest| dest.why == "always")
-            .map(|dest| dest.name.clone())
-            .collect()
-    };
-    {
-        for search in [false, true] {
-            let inputs = if search {
-                vec![processing_input(), Input::Routed(guess()), Input::OpenList]
-            } else {
-                vec![processing_input(), Input::Routed(rule()), Input::Undo]
-            };
-            let (mut rt, actions) = live(inputs);
-            actions.lock().unwrap().clear();
-            point_at(&mut rt, "row-HOME");
-            tap(&mut rt, Input::Shift(true));
-            assert_eq!(always(&rt), ["HOME"], "search: {search}");
-            point_at(&mut rt, "row-RUNE");
-            assert_eq!(always(&rt), ["RUNE"], "search: {search}");
-            click_on(&mut rt, "row-RUNE", 0);
-            assert_eq!(
-                *actions.lock().unwrap(),
-                [Action::Send {
-                    to: "RUNE".into(),
-                    always: Some("example.com".into())
-                }],
-                "search: {search}"
-            );
-        }
-    }
-}
-
-fn processing_input() -> Input {
-    Input::Stage(Stage::Transcribing)
+    let (mut rt, _) = live(vec![written()]);
+    click_on(&mut rt, "close", 0);
+    assert_eq!(rt.state.surface.pres, Pres::Hidden);
 }
 
 /// `HEX_CAPSULE_MOTION=<folder>` plays every script, light and dark, calm
@@ -734,7 +506,6 @@ fn capture_capsule_motion() {
     let only = std::env::var("HEX_CAPSULE_SCRIPTS").ok();
     // `HEX_CAPSULE_FRAMES=all` writes Reduce Motion's frames too.
     let reduced_frames = std::env::var("HEX_CAPSULE_FRAMES").is_ok_and(|v| v == "all");
-    undo_from_env();
     let mut report = Vec::new();
     for script in scripts() {
         if only
@@ -1528,181 +1299,3 @@ fn recording_dim_stills() {
 
 #[cfg(not(target_os = "macos"))]
 fn recording_dim_stills() {}
-
-/// The Undo ring's drawn length: every stroke as wide as its line. The
-/// faint track under it stands still, so only the line changes it.
-fn ring_length(rt: &Runtime<CapsuleState>) -> f32 {
-    rt.instances
-        .iter()
-        .filter(|q| q.params[1] == rune::render::KIND_SEGMENT && (q.params[0] - 1.5).abs() < 0.01)
-        .map(|q| (q.radii[2] - q.radii[0]).hypot(q.radii[3] - q.radii[1]))
-        .sum()
-}
-
-/// The Undo ring drains by about the same small step every frame, stands
-#[test]
-fn the_live_search_caret_blinks_resets_on_typing_and_keeps_focus_on_list_press() {
-    let (mut rt, _) = live(vec![processing_input(), Input::Routed(guess())]);
-    rt.update(|s, tx| {
-        s.inbox.push(Input::OpenList);
-        tx.wake_after(std::time::Duration::ZERO);
-    });
-    for _ in 0..12 {
-        rt.frame(1.0 / FPS);
-    }
-    assert!(
-        search_caret_x(&rt).is_some(),
-        "caret starts solid when search opens"
-    );
-    // Advance into the off half of the 0.53 s blink cycle (settle ran 1.0 s from t=0,
-    // wait 0.6 s past the latest reset).
-    let mut saw_off = false;
-    let mut saw_on_again = false;
-    for _ in 0..80 {
-        rt.frame(1.0 / FPS);
-        match (saw_off, search_caret_x(&rt).is_some()) {
-            (false, false) => saw_off = true,
-            (true, true) => {
-                saw_on_again = true;
-                break;
-            }
-            _ => {}
-        }
-    }
-    assert!(saw_off && saw_on_again, "caret blinks off and back on");
-
-    // Advance until caret is in its off phase, then type: it must light immediately.
-    while search_caret_x(&rt).is_some() {
-        rt.frame(1.0 / FPS);
-    }
-    rt.update(|s, tx| {
-        s.inbox.push(Input::Type("s".into()));
-        tx.wake_after(std::time::Duration::ZERO);
-    });
-    rt.frame(1.0 / FPS);
-    assert!(
-        search_caret_x(&rt).is_some(),
-        "typing immediately lights the caret"
-    );
-
-    // Pressing inside the list panel (without releasing on a row) preserves field focus.
-    let [lx, ly, _, _] = rt
-        .elements()
-        .into_iter()
-        .find(|e| !e.exiting && e.key.as_deref() == Some("footer"))
-        .unwrap()
-        .rect;
-    rt.pointer_move(lx + 4.0, ly + 4.0);
-    rt.frame(1.0 / FPS);
-    rt.pointer_down(lx + 4.0, ly + 4.0);
-    rt.frame(1.0 / FPS);
-    rt.pointer_up(lx + 4.0, ly + 4.0);
-    rt.frame(1.0 / FPS);
-    assert!(
-        search_caret_x(&rt).is_some(),
-        "pressing on the list panel does not blur the search field"
-    );
-}
-
-#[test]
-fn the_undo_ring_drains_every_frame_holds_under_the_pointer_and_rests() {
-    let stage = |s| In(Input::Stage(s));
-    let script = Script {
-        name: "undo-ring",
-        beats: vec![
-            (0.2, stage(Stage::Transcribing)),
-            (1.2, In(Input::Routed(rule()))),
-        ],
-        end: 6.6,
-    };
-    // On the capsule from 2 s, off it at 2.8 s.
-    let (on, off) = (120, 168);
-    for variant in [Variant::Calm, Variant::Reduced] {
-        let mut frames = Vec::new();
-        let (samples, _) = play(&script, variant, true, None, |rt, index| {
-            frames.push((ring_length(rt), rt.stats.commits));
-            let shell = rt
-                .elements()
-                .iter()
-                .find(|e| e.key.as_deref() == Some("shell"))
-                .map(|e| e.rect);
-            if let Some([x, y, w, h]) = shell {
-                match index {
-                    // A move onto it, then a step on it, as a pointer comes.
-                    _ if (on..on + 3).contains(&index) => {
-                        let dx = (on + 2 - index) as f32 * 3.0;
-                        rt.pointer_move(x + w * 0.5 - dx, y + h * 0.5)
-                    }
-                    _ if index == off => rt.pointer_move(2.0, PANEL_H - 2.0),
-                    _ => {}
-                }
-            }
-        });
-        let name = variant.name();
-        let window = |s: &Sample| match &s.pres {
-            Pres::Done(done) if done.undo => done.countdown.map(|end| (end, done.held)),
-            _ => None,
-        };
-        let shown = samples
-            .iter()
-            .position(|s| window(s).is_some())
-            .expect("an Undo window");
-        let (mut drains, mut holds) = (Vec::new(), 0);
-        for k in shown + 1..samples.len() {
-            let (Some((end, held)), Some(was)) = (window(&samples[k]), window(&samples[k - 1]))
-            else {
-                continue;
-            };
-            // Past the chip's entrance, and short of the last moment, where
-            // the head runs into the top.
-            let t = samples[k].t;
-            if (end, held) != was || t < samples[shown].t + 0.4 || t > end - 0.15 {
-                continue;
-            }
-            let step = frames[k].0 - frames[k - 1].0;
-            if held.is_some() {
-                holds += 1;
-                assert!(
-                    step.abs() < 1e-3,
-                    "{name} at {t:.3} s: a held ring moved {step}"
-                );
-                assert!(
-                    !samples[k].animating,
-                    "{name} at {t:.3} s: a held ring asked for a frame"
-                );
-            } else {
-                drains.push((t, step, end));
-            }
-        }
-        assert!(
-            holds > 30,
-            "{name}: the pointer held the ring for {holds} frames"
-        );
-        let ends: std::collections::BTreeSet<_> = drains.iter().map(|d| d.2.to_bits()).collect();
-        assert_eq!(
-            ends.len(),
-            2,
-            "{name}: it drains before the hold and after it"
-        );
-        let mut steps: Vec<f32> = drains.iter().map(|d| -d.1).collect();
-        steps.sort_by(f32::total_cmp);
-        let typical = steps[steps.len() / 2];
-        assert!(typical > 0.5, "{name}: the ring drains {typical} a frame");
-        for (t, step, _) in &drains {
-            assert!(
-                (-step) > typical * 0.6 && (-step) < typical * 1.4,
-                "{name} at {t:.3} s: the ring stepped {step}, not about {typical}"
-            );
-        }
-        // Long after the window, nothing redraws.
-        let rest = &frames[frames.len() - 40..];
-        assert!(
-            rest.iter().all(|f| f.1 == rest[0].1),
-            "{name}: commits at rest"
-        );
-        assert!(
-            samples[samples.len() - 40..].iter().all(|s| !s.animating),
-            "{name}: frames asked for at rest"
-        );
-    }
-}

@@ -461,10 +461,6 @@ const MIGRATIONS: &[&str] = &[
 /// `MIGRATIONS` so new settings import them too.
 #[cfg(hex_capture)]
 const SCRAWL_IMPORT_MIGRATION: &str = "scrawl-capture-settings";
-/// Scrawl's router settings were read into `capture.routing` once: its own
-/// migration, as it came after the first import.
-#[cfg(hex_capture)]
-const SCRAWL_ROUTING_IMPORT_MIGRATION: &str = "scrawl-routing-settings";
 /// Meeting retention first saved `forever` as its default; that default is
 /// now unchosen (7 days for new meetings, older ones kept).
 const MEETING_RETENTION_DEFAULT_MIGRATION: &str = "meeting-retention-default";
@@ -684,13 +680,6 @@ impl AppSettings {
                 settings.migrations.push(SCRAWL_IMPORT_MIGRATION.into());
                 imported = true;
             }
-            if !settings.has_migration(SCRAWL_ROUTING_IMPORT_MIGRATION) {
-                settings.import_scrawl_routing(engine.as_deref());
-                settings
-                    .migrations
-                    .push(SCRAWL_ROUTING_IMPORT_MIGRATION.into());
-                imported = true;
-            }
             if imported
                 && path.exists()
                 && persistence::healthy_file(&path)
@@ -745,37 +734,6 @@ impl AppSettings {
             && !self.hotkey_in_use(HotkeySlot::Capture, &binding)
         {
             self.capture.hotkey = binding;
-        }
-    }
-
-    /// Reads the router's settings from Scrawl's `config.json` (`engine`):
-    /// its rules, `autoSend`, and the `smartRouting` and `jevRouting`
-    /// experiments, leniently as Scrawl reads them, leaving out the Jev key.
-    /// A missing or unreadable file keeps the defaults.
-    #[cfg(hex_capture)]
-    fn import_scrawl_routing(&mut self, engine: Option<&[u8]>) {
-        let Some(serde_json::Value::Object(root)) =
-            engine.and_then(|bytes| serde_json::from_slice(bytes).ok())
-        else {
-            return;
-        };
-        let mut warnings = Vec::new();
-        let own_host = self.capture.routing.config().agent_host.clone();
-        let own_opencode = self.capture.routing.config().agent_opencode.clone();
-        let mut imported = scrawl_capture::router_config_from_scrawl(&root, &mut warnings);
-        if own_host.is_some() {
-            imported.agent_host = own_host;
-        }
-        if own_opencode.is_some() {
-            imported.agent_opencode = own_opencode;
-        }
-        self.capture.routing = imported.into();
-        // A warning quotes the value it dropped, which may be the Jev key.
-        if !warnings.is_empty() {
-            tracing::info!(
-                count = warnings.len(),
-                "Scrawl routing settings were left out"
-            );
         }
     }
 
@@ -3611,50 +3569,5 @@ mod tests {
                 ..Default::default()
             }
         );
-    }
-
-    #[cfg(hex_capture)]
-    #[test]
-    fn scrawls_routing_imports_without_its_jev_key() {
-        let engine = br#"{
-            "autoSend": false,
-            "jevApiKey": "not-a-real-key",
-            "experiments": { "smartRouting": true, "jevRouting": "on" },
-            "routing": {
-                "sites": { "http://localhost:5173": "~/code/site" },
-                "undoWindowSec": 120
-            }
-        }"#;
-        let mut settings = AppSettings::default();
-        settings.import_scrawl_routing(Some(engine));
-        let config = settings.capture.routing.config();
-        assert!(!config.send_captures);
-        assert!(config.smart_routing && config.jev_routing);
-        assert_eq!(config.undo_window_sec, Some(120));
-        assert_eq!(
-            config
-                .sites
-                .get("http://localhost:5173")
-                .map(String::as_str),
-            Some("~/code/site")
-        );
-        assert_eq!(config.jev_api_key, None);
-
-        let saved = serde_json::to_string(&settings).unwrap();
-        assert!(!saved.contains("not-a-real-key"));
-        let read: AppSettings = serde_json::from_str(&saved).unwrap();
-        assert_eq!(read.capture.routing, settings.capture.routing);
-
-        // A key typed into settings.json is dropped on read.
-        let typed = saved.replace("\"jevApiKey\":null", "\"jevApiKey\":\"x\"");
-        assert_ne!(typed, saved);
-        let read: AppSettings = serde_json::from_str(&typed).unwrap();
-        assert_eq!(read.capture.routing.config().jev_api_key, None);
-
-        // Nothing to read keeps the defaults.
-        let mut settings = AppSettings::default();
-        settings.import_scrawl_routing(None);
-        settings.import_scrawl_routing(Some(b"not json"));
-        assert_eq!(settings.capture.routing, CaptureRouting::default());
     }
 }

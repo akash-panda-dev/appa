@@ -6,32 +6,8 @@ impl Flow {
         if self.uncopied {
             return None;
         }
-        let (bundle, routing) = self.written.as_ref()?;
-        match &self.phase {
-            Phase::Saved { .. } if !routing => Some(bundle),
-            Phase::Routed(r)
-                if !r.sending
-                    && !r.delivered
-                    && !r.taken_back
-                    && !matches!(r.route, Route::Rule { .. } | Route::ResolvingRule { .. })
-                    && !(r.open.is_none()
-                        && matches!(&r.route, Route::Guess { suggested, .. } if !suggested.is_empty()))
-                    && r.open.as_ref().is_none_or(|open| !open.typing) =>
-            {
-                Some(bundle)
-            }
-            _ => None,
-        }
-    }
-
-    /// The open `Always…` configurator's state, on a pick's send or on an
-    /// auto-send that can still become a rule.
-    fn always_mut(&mut self) -> Option<&mut AlwaysConfig> {
-        match &mut self.phase {
-            Phase::Sent(sent) => sent.always.as_mut(),
-            Phase::Routed(routed) => routed.always.as_mut(),
-            _ => None,
-        }
+        let bundle = self.written.as_ref()?;
+        matches!(self.phase, Phase::Saved { .. }).then_some(bundle)
     }
 
     /// What a click on `id` does: the action for the host, after moving
@@ -44,9 +20,6 @@ impl Flow {
         if self.cues.len() == cued {
             self.cue(&before, &actions);
         }
-        self.track_undo(&actions, now);
-        let mut actions = actions;
-        actions.extend(self.hold_countdown(now));
         actions
     }
 
@@ -132,7 +105,6 @@ impl Flow {
                 self.phase = Phase::Dismissed;
                 vec![Action::Inspect]
             }
-            (_, Id::Undo) => self.input(Input::Undo, now),
             (
                 Phase::Permission {
                     need,
@@ -171,131 +143,13 @@ impl Flow {
                     }
                 }
             }
-            (_, Id::Ask)
-                if self.uncopied
-                    && matches!(
-                        &self.phase,
-                        Phase::Saved { .. }
-                            | Phase::Routed(Routed {
-                                route: Route::Unreachable { .. },
-                                ..
-                            })
-                    ) =>
-            {
-                let Some((bundle, _)) = &self.written else {
+            (Phase::Saved { .. }, Id::Ask) if self.uncopied => {
+                let Some(bundle) = &self.written else {
                     return Vec::new();
                 };
                 vec![Action::Copy(bundle.clone())]
             }
-            (Phase::Routed(_), Id::QuickSend) => {
-                let Phase::Routed(routed) = std::mem::replace(&mut self.phase, Phase::Hidden)
-                else {
-                    unreachable!()
-                };
-                let mut actions = Vec::new();
-                let rule_match = self.rule_match.clone();
-                self.phase = quick_send(routed, now, rule_match, &mut actions);
-                actions
-            }
-            (Phase::Sent(_) | Phase::Routed(_), Id::Always) => {
-                let mut closed = false;
-                match &mut self.phase {
-                    Phase::Sent(sent) => {
-                        if sent.always.is_some() {
-                            sent.always = None;
-                            closed = true;
-                        } else if let Some(rule_match) = sent.rule_match.clone() {
-                            sent.always = Some(AlwaysConfig::new(
-                                rule_match,
-                                sent.session.clone(),
-                                sent.to.clone(),
-                                sent.directory.as_deref(),
-                            ));
-                        }
-                    }
-                    // Jev or the last pick chose it, not a rule: it can
-                    // still become one, as a manual pick can.
-                    Phase::Routed(routed) => {
-                        if routed.always.is_some() {
-                            routed.always = None;
-                            closed = true;
-                        } else if let Route::Rule {
-                            to,
-                            by: AutoSendBy::Jev | AutoSendBy::LastPick,
-                            ..
-                        } = &routed.route
-                            && let Some(rule_match) = self.rule_match.clone()
-                        {
-                            routed.always = Some(AlwaysConfig::new(
-                                rule_match,
-                                to.session.clone(),
-                                to.name.clone(),
-                                to.directory.as_deref(),
-                            ));
-                        }
-                    }
-                    _ => {}
-                }
-                if closed {
-                    self.fold_hold(now);
-                }
-                Vec::new()
-            }
-            (Phase::Sent(_) | Phase::Routed(_), Id::AlwaysScopeNarrow) => {
-                if let Some(always) = self.always_mut() {
-                    always.use_subpath = true;
-                }
-                Vec::new()
-            }
-            (Phase::Sent(_) | Phase::Routed(_), Id::AlwaysScopeWide) => {
-                if let Some(always) = self.always_mut() {
-                    always.use_subpath = false;
-                }
-                Vec::new()
-            }
-            (Phase::Sent(_) | Phase::Routed(_), Id::AlwaysToSession) => {
-                if let Some(always) = self.always_mut() {
-                    always.to_session = true;
-                }
-                Vec::new()
-            }
-            (Phase::Sent(_) | Phase::Routed(_), Id::AlwaysToProject) => {
-                if let Some(always) = self.always_mut()
-                    && always.project_dir.is_some()
-                {
-                    always.to_session = false;
-                }
-                Vec::new()
-            }
-            (Phase::Sent(_) | Phase::Routed(_), Id::AlwaysSave) => match &mut self.phase {
-                Phase::Sent(sent) => {
-                    let Some(always) = sent.always.take() else {
-                        return Vec::new();
-                    };
-                    let (kind, key, target) = always.save_spec();
-                    sent.rule_saved = true;
-                    sent.saved_from_popover = true;
-                    sent.at = now;
-                    vec![Action::SaveRule { kind, key, target }]
-                }
-                Phase::Routed(routed) => {
-                    let Some(always) = routed.always.take() else {
-                        return Vec::new();
-                    };
-                    let (kind, key, target) = always.save_spec();
-                    routed.rule_saved = true;
-                    routed.at = now;
-                    vec![Action::SaveRule { kind, key, target }]
-                }
-                _ => Vec::new(),
-            },
-            (_, Id::OpenRules) => {
-                self.phase = Phase::Dismissed;
-                vec![Action::OpenRules]
-            }
-            (_, Id::Ask | Id::Search | Id::More) => self.input(Input::OpenList, now),
-            (_, Id::Row(row)) => self.input(Input::SendRow(row), now),
-            // ✕ beside "Sent to X" just closes, a rule's as a pick's.
+            // ✕ just closes.
             (_, Id::Close) => self.input(Input::Dismiss, now),
             _ => Vec::new(),
         }

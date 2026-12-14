@@ -133,30 +133,6 @@ pub fn annotate_shortcut_pastes() -> bool {
     feature_on(Feature::AnnotateShortcutPastes)
 }
 
-/// Labs › Suggest the last session: a hand pick is remembered per site,
-/// terminal folder or app and leads the next capture's suggestions (read
-/// where a capture's route is judged and where a pick is sent).
-#[cfg_attr(not(hex_capture), allow(dead_code))]
-pub fn annotate_last_session() -> bool {
-    feature_on(Feature::AnnotateLastSession)
-}
-
-/// Labs › Repeat the last send: a capture made minutes after a
-/// hand pick for the same site, terminal folder or app is sent there after
-/// the Undo countdown (read where a capture's route is judged and answered).
-#[cfg_attr(not(hex_capture), allow(dead_code))]
-pub fn annotate_repeat_send() -> bool {
-    feature_on(Feature::AnnotateRepeatSend)
-}
-
-/// Labs › Arrow keys pick a session: a finished capture opens its top
-/// sessions and takes the arrow keys, Return and Escape for them (macOS;
-/// read on every poll of the capsule).
-#[cfg_attr(not(hex_capture), allow(dead_code))]
-pub fn annotate_arrow_suggestions() -> bool {
-    feature_on(Feature::AnnotateArrowSuggestions)
-}
-
 /// A kept dictation recording may be copied from History and the menu bar or
 /// tray as a file on the clipboard (read as each Copy audio runs and each
 /// menu or tray opens). It needs Labs › Keep recordings, which owns every
@@ -755,14 +731,6 @@ pub fn dictation_style() -> Option<crate::app_settings::DictationStyle> {
 pub fn caps_lock_slow_blink() -> bool {
     ensure_loaded();
     CAPS_LOCK_SLOW_BLINK.load(Ordering::Acquire)
-}
-
-/// A service running in the default WSL distribution is used ahead of a
-/// Windows one when it answers; the Windows registration is the fallback when
-/// WSL answers nothing (Windows; read as each service search starts).
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-pub fn opencode_in_wsl() -> bool {
-    feature_on(Feature::OpenCodeInWsl)
 }
 
 /// The local API's `POST /transcriptions` and `POST /streams/{id}/finish`

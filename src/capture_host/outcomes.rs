@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use scrawl_capture::capture::Stage;
 
-use super::{CaptureRoute, End, TargetKind, Written};
+use super::{End, TargetKind, Written};
 use crate::audio::CaptureInstant;
 use crate::control::ScrawlCaptureOutcome;
 
@@ -73,21 +73,13 @@ pub struct SettledCapture {
     /// Why a written capture's summary didn't reach the clipboard; `None`
     /// once it did (or for a capture that isn't copied).
     pub copy_error: Option<String>,
-    /// Where a written capture goes, while captures are sent to OpenCode
-    /// (`capture.routing`'s `autoSend`).
-    pub route: Option<CaptureRoute>,
 }
 
 /// How a capture ended when settled into [`Outcomes`].
-#[expect(
-    clippy::large_enum_variant,
-    reason = "passed directly into Outcomes::settle and never stored"
-)]
 pub(super) enum CaptureEnd {
     Written {
         audio: Written,
         copy_error: Option<String>,
-        route: Option<CaptureRoute>,
     },
     Failed(String),
     Cancelled,
@@ -96,11 +88,7 @@ pub(super) enum CaptureEnd {
 impl SettledCapture {
     fn from_end(bundle: PathBuf, end: CaptureEnd) -> Self {
         match end {
-            CaptureEnd::Written {
-                audio,
-                copy_error,
-                route,
-            } => Self {
+            CaptureEnd::Written { audio, copy_error } => Self {
                 bundle,
                 stage: Stage::Done,
                 words: Some(audio.words),
@@ -109,7 +97,6 @@ impl SettledCapture {
                 missing_transcript: audio.missing_transcript,
                 error: None,
                 copy_error,
-                route,
             },
             CaptureEnd::Failed(error) => Self {
                 bundle,
@@ -120,7 +107,6 @@ impl SettledCapture {
                 missing_transcript: None,
                 error: Some(error),
                 copy_error: None,
-                route: None,
             },
             CaptureEnd::Cancelled => Self {
                 bundle,
@@ -131,7 +117,6 @@ impl SettledCapture {
                 missing_transcript: None,
                 error: None,
                 copy_error: None,
-                route: None,
             },
         }
     }
@@ -469,17 +454,6 @@ impl Outcomes {
     pub(super) fn phone(&mut self, phone: Option<String>) {
         if self.phone != phone {
             self.phone = phone;
-            self.publish();
-        }
-    }
-
-    /// A written capture's route changed; only the newest capture's shows.
-    pub(super) fn routed(&mut self, bundle: &Path, route: CaptureRoute) {
-        if let Some(last) = self.last.as_mut()
-            && last.bundle == bundle
-            && last.route.as_ref() != Some(&route)
-        {
-            last.route = Some(route);
             self.publish();
         }
     }

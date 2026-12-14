@@ -1,8 +1,6 @@
 //! The capsule's timings and springs in one place. The app reads
 //! [`DEFAULT`].
 
-use std::sync::RwLock;
-
 use rune::Spring;
 
 use crate::rune_hud::spring::{self as hud, Spec};
@@ -14,13 +12,9 @@ pub(crate) const fn spring(spec: Spec) -> Spring {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Tuning {
-    /// The Undo window: a send, a rule's or a pick's, can be taken back
-    /// for this long after it goes.
-    pub(crate) undo_s: f64,
-    /// The finished capsule leaves by itself after this long, unless its
-    /// list is open.
+    /// The finished capsule leaves by itself after this long.
     pub(crate) done_hold_s: f64,
-    /// "Taken back" and errors that need nothing more leave sooner.
+    /// Errors that need nothing more leave sooner.
     pub(crate) brief_hold_s: f64,
     /// A recording's chips close by themselves this long after a tap.
     pub(crate) chips_open_s: f64,
@@ -45,7 +39,6 @@ pub(crate) struct Tuning {
 }
 
 pub(crate) const DEFAULT: Tuning = Tuning {
-    undo_s: 5.0,
     done_hold_s: 25.0,
     brief_hold_s: 4.0,
     chips_open_s: 3.5,
@@ -58,14 +51,7 @@ pub(crate) const DEFAULT: Tuning = Tuning {
     content_scale: 0.92,
 };
 
-static CURRENT: RwLock<Tuning> = RwLock::new(DEFAULT);
-
 /// The values in use: [`DEFAULT`].
-pub(crate) fn get() -> Tuning {
-    *CURRENT.read().unwrap_or_else(|e| e.into_inner())
-}
-
-#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
-pub(crate) fn set(tuning: Tuning) {
-    *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = tuning;
+pub(crate) const fn get() -> Tuning {
+    DEFAULT
 }

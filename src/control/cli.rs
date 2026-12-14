@@ -886,25 +886,10 @@ pub enum CaptureCommand {
         #[command(flatten)]
         output: Output,
     },
-    /// One capture's words, files, and where it went.
+    /// One capture's words and files.
     Show {
         /// A bundle name, path, or `latest`.
         capture: String,
-        #[command(flatten)]
-        output: Output,
-    },
-    /// Send a capture to an OpenCode session.
-    Send {
-        /// A bundle name, path, or `latest`.
-        capture: String,
-        /// A session ID, or for the newest capture a session its route
-        /// lists by name. Without it, where its route or last send says.
-        #[arg(long)]
-        to: Option<String>,
-        /// Also save a rule that always sends this capture's site or app
-        /// there (the newest routed capture only).
-        #[arg(long)]
-        always: bool,
         #[command(flatten)]
         output: Output,
     },
@@ -913,30 +898,6 @@ pub enum CaptureCommand {
     /// when it has no shortcuts portal.
     #[cfg(target_os = "linux")]
     Draw {
-        #[command(flatten)]
-        output: Output,
-    },
-    /// Take back the newest send while it can be undone (as the capsule's
-    /// Undo).
-    Undo {
-        #[command(flatten)]
-        output: Output,
-    },
-    /// What routing sees for a capture or a page URL, and what it decides. Sends nothing.
-    Route {
-        /// A bundle name, path, or `latest`.
-        #[arg(required_unless_present = "url")]
-        capture: Option<String>,
-        /// Explain this page URL instead of a capture, without recording anything
-        /// (`http://myapp.localhost:1355/board`).
-        #[arg(long, value_name = "URL", conflicts_with = "capture")]
-        url: Option<String>,
-        /// Accepted for Scrawl's spelling; `route` only ever explains.
-        #[arg(long, hide = true)]
-        explain: bool,
-        /// Ask Jev again now (one call); `--url` never asks.
-        #[arg(long)]
-        ask_jev: bool,
         #[command(flatten)]
         output: Output,
     },
@@ -952,7 +913,7 @@ pub enum CaptureCommand {
 }
 
 /// Runs `hex capture`: on macOS through the running Hex; on Linux the
-/// folder reads (`list`, `show`, `route`, `send`) run here, and the
+/// folder reads (`list`, `show`) run here, and the
 /// recording commands go to the running Hex's listener; on Windows every
 /// command goes to the running Hex. The agent reads (`inspect`, `zoom`,
 /// and `frames`) run here, in the CLI process, on every OS. A build
@@ -989,36 +950,6 @@ pub fn capture(command: CaptureCommand) -> u8 {
         CaptureCommand::Replay { output } => (C::ScrawlCapture { action: A::Replay }, output),
         CaptureCommand::List { limit, output } => (C::ScrawlCaptureList { limit }, output),
         CaptureCommand::Show { capture, output } => (C::ScrawlCaptureShow { capture }, output),
-        CaptureCommand::Send {
-            capture,
-            to,
-            always,
-            output,
-        } => (
-            C::ScrawlCaptureSend {
-                capture,
-                to,
-                always,
-            },
-            output,
-        ),
-        CaptureCommand::Route {
-            capture,
-            url,
-            explain: _,
-            ask_jev,
-            output,
-        } => match (capture, url) {
-            (Some(capture), _) => (C::ScrawlCaptureRoute { capture, ask_jev }, output),
-            (None, Some(url)) => return explain_route_url(&url, output),
-            (None, None) => {
-                return print(
-                    ControlReply::error("invalid", "route needs a capture or --url"),
-                    output,
-                );
-            }
-        },
-        CaptureCommand::Undo { output } => (C::ScrawlCaptureUndo, output),
         #[cfg(target_os = "linux")]
         CaptureCommand::Draw { output } => {
             return print(crate::linux::service::capture_draw(), output);
@@ -1039,45 +970,10 @@ pub fn capture(command: CaptureCommand) -> u8 {
         let reply = match command {
             C::ScrawlCaptureList { limit } => crate::capture_host::list_captures(limit),
             C::ScrawlCaptureShow { capture } => crate::capture_host::show_capture(&capture),
-            // The running Hex's router sends, so its Undo can take it back.
-            C::ScrawlCaptureSend {
-                capture,
-                to,
-                always,
-            } => Ok(crate::linux::service::capture_send(capture, to, always)),
-            C::ScrawlCaptureUndo => Ok(crate::linux::service::capture_undo()),
-            C::ScrawlCaptureRoute { capture, ask_jev } => {
-                crate::capture_host::explain_capture(&capture, ask_jev)
-            }
             C::ScrawlCapture { action } => Ok(crate::linux::service::capture(action)),
             _ => unreachable!("only capture commands"),
         };
         print(reply.unwrap_or_else(ControlReply::from), output)
-    }
-}
-
-/// `hex annotate route --url`: the dry run runs here, on every OS, and never needs Hex
-/// running or a capture.
-fn explain_route_url(url: &str, output: Output) -> u8 {
-    match crate::capture_host::routing::explain_url(url) {
-        Ok(explanation) => {
-            if output.json {
-                let body = serde_json::json!({
-                    "version": CONTROL_VERSION,
-                    "urlRoute": explanation,
-                });
-                return match serde_json::to_string_pretty(&body) {
-                    Ok(json) => {
-                        println!("{json}");
-                        0
-                    }
-                    Err(error) => fail(&error.to_string()),
-                };
-            }
-            print!("{}", explanation.text());
-            0
-        }
-        Err(error) => print(ControlReply::error("invalid", format!("{error:#}")), output),
     }
 }
 

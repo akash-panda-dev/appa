@@ -5,7 +5,6 @@
 
 #[cfg(not(target_os = "macos"))]
 pub(super) mod folder;
-pub(super) mod routing_rules;
 mod setup;
 
 use crate::rune_ui::lists::row_button;
@@ -362,7 +361,6 @@ fn after_rows(ui: &Ui, p: Paint, view: &ScrawlView, layer: &mut Vec<El>) -> Vec<
     let kept = retention_description(policy);
     let folder = folder_label(&ui.settings.capture.captures_dir());
     let mut rows = vec![
-        routing_rules::settings_row(ui, p),
         icon_row(
             p,
             "capture-retention",
