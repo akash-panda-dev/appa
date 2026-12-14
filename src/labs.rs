@@ -420,7 +420,6 @@ pub fn log_launch() {
     tracing::info!(
         live_text = live_text(),
         live_typing = live_typing(),
-        live_chapters = crate::app_settings::meeting_live_chapters(),
         speaker_names = crate::app_settings::meeting_speaker_names(),
         typed_text = typed_text(),
         clean_up_what_i_say = crate::app_settings::clean_up_what_i_say(),

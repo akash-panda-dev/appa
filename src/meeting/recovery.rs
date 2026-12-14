@@ -11,13 +11,11 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::SyncSender;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use color_eyre::eyre::{Result, WrapErr, eyre};
 
-use super::watcher::{ControllerEvent, start_notes};
 use super::{
     ActiveMeeting, FINAL_PENDING_FILE, MeetingManifest, MeetingStatus, TrackManifest,
     final_transcript_exists, has_recorded_audio, meeting_is_active, now_ms, read_manifest,
@@ -61,12 +59,7 @@ impl PendingFinals {
         }
     }
 
-    pub(crate) fn poll(
-        &mut self,
-        enabled: bool,
-        recording: bool,
-        events: &SyncSender<ControllerEvent>,
-    ) {
+    pub(crate) fn poll(&mut self, enabled: bool, recording: bool) {
         // Before the recovery pass, and whatever the Meetings opt-in, remove
         // folders a crashed or quitting import left without a manifest.
         if !self.swept {
@@ -91,7 +84,6 @@ impl PendingFinals {
         if ids.is_empty() {
             return;
         }
-        let events = events.clone();
         let stopped = self.stopped.clone();
         self.worker = thread::Builder::new()
             .name("meeting-pending-finals".into())
@@ -114,9 +106,6 @@ impl PendingFinals {
                                 continue;
                             }
                             tracing::info!(meeting = id, "finished a meeting left unfinished");
-                            if super::notes_wanted() {
-                                start_notes(manifest.id, &events);
-                            }
                         }
                         Ok(Some(manifest)) => {
                             tracing::info!(

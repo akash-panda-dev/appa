@@ -1,7 +1,7 @@
 use super::*;
 use crate::app_settings::{
     HotkeyBinding, HotkeyKey, HotkeyModifiers, LabsSettings, MeetingRetention, MeetingSettings,
-    MeetingSummaries, RecordingAudioBehavior,
+    RecordingAudioBehavior,
 };
 use crate::dictation::vocabulary::VocabularyEntry;
 use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
@@ -164,7 +164,6 @@ fn a_retired_playground_switch_loads_cleanly_without_backup() {
         assert!(settings.screen_vocabulary);
         assert!(settings.learn_from_corrections);
         assert!(settings.meetings.speaker_names);
-        assert!(settings.meetings.live_chapters);
         assert!(
             file.backups().is_empty(),
             "must not create unreadable backup"
@@ -1244,7 +1243,6 @@ fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     let policy = Policy::default().with(Lock::Meetings).with(Lock::Labs);
     let (mut settings, _) = AppSettings::read_managed_from(&file.path, policy).unwrap();
     assert!(!settings.meetings.enabled);
-    assert_eq!(settings.meetings.summaries, MeetingSummaries::Off);
     assert!(!settings.labs.live_text);
 
     // Saving another change, or the locked switch itself, keeps the file's.
@@ -1253,7 +1251,7 @@ fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     settings.write_managed_to(&file.path, policy).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(saved["meetings"]["enabled"], json!(true));
-    assert_eq!(saved["meetings"]["summaries"], json!("off"));
+    assert!(saved["meetings"].get("summaries").is_none());
     assert_eq!(saved["labs"]["live_text"], json!(true));
     assert_eq!(saved["sound_effects"], json!(false));
 

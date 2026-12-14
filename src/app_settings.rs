@@ -79,7 +79,6 @@ static SHORTCUT_TOGGLE: AtomicBool = AtomicBool::new(false);
 static MEETINGS_ENABLED: AtomicBool = AtomicBool::new(false);
 static PAUSE_BROWSER_MEDIA: AtomicBool = AtomicBool::new(false);
 static HEX_MICROPHONE_ENABLED: AtomicBool = AtomicBool::new(false);
-static MEETING_SUMMARIES: AtomicU8 = AtomicU8::new(MeetingSummaries::Off as u8);
 static MEETING_INDICATOR_ENABLED: AtomicBool =
     AtomicBool::new(meetings::DEFAULT_SHOW_RECORDING_INDICATOR);
 static MEETING_INDICATOR_CORNER: AtomicU8 = AtomicU8::new(MeetingIndicatorCorner::TopRight as u8);
@@ -91,7 +90,6 @@ static MEETING_RETENTION: AtomicU8 = AtomicU8::new(RETENTION_UNSET);
 /// [`MeetingRetention::encode`]d; [`RETENTION_UNSET`] until settings apply.
 static MEETING_AUDIO_RETENTION: AtomicU8 = AtomicU8::new(RETENTION_UNSET);
 static MEETING_SPEAKER_NAMES: AtomicBool = AtomicBool::new(meetings::DEFAULT_SPEAKER_NAMES);
-static MEETING_LIVE_CHAPTERS: AtomicBool = AtomicBool::new(meetings::DEFAULT_LIVE_CHAPTERS);
 static MEETING_STOP_WHEN_CALL_ENDS: AtomicBool = AtomicBool::new(false);
 static MEETING_DESCRIPTIVE_FILENAMES: AtomicBool = AtomicBool::new(false);
 static MEETING_NOTES_FILE: AtomicBool = AtomicBool::new(false);
@@ -441,7 +439,6 @@ const MIGRATIONS: &[&str] = &[
     ANNOTATE_DEFAULT_MIGRATION,
     ANOMALY_IDENTITY_MIGRATION,
     MEETING_RETENTION_DEFAULT_MIGRATION,
-    MEETING_SUMMARIES_MIGRATION,
     MEETING_LABS_SETTINGS_MIGRATION,
     labs::YEARLY_STATS_MERGE_MIGRATION,
 ];
@@ -449,7 +446,6 @@ const MIGRATIONS: &[&str] = &[
 const MIGRATIONS: &[&str] = &[
     ANOMALY_IDENTITY_MIGRATION,
     MEETING_RETENTION_DEFAULT_MIGRATION,
-    MEETING_SUMMARIES_MIGRATION,
     MEETING_LABS_SETTINGS_MIGRATION,
     labs::YEARLY_STATS_MERGE_MIGRATION,
 ];
@@ -460,9 +456,6 @@ const SCRAWL_IMPORT_MIGRATION: &str = "scrawl-capture-settings";
 /// Meeting retention first saved `forever` as its default; that default is
 /// now unchosen (7 days for new meetings, older ones kept).
 const MEETING_RETENTION_DEFAULT_MIGRATION: &str = "meeting-retention-default";
-/// Summarize with Apple Intelligence and Summarize with OpenCode became one
-/// choice, `meetings.summaries`.
-const MEETING_SUMMARIES_MIGRATION: &str = "meeting-summaries-choice";
 /// Stop when the call ends, Descriptive meeting file names, Separate
 /// notes file, and Expire meeting audio separately became Meetings ›
 /// Settings rows: their switches were read into `meetings.*` once.
@@ -836,7 +829,6 @@ impl AppSettings {
             self.experimental.hex_microphone_comfort_noise,
             self.experimental.hex_microphone_strength,
         );
-        MEETING_SUMMARIES.store(self.meetings.summaries as u8, Ordering::Release);
         MEETING_INDICATOR_ENABLED.store(self.meetings.show_recording_indicator, Ordering::Release);
         MEETING_INDICATOR_CORNER.store(
             self.meetings.recording_indicator_corner as u8,
@@ -856,7 +848,6 @@ impl AppSettings {
             Ordering::Release,
         );
         MEETING_SPEAKER_NAMES.store(self.meetings.speaker_names, Ordering::Release);
-        MEETING_LIVE_CHAPTERS.store(self.meetings.live_chapters, Ordering::Release);
         MEETING_STOP_WHEN_CALL_ENDS.store(self.meetings.stop_when_call_ends, Ordering::Release);
         MEETING_DESCRIPTIVE_FILENAMES.store(
             self.meetings.export.descriptive_filenames,
@@ -953,7 +944,6 @@ impl AppSettings {
             self.migrations
                 .push(MEETING_RETENTION_DEFAULT_MIGRATION.into());
         }
-        self.migrate_meeting_summaries();
         self.migrate_meeting_labs();
         self.migrate_yearly_stats_lab();
         #[cfg(hex_capture)]
@@ -961,15 +951,6 @@ impl AppSettings {
             self.capture.enabled = true;
             self.migrations.push(ANNOTATE_DEFAULT_MIGRATION.into());
         }
-    }
-
-    /// The retired summary switches become `meetings.summaries` once.
-    pub(super) fn migrate_meeting_summaries(&mut self) {
-        if !self.has_migration(MEETING_SUMMARIES_MIGRATION) {
-            self.meetings.summaries = MeetingSummaries::Off;
-            self.migrations.push(MEETING_SUMMARIES_MIGRATION.into());
-        }
-        self.meetings.summarize_with_apple_intelligence = None;
     }
 
     /// The four meeting labs that became Meetings › Settings rows carry
@@ -1458,42 +1439,31 @@ mod tests {
         assert!(!settings.capture.enabled, "only once");
     }
 
-    /// The retired summary switches become one choice once; both writers
-    /// are gone, so every old choice reads as Off.
+    /// Settings from builds that titled and summarized meetings (with
+    /// Apple Intelligence or OpenCode) or wrote live chapters still load;
+    /// their retired keys are not written back.
     #[test]
-    fn retired_summary_switches_become_one_choice_once() {
-        let migrated = |meetings: &str| {
-            let mut settings: AppSettings =
-                serde_json::from_str(&format!(r#"{{"meetings":{meetings}}}"#)).unwrap();
-            settings.apply_one_time_migrations();
-            assert!(settings.has_migration(MEETING_SUMMARIES_MIGRATION));
-            let written = serde_json::to_value(&settings).unwrap();
-            assert!(written["meetings"].get("summarize_with_opencode").is_none());
-            assert!(
-                written["meetings"]
-                    .get("summarize_with_apple_intelligence")
-                    .is_none()
-            );
-            settings.meetings.summaries
-        };
-        use MeetingSummaries::Off;
-        assert_eq!(migrated("{}"), Off);
-        assert_eq!(
-            migrated(
-                r#"{"summarize_with_apple_intelligence":true,"summarize_with_opencode":true}"#
-            ),
-            Off
-        );
-        assert_eq!(migrated(r#"{"summarize_with_opencode":true}"#), Off);
-        assert!(AppSettings::default().has_migration(MEETING_SUMMARIES_MIGRATION));
-
-        // Saved writers from earlier builds load as Off.
-        for summaries in ["mac", "opencode"] {
-            let settings: AppSettings = serde_json::from_str(&format!(
-                r#"{{"meetings":{{"summaries":"{summaries}","opencode_model":"openai/gpt-5"}},"migrations":["meeting-summaries-choice"]}}"#
+    fn retired_meeting_summary_keys_still_load() {
+        for meetings in [
+            r#"{"summaries":"mac","live_chapters":true}"#,
+            r#"{"summaries":"opencode","opencode_model":"openai/gpt-5"}"#,
+            r#"{"summarize_with_apple_intelligence":true,"summarize_with_opencode":true}"#,
+        ] {
+            let mut settings: AppSettings = serde_json::from_str(&format!(
+                r#"{{"meetings":{meetings},"migrations":["meeting-summaries-choice"]}}"#
             ))
             .unwrap();
-            assert_eq!(settings.meetings.summaries, Off);
+            settings.apply_one_time_migrations();
+            let written = serde_json::to_value(&settings).unwrap();
+            for key in [
+                "summaries",
+                "opencode_model",
+                "live_chapters",
+                "summarize_with_opencode",
+                "summarize_with_apple_intelligence",
+            ] {
+                assert!(written["meetings"].get(key).is_none(), "{key}");
+            }
         }
     }
 
@@ -2140,7 +2110,6 @@ mod tests {
         assert_eq!(settings.transcription, AppSettings::default().transcription);
         assert!(!settings.meetings.enabled);
         assert_eq!(settings.meetings.output_folder, None);
-        assert_eq!(settings.meetings.summaries, MeetingSummaries::Off);
         assert!(settings.meetings.show_recording_indicator);
         assert_eq!(
             settings.meetings.recording_indicator_corner,
@@ -2293,11 +2262,10 @@ mod tests {
     }
 
     #[test]
-    fn existing_meeting_settings_load_without_summaries() {
+    fn existing_meeting_settings_load_with_defaults() {
         let settings: AppSettings =
             serde_json::from_str(r#"{"meetings":{"enabled":true}}"#).unwrap();
         assert!(settings.meetings.enabled);
-        assert_eq!(settings.meetings.summaries, MeetingSummaries::Off);
         assert!(settings.meetings.show_recording_indicator);
         assert_eq!(
             settings.meetings.recording_indicator_corner,

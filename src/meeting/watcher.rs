@@ -74,7 +74,6 @@ pub(crate) enum ControllerCommand {
     /// Leave Hex's microphone out of the recording under way, or put it
     /// back (Labs › Mute the microphone while recording, macOS).
     SetMicrophoneMuted(bool),
-    Summarize(String),
     /// Record a calendar meeting from its reminder, first opening its call
     /// link when `join`.
     RecordMeeting {
@@ -345,7 +344,6 @@ pub(crate) fn controller_loop(
                 MeetingRequest::Stop => ControllerCommand::Stop,
                 MeetingRequest::StopMeeting { id } => ControllerCommand::StopMeeting(id),
                 MeetingRequest::Toggle => ControllerCommand::Toggle,
-                MeetingRequest::Summarize(id) => ControllerCommand::Summarize(id),
                 MeetingRequest::Import(path) => ControllerCommand::Import(path),
                 MeetingRequest::DeleteTranscript { id, entries } => {
                     ControllerCommand::DeleteTranscript { id, entries }
@@ -368,7 +366,7 @@ pub(crate) fn controller_loop(
 
         poll_recording(&mut recording, &mut detector, &mut browser, &events)?;
         reminders.poll(enabled, recording.is_some(), &events);
-        pending_finals.poll(enabled, recording.is_some(), &events);
+        pending_finals.poll(enabled, recording.is_some());
         expiry.poll();
 
         // Meetings off: detection never runs, so a remembered switch must not
@@ -684,7 +682,6 @@ fn handle_command(
                 tracing::info!(muted, "meeting microphone mute set");
             }
         }
-        ControllerCommand::Summarize(id) => start_notes(id, events),
         ControllerCommand::OfferTimedOut(id) => detector.offer_timed_out(id),
         ControllerCommand::Dismiss => {
             detector.withdraw_offer();
@@ -1365,21 +1362,6 @@ fn detect_meeting(
         );
     }
     Ok(detection)
-}
-
-/// Writes notes on a background thread; the UI refreshes from the manifest
-/// whether generation succeeds or fails.
-pub(super) fn start_notes(id: String, events: &SyncSender<ControllerEvent>) {
-    let finished = events.clone();
-    let pending = id.clone();
-    if meeting::spawn_summary(id.clone(), move |result| {
-        let _ = finished.send(match result {
-            Ok(manifest) => ControllerEvent::NotesFinished(Box::new(manifest)),
-            Err(_) => ControllerEvent::NotesProgress(pending),
-        });
-    }) {
-        let _ = events.send(ControllerEvent::NotesProgress(id));
-    }
 }
 
 #[cfg(debug_assertions)]

@@ -2139,17 +2139,14 @@ fn graduated_meeting_settings_and_import_follow_each_os() {
             "{scene}: speaker-names"
         );
         assert!(
-            rt.find("meeting-live-chapters").is_some(),
-            "{scene}: live-chapters"
+            rt.find("meeting-live-chapters").is_none(),
+            "{scene}: live chapters were removed with meeting summaries"
         );
         assert!(rt.state.settings.meetings.speaker_names);
-        assert!(rt.state.settings.meetings.live_chapters);
         if speaker_names {
             tap(&mut rt, "meeting-speaker-names");
             assert!(!rt.state.settings.meetings.speaker_names);
         }
-        tap(&mut rt, "meeting-live-chapters");
-        assert!(!rt.state.settings.meetings.live_chapters);
 
         // Without an active recording, macOS offers Import audio… beside Start recording.
         rt.state.meetings = super::super::meetings::MeetingsPane::fixture();

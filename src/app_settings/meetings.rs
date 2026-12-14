@@ -54,11 +54,6 @@ pub struct MeetingSettings {
     pub hotkey: Option<HotkeyBinding>,
     /// Folder for finished Markdown transcripts; `None` uses the default.
     pub output_folder: Option<PathBuf>,
-    /// Who titles finished meetings and writes their two-sentence summary.
-    pub summaries: MeetingSummaries,
-    /// Retired: read once by the summaries migration, never written.
-    #[serde(default, skip_serializing)]
-    pub summarize_with_apple_intelligence: Option<bool>,
     /// Show the floating recording indicator while a meeting is recording.
     pub show_recording_indicator: bool,
     /// Screen corner the floating recording indicator snaps to after dragging.
@@ -96,9 +91,6 @@ pub struct MeetingSettings {
     /// Name remote speakers in meeting transcripts from Slack huddles
     /// (macOS and Windows); on by default.
     pub speaker_names: bool,
-    /// Split a meeting's text into chapters while it records; on by
-    /// default.
-    pub live_chapters: bool,
     /// A recording Hex started on its own stops once its call app has left
     /// the microphone and gone quiet for 30 s (macOS).
     pub stop_when_call_ends: bool,
@@ -116,27 +108,6 @@ pub struct MeetingExportSettings {
     /// The transcript exports as `<stem>.transcript.md` and the notes go to
     /// `<stem>.notes.md` beside it, linking back to the transcript.
     pub notes_file: bool,
-}
-
-/// Who writes meeting titles and summaries. Both writers (Apple
-/// Intelligence and OpenCode) were removed, so a saved `mac` or `opencode`
-/// reads as Off.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-#[repr(u8)]
-pub enum MeetingSummaries {
-    #[default]
-    #[serde(alias = "mac", alias = "opencode")]
-    Off = 0,
-}
-
-impl MeetingSummaries {
-    #[cfg(test)]
-    pub const ALL: [Self; 1] = [Self::Off];
-
-    pub(super) const fn decode(_value: u8) -> Self {
-        Self::Off
-    }
 }
 
 /// How long a finished meeting is kept, counted from when it ended.
@@ -365,7 +336,6 @@ fn legacy_never_offer() -> MeetingPolicy {
 
 pub(super) const DEFAULT_SHOW_RECORDING_INDICATOR: bool = true;
 pub(super) const DEFAULT_SPEAKER_NAMES: bool = true;
-pub(super) const DEFAULT_LIVE_CHAPTERS: bool = true;
 
 impl Default for MeetingSettings {
     fn default() -> Self {
@@ -373,8 +343,6 @@ impl Default for MeetingSettings {
             enabled: false,
             hotkey: None,
             output_folder: None,
-            summaries: MeetingSummaries::Off,
-            summarize_with_apple_intelligence: None,
             show_recording_indicator: DEFAULT_SHOW_RECORDING_INDICATOR,
             recording_indicator_corner: MeetingIndicatorCorner::TopRight,
             recording_indicator_display: None,
@@ -384,7 +352,6 @@ impl Default for MeetingSettings {
             retention: None,
             audio_retention: None,
             speaker_names: DEFAULT_SPEAKER_NAMES,
-            live_chapters: DEFAULT_LIVE_CHAPTERS,
             stop_when_call_ends: false,
             export: MeetingExportSettings::default(),
         }
@@ -447,11 +414,6 @@ pub fn meetings_off_reason() -> &'static str {
     } else {
         "Meetings are off; turn them on with `hex settings set meetings.enabled on`"
     }
-}
-
-/// Who writes meeting notes, as last applied.
-pub fn meeting_summaries() -> MeetingSummaries {
-    MeetingSummaries::decode(MEETING_SUMMARIES.load(Ordering::Acquire))
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -560,13 +522,6 @@ pub fn meeting_speaker_names() -> bool {
     cfg!(any(target_os = "macos", target_os = "windows"))
         && !crate::policy::Policy::current().locks(crate::policy::Lock::Meetings)
         && MEETING_SPEAKER_NAMES.load(Ordering::Acquire)
-}
-
-/// Meetings › Settings' Live chapters, as last applied (`meetings.live_chapters`,
-/// while Meetings is not locked by policy).
-pub fn meeting_live_chapters() -> bool {
-    !crate::policy::Policy::current().locks(crate::policy::Lock::Meetings)
-        && MEETING_LIVE_CHAPTERS.load(Ordering::Acquire)
 }
 
 /// Meetings › Settings' Stop when the call ends, as last applied (read on
@@ -805,9 +760,7 @@ mod tests {
     fn graduated_meeting_settings_default_on_even_for_older_files() {
         let defaults = MeetingSettings::default();
         assert!(defaults.speaker_names);
-        assert!(defaults.live_chapters);
         let parsed: MeetingSettings = serde_json::from_str(r#"{"enabled":true}"#).unwrap();
         assert!(parsed.speaker_names);
-        assert!(parsed.live_chapters);
     }
 }

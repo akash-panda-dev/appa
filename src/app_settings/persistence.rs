@@ -446,6 +446,10 @@ impl AppSettings {
                         "never_offer",
                         "summarize_with_opencode",
                         "summarize_with_apple_intelligence",
+                        // Retired with meeting titles, summaries, and chapters.
+                        "summaries",
+                        "opencode_model",
+                        "live_chapters",
                     ][..],
                 ),
                 (
@@ -480,9 +484,7 @@ impl AppSettings {
             return Cow::Borrowed(self);
         }
         let mut saved = saved.map_or_else(Self::default, |data| decode(data).0);
-        // A file from before `meetings.summaries` keeps its choice under a lock.
-        saved.migrate_meeting_summaries();
-        // A file from before Yearly stats merged keeps its choice too.
+        // A file from before Yearly stats merged keeps its choice under a lock.
         saved.migrate_yearly_stats_lab();
         let mut written = self.clone();
         policy.keep_saved(&mut written, &saved);

@@ -378,13 +378,6 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
                 ),
             );
         }
-        add(
-            Pane::Meetings,
-            "meeting-live-chapters",
-            Some(tr("Settings")),
-            tr("Live chapters"),
-            tr("Split a meeting's text into chapters while it records"),
-        );
     }
     #[cfg(hex_capture)]
     if Pane::Annotate.shown(ui)

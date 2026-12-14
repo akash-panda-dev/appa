@@ -1033,11 +1033,6 @@ pub(super) const KEYS: &[Key] = &[
         "Folder for meeting Markdown; none uses ~/Documents/Hex Meetings",
     ),
     key(
-        "meetings.summaries",
-        Kind::Choice(&["off"]),
-        "Who titles and summarizes meetings: off (both writers were removed)",
-    ),
-    key(
         "meetings.show_recording_indicator",
         Kind::Bool,
         "Show the floating recording indicator during meetings",
@@ -1066,11 +1061,6 @@ pub(super) const KEYS: &[Key] = &[
         "meetings.speaker_names",
         Kind::Bool,
         "Name remote speakers in meeting transcripts from Slack huddles, using ephemeral in-memory voiceprints that never touch disk; on by default (macOS and Windows)",
-    ),
-    key(
-        "meetings.live_chapters",
-        Kind::Bool,
-        "Split a meeting's text into chapters while it records; on by default",
     ),
     key(
         "meetings.stop_when_call_ends",
@@ -1254,7 +1244,6 @@ pub(super) const RETIRED: &[(&str, &str)] = &[
     ("labs.screen_vocabulary", "screen_vocabulary true"),
     ("labs.learn_from_corrections", "learn_from_corrections true"),
     ("labs.meeting_speaker_names", "meetings.speaker_names true"),
-    ("labs.live_chapters", "meetings.live_chapters true"),
 ];
 
 /// Settings that act only where Hex has a capability (by its

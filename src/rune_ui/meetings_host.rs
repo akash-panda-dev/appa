@@ -50,9 +50,6 @@ impl LocalMeetings {
             MeetingRequest::SetMicrophoneMuted(muted) => {
                 crate::meeting::runtime::request(Controller::SetMicrophoneMuted(muted))
             }
-            MeetingRequest::Summarize(id) => {
-                crate::meeting::runtime::request(Controller::Summarize(id))
-            }
             MeetingRequest::Retranscribe(request) => crate::meeting::retranscribe::perform(request),
             MeetingRequest::Rename { id, title } => crate::meeting::rename(&id, &title)
                 .map(|_| ())

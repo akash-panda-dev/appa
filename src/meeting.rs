@@ -59,7 +59,6 @@ mod entry;
 mod export_name;
 mod finish;
 pub(crate) mod finished_events;
-pub(crate) mod generator;
 #[cfg(target_os = "macos")]
 pub(crate) mod import;
 mod language;
@@ -87,8 +86,6 @@ mod warning;
 pub(crate) mod watcher;
 mod write;
 pub use capture::{TrackActivity, microphone_muted, track_activity, track_levels};
-#[cfg(all(debug_assertions, target_os = "macos"))]
-pub use chapters::chapters_file;
 #[cfg(target_os = "macos")]
 pub use chapters::section_for_id;
 pub use chapters::{Chapter, chapter_entries};
@@ -101,9 +98,7 @@ pub(crate) use finish::keep_or_discard;
 pub use markdown::{
     live_transcript_markdown, render_turns_markdown, section_markdown, transcript_markdown,
 };
-pub use notes::{MeetingNotes, display_title, notes_in_progress, notes_wanted, spawn_summary};
-#[cfg(all(debug_assertions, target_os = "macos"))]
-pub use notes::{summarize, summarize_file};
+pub use notes::{MeetingNotes, display_title, notes_in_progress};
 pub use recording::recording;
 #[cfg(test)]
 pub use retention::audio_expired;
@@ -218,8 +213,6 @@ pub enum MeetingRequest {
     /// Start a manual meeting when idle, or stop the active recording
     /// (Labs › Meeting shortcut).
     Toggle,
-    /// Regenerate notes for a completed meeting.
-    Summarize(String),
     /// Import a local audio file as a meeting (macOS; Labs › Import audio).
     Import(PathBuf),
     /// Delete selected lines from a saved meeting's transcript
@@ -633,17 +626,8 @@ pub fn record(
             first_audio,
             rolling.floor_transitions(),
         );
-        let titles = notes::ProvisionalTitles::start(manifest.id.clone());
-        let live_chapters = crate::app_settings::meeting_live_chapters()
-            .then(|| chapters::LiveChapters::start(manifest.id.clone()));
         println!("Recording '{}' (Ctrl-C to stop)", manifest.title);
         let take_updates = |manifest: &mut MeetingManifest| {
-            if let Some(title) = titles.take() {
-                record_provisional_title(&meeting_dir, manifest, title, updates.as_ref());
-            }
-            if let Some(chapters) = live_chapters.as_ref().and_then(|live| live.take()) {
-                record_chapters(&meeting_dir, manifest, chapters, updates.as_ref());
-            }
             if let Some(speakers) = live_speakers.take() {
                 record_speakers(&meeting_dir, manifest, speakers);
             }
@@ -656,11 +640,6 @@ pub fn record(
             thread::sleep(Duration::from_millis(100));
         }
         take_updates(&mut manifest);
-        if let Some(chapters) = live_chapters.as_ref().and_then(|live| live.finish()) {
-            record_chapters(&meeting_dir, &mut manifest, chapters, updates.as_ref());
-        }
-        drop(titles);
-        drop(live_chapters);
         keep_rename(&meeting_dir, &mut manifest);
         drop(system_capture);
         drop(microphone_capture);
@@ -751,47 +730,6 @@ pub fn record(
     result
 }
 
-fn record_provisional_title(
-    directory: &Path,
-    manifest: &mut MeetingManifest,
-    title: String,
-    updates: Option<&SyncSender<RecordingUpdate>>,
-) {
-    keep_rename(directory, manifest);
-    manifest.provisional_title = Some(title);
-    if let Err(error) = write_manifest(directory, manifest) {
-        tracing::warn!(%error, meeting = manifest.id, "could not record provisional meeting title");
-        return;
-    }
-    if let Some(updates) = updates {
-        let _ = updates.try_send(RecordingUpdate::Retitled {
-            title: display_title(manifest),
-        });
-    }
-}
-
-fn record_chapters(
-    directory: &Path,
-    manifest: &mut MeetingManifest,
-    chapters: Vec<Chapter>,
-    updates: Option<&SyncSender<RecordingUpdate>>,
-) {
-    keep_rename(directory, manifest);
-    let previous_title = display_title(manifest);
-    manifest.chapters = chapters;
-    if let Err(error) = write_manifest(directory, manifest) {
-        tracing::warn!(%error, meeting = manifest.id, "could not record meeting chapters");
-        return;
-    }
-    if let Some(updates) = updates {
-        let _ = updates.try_send(RecordingUpdate::Chapters(manifest.chapters.clone()));
-        let title = display_title(manifest);
-        if title != previous_title {
-            let _ = updates.try_send(RecordingUpdate::Retitled { title });
-        }
-    }
-}
-
 /// Saves the speaker table the in-call transcript's lines now point into.
 fn record_speakers(directory: &Path, manifest: &mut MeetingManifest, speakers: Speakers) {
     keep_rename(directory, manifest);
@@ -801,13 +739,10 @@ fn record_speakers(directory: &Path, manifest: &mut MeetingManifest, speakers: S
     }
 }
 
-/// Records where the title came from, which live chapters read; with
-/// `meetings.live_chapters` off, a manifest that has neither stays as it was.
+/// Records where the title came from, which chapters read; a manifest that
+/// has neither stays as it was.
 fn set_title_source(manifest: &mut MeetingManifest, source: TitleSource) {
-    if manifest.title_source.is_some()
-        || !manifest.chapters.is_empty()
-        || crate::app_settings::meeting_live_chapters()
-    {
+    if manifest.title_source.is_some() || !manifest.chapters.is_empty() {
         manifest.title_source = Some(source);
     }
 }

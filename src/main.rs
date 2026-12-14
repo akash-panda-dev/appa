@@ -350,37 +350,6 @@ fn main() -> Result<()> {
         #[cfg(debug_assertions)]
         Command::Meeting {
             command:
-                MeetingCommand::Summarize {
-                    target,
-                    excerpt_chars,
-                },
-        } => {
-            let path = PathBuf::from(&target);
-            if path.is_file() {
-                print!("{}", meeting::summarize_file(&path, excerpt_chars)?);
-            } else {
-                app_settings::AppSettings::load()?;
-                let manifest = meeting::summarize(&target)?;
-                println!("{}", meeting::display_title(&manifest));
-                if let Some(path) = manifest.export_path {
-                    println!("{}", path.display());
-                }
-                if let Some(error) = manifest.notes_error {
-                    println!("{error}");
-                }
-            }
-            Ok(())
-        }
-        #[cfg(debug_assertions)]
-        Command::Meeting {
-            command: MeetingCommand::Chapters { path },
-        } => {
-            print!("{}", meeting::chapters_file(&path)?);
-            Ok(())
-        }
-        #[cfg(debug_assertions)]
-        Command::Meeting {
-            command:
                 MeetingCommand::Echo {
                     directory,
                     microphone_offset_ms,

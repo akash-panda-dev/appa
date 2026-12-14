@@ -280,7 +280,7 @@ const GRADUATED: [(&str, &str); 43] = [
     ),
     (
         "live-chapters",
-        "live-chapters graduated: Live chapters is on by default in Meetings › Settings, or hex settings set meetings.live_chapters false",
+        "live-chapters was removed: Hex no longer writes meeting chapters; both writers (Apple Intelligence and OpenCode) are gone",
     ),
     (
         "transcript-edits",

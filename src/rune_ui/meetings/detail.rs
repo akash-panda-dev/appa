@@ -387,25 +387,6 @@ pub(super) fn overflow(ui: &Ui, p: Paint, meeting: &Meeting, layer: &mut Vec<El>
         );
         items += 1;
     }
-    if meeting.status == Status::Complete && notes_available(ui) {
-        if meeting.notes_running {
-            menu = menu.item(MenuItem::new(tr("Summarizing…")).disabled(true));
-        } else {
-            let id = meeting.id.clone();
-            menu = menu.item(
-                MenuItem::new(if meeting.summary.is_some() {
-                    tr("Regenerate summary")
-                } else {
-                    tr("Summarize")
-                })
-                .on_select(move |ui: &mut Ui| {
-                    ui.open = None;
-                    ask(ui, MeetingRequest::Summarize(id.clone()));
-                }),
-            );
-        }
-        items += 1;
-    }
     menu = super::again::menu_items(ui, meeting, menu, &mut items);
     if !active
         && !meeting.notes_running

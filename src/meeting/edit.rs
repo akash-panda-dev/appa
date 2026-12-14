@@ -370,53 +370,6 @@ mod tests {
     }
 
     #[test]
-    fn the_summary_prompt_reads_the_edited_transcript_from_disk() {
-        let id = "1790000000200-2002";
-        let root = fixture_root("summary", id);
-        let keys = [
-            TranscriptEntryKey {
-                source: crate::meeting::MeetingSource::System,
-                start_ms: 0,
-                end_ms: 4_000,
-            },
-            TranscriptEntryKey {
-                source: crate::meeting::MeetingSource::Microphone,
-                start_ms: 32_000,
-                end_ms: 36_000,
-            },
-        ];
-        delete_in(&root, id, &keys).unwrap();
-
-        // A fresh read through the same helper `summarize_with` uses before
-        // generating notes.
-        let entries = crate::meeting::notes::summary_entries(&root.join(id)).unwrap();
-        let mut prompts = Vec::new();
-        let summary = crate::meeting::notes::summarize_with_calendar(
-            &entries,
-            crate::meeting::Labels::default(),
-            None,
-            &[],
-            12_000,
-            std::time::Instant::now() + std::time::Duration::from_secs(60),
-            |_, prompt, _| {
-                prompts.push(prompt.to_string());
-                Ok(crate::meeting::generator::GeneratedNotes {
-                    title: "Roadmap review".into(),
-                    summary: "They kept the schedule.".into(),
-                    ..Default::default()
-                })
-            },
-        )
-        .unwrap()
-        .expect("the transcript still has lines to summarize");
-        assert_eq!(summary.calls, 1);
-        assert!(!prompts[0].contains("thanks for joining"), "{}", prompts[0]);
-        assert!(!prompts[0].contains("write the spec"), "{}", prompts[0]);
-        assert!(prompts[0].contains("scheduled sessions"), "{}", prompts[0]);
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
     fn the_export_and_rolling_draft_lose_the_lines_but_a_user_edit_stays() {
         let id = "1790000000300-2003";
         let root = fixture_root("export", id);

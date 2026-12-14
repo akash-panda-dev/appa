@@ -376,21 +376,6 @@ pub(super) fn meetings_settings(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<E
                 .into(),
             );
         }
-        recording.push(
-            icon_toggle_row(
-                p,
-                "meeting-live-chapters",
-                &icons::LIST,
-                tr("Live chapters"),
-                tr("Split a meeting's text into chapters while it records"),
-                meetings.live_chapters,
-                |ui: &mut Ui| {
-                    let on = !ui.settings.meetings.live_chapters;
-                    ui.update(|settings| settings.meetings.live_chapters = on);
-                },
-            )
-            .into(),
-        );
         // Labs › Meeting shortcut: start or stop recording a meeting with a
         // keyboard shortcut.
         if Feature::MeetingShortcut.on(&ui.settings) && ui.records_shortcuts() {

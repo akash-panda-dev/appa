@@ -158,18 +158,6 @@ pub(super) enum MeetingCommand {
     Probe,
     /// Transcribe a meeting's recorded WAV tracks and publish its transcript.
     Transcribe { id: String },
-    /// Write a title and summary for a meeting id, or
-    /// time the provisional title and the final title and summary for a
-    /// transcript Markdown file without saving them.
-    Summarize {
-        target: String,
-        /// Override the excerpt character budget (file targets only).
-        #[arg(long)]
-        excerpt_chars: Option<usize>,
-    },
-    /// Run live chapter passes and the boundary pass over a transcript
-    /// Markdown file as a recording would, with timings, without saving.
-    Chapters { path: PathBuf },
     /// Replay a meeting folder's tracks and report which microphone lines
     /// echo suppression keeps.
     Echo {

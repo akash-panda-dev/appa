@@ -633,9 +633,6 @@ impl MacHost {
             MeetingRequest::SetMicrophoneMuted(muted) => self
                 .runtime()?
                 .meeting(crate::meeting::MeetingRequest::SetMicrophoneMuted(muted)),
-            MeetingRequest::Summarize(id) => self
-                .runtime()?
-                .meeting(crate::meeting::MeetingRequest::Summarize(id)),
             MeetingRequest::Retranscribe(request) => crate::meeting::retranscribe::perform(request),
             MeetingRequest::Rename { id, title } => crate::meeting::rename(&id, &title)
                 .map(|_| ())

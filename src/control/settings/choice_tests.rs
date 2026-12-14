@@ -10,7 +10,7 @@ use crate::app_settings::{
     AppSettings, AppearanceTheme, CALENDAR_LEAD_MINUTES, CapsLockLight, ChineseScript,
     DictationStyle, ExportSize, HotkeyKey, HotkeySlot, IndicatorPosition,
     KEEP_MICROPHONE_OPEN_SECONDS, MaxResolution, MeetingIndicatorCorner, MeetingPolicy,
-    MeetingRetention, MeetingSummaries, RecordingAudioBehavior, RecordingCodec, RecordingQuality,
+    MeetingRetention, RecordingAudioBehavior, RecordingCodec, RecordingQuality,
     SCREENSHOT_FRAME_RATES, TranscriptionDevice, UNLOAD_IDLE_MINUTES, UpdateChannel,
 };
 
@@ -120,7 +120,6 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "labs.caps_lock_light" => serde_names(&CapsLockLight::ALL),
             "labs.appearance_theme" => serde_names(&AppearanceTheme::ALL),
             "labs.dictation_style_choice" => serde_names(&DictationStyle::ALL),
-            "meetings.summaries" => serde_names(&MeetingSummaries::ALL),
             "meetings.recording_indicator_corner" => serde_names(&MeetingIndicatorCorner::ALL),
             "meetings.retention" | "meetings.audio_retention" => {
                 serde_names(&MeetingRetention::ALL)

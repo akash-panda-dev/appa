@@ -1,10 +1,8 @@
 use std::fs;
-use std::time::{Duration, Instant};
 
 use super::*;
-use crate::meeting::generator::GeneratedNotes;
 use crate::meeting::query::{Library, ListQuery, OffsetRange, SearchQuery, TranscriptQuery};
-use crate::meeting::{chapter_entries, markdown, notes, section_markdown, transcript_markdown};
+use crate::meeting::{chapter_entries, markdown, section_markdown, transcript_markdown};
 
 const APP: NameSource = NameSource::CallApp;
 
@@ -450,49 +448,6 @@ fn exported_markdown_parses_back_into_turns_whoever_is_named() {
     // An imported meeting's one track reads back too.
     let imported = "**Speaker** · 00:01\nHi.\n\n**Speaker** · 00:04\nHello.\n";
     assert_eq!(markdown::entries_from_markdown(imported).len(), 2);
-}
-
-#[test]
-fn the_notes_prompt_gives_each_line_its_speaker() {
-    let (manifest, entries) = named_call();
-    let prompt_under = |labels: Labels<'_>| {
-        let mut prompt = String::new();
-        notes::summarize_with_calendar(
-            &entries,
-            labels,
-            None,
-            &[],
-            12_000,
-            Instant::now() + Duration::from_secs(60),
-            |_, text, _: Duration| {
-                prompt = text.to_owned();
-                Ok(GeneratedNotes {
-                    title: "Launch".into(),
-                    summary: "They met.".into(),
-                    ..Default::default()
-                })
-            },
-        )
-        .unwrap();
-        prompt
-    };
-    assert_eq!(
-        prompt_under(Labels::by_track(&manifest.speakers)),
-        "Meeting transcript:\n\n\
-         [00:05] You: Can we still ship Thursday?\n\
-         [00:12] Priya Nair: Thursday works.\n\
-         [00:19] Them: Yeah.\n\
-         [00:21] Marcus Webb: I can take the migration."
-    );
-    // A table that knows nobody: every remote line is Them again.
-    assert_eq!(
-        prompt_under(Labels::default()),
-        "Meeting transcript:\n\n\
-         [00:05] You: Can we still ship Thursday?\n\
-         [00:12] Them: Thursday works.\n\
-         [00:19] Them: Yeah.\n\
-         [00:21] Them: I can take the migration."
-    );
 }
 
 #[test]

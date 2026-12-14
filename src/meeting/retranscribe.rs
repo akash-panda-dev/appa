@@ -268,16 +268,12 @@ pub fn start(id: &str, language: Option<String>) -> Result<(), Refusal> {
         .name("meeting-transcribe-again".into())
         .spawn(move || {
             let (cancel, counters, id) = worker;
-            let summarize = manifest.notes.is_some() || manifest.status == MeetingStatus::Failed;
             let result = run(&directory, &selection, language, counters, &cancel);
             drop(held);
             *lock(&JOB) = None;
             match result {
                 Ok(_) => {
                     tracing::info!(meeting = id, "transcribed a meeting again");
-                    if summarize && super::notes_wanted() {
-                        super::spawn_summary(id, |_| {});
-                    }
                 }
                 Err(_) if cancel.load(Ordering::Acquire) => {
                     tracing::info!(meeting = id, "cancelled transcribing a meeting again");

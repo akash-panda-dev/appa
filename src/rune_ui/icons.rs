@@ -301,18 +301,6 @@ line_icon!(
     ]
 );
 line_icon!(
-    LIST,
-    "hex-row-list",
-    [
-        "M3 5h.01",
-        "M3 12h.01",
-        "M3 19h.01",
-        "M8 5h13",
-        "M8 12h13",
-        "M8 19h13"
-    ]
-);
-line_icon!(
     CIRCLE_X,
     "hex-row-circle-x",
     [
