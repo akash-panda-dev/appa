@@ -67,8 +67,7 @@ pub(super) fn setting(
     }];
     for model in transcription_models::all_models() {
         let fallback = ui.settings.transcription_for_model(model.id).language;
-        if !model.available() || !model.runtime.is_gguf() || !ui.picker.installed(&model, &fallback)
-        {
+        if !model.available() || !ui.picker.installed(&model) {
             continue;
         }
         let language = match &choice {
@@ -97,7 +96,7 @@ pub(super) fn setting(
         || empty_label.to_string(),
         |choice| {
             let model = transcription_models::definition(choice.model);
-            if ui.picker.installed(&model, &choice.language) {
+            if ui.picker.installed(&model) {
                 model.name.to_string()
             } else {
                 format!("{} · {}", model.name, tr("Not installed"))

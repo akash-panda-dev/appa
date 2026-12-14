@@ -81,12 +81,6 @@ pub struct Profile {
     /// The mode's speech model and language while it matches the foreground
     /// app (Labs › Switch model with app).
     speech: Option<crate::app_settings::KeyboardModelChoice>,
-    /// Rewrite this mode's dictations into plain, neutral wording on this Mac
-    /// (Labs › Neutral voice, macOS).
-    neutral_voice: bool,
-    /// Restructure this mode's dictations into a prompt for a coding agent
-    /// on this Mac (Labs › Rewrite as a prompt, macOS).
-    prompt_rewrite: bool,
 }
 
 impl Profile {
@@ -97,8 +91,6 @@ impl Profile {
             transformations: Vec::new(),
             vocabulary: Vec::new(),
             speech: None,
-            neutral_voice: false,
-            prompt_rewrite: false,
         }
     }
 
@@ -131,16 +123,13 @@ impl Profile {
         } else {
             &mode.name
         };
-        let mut profile = Self::configured(
+        Self::configured(
             name,
             ReplacementSet::new(&mode.replacements),
             mode.transformations.clone(),
         )
         .vocabulary(mode.vocabulary.clone())
-        .speech(mode.speech.clone());
-        profile.neutral_voice = mode.neutral_voice;
-        profile.prompt_rewrite = mode.prompt_rewrite;
-        profile
+        .speech(mode.speech.clone())
     }
 
     /// Builds a runtime profile from persisted settings.
@@ -305,12 +294,7 @@ impl Profiles {
 
     pub fn processes(&self, context: &ContextSnapshot) -> bool {
         let profile = self.select(context);
-        // A cleanup-only or neutral-only dictation still shows the HUD's
-        // processing stage.
         !profile.transformations.is_empty()
-            || crate::dictation::apple_cleanup::runs_here()
-            || (profile.neutral_voice && crate::dictation::neutral_voice::runs_here())
-            || (profile.prompt_rewrite && crate::dictation::prompt_rewrite::runs_here())
     }
 
     fn corrected(
@@ -401,24 +385,10 @@ impl Profiles {
                 .collect()
             });
         let tech_terms = tech_terms.as_deref();
-        // A transcript of numbers alone has nothing to rewrite; a model only
-        // turns it into digits and re-punctuates it (#949). The neutral pass
-        // and Labs › Clean up with Apple Intelligence skip those too.
+        // A transcript of numbers alone gets no cleanup (#949).
         let numbers_only = numbers_only(&corrected);
-        // Labs › Neutral voice replaces the cleanup for an opted-in mode.
-        if let Some(processed) = crate::dictation::neutral_voice::processed(
-            &corrected,
-            numbers_only,
-            cancelled,
-            profile.neutral_voice,
-            source,
-            &profile.transformations,
-        ) {
-            return with_style(processed, style, is_dictation, language, tech_terms);
-        }
         // Labs › Clean up what I say: the tagger takes the ums, repeats, and
-        // spoken corrections out of what was heard, ahead of the Apple
-        // Intelligence pass. Verbatim, numbers alone,
+        // spoken corrections out of what was heard. Verbatim, numbers alone,
         // and typed text stay as they are.
         let (corrected, tagged) = if source == Source::Dictation {
             let (cleaned, tagged) = crate::dictation::cleanup::stage(
@@ -449,39 +419,10 @@ impl Profiles {
         } else {
             (corrected, None)
         };
-        // Labs › Rewrite as a prompt replaces the cleanup for
-        // an opted-in mode. An accepted prompt keeps its own layout, so the
-        // dictation style leaves it alone.
-        if let Some(outcome) = crate::dictation::prompt_rewrite::run(
-            &corrected,
-            numbers_only,
-            cancelled,
-            profile.prompt_rewrite,
-            source,
-        ) {
-            return with_style(
-                Processed {
-                    text: outcome.text,
-                    observation: outcome.observation.or(tagged),
-                    transformations: profile.transformations.clone(),
-                },
-                style.filter(|_| !outcome.rewritten),
-                is_dictation,
-                language,
-                tech_terms,
-            );
-        }
-        let (text, observation) = if source == Source::Dictation {
-            crate::dictation::apple_cleanup::stage(&corrected, numbers_only, cancelled)
-        } else {
-            (corrected, None)
-        };
         with_style(
             Processed {
-                text,
-                // One step is recorded: the Apple Intelligence pass when
-                // it ran, else the tagger's.
-                observation: observation.or(tagged),
+                text: corrected,
+                observation: tagged,
                 transformations: profile.transformations.clone(),
             },
             style,
@@ -975,30 +916,6 @@ mod tests {
         assert!(processed.observation.is_none());
     }
 
-    /// Only a mode that opts in carries Labs › Neutral voice into its
-    /// profile; every other mode behaves as before.
-    #[test]
-    fn only_a_mode_that_asks_for_neutral_voice_carries_it() {
-        use crate::app_settings::{DictationMode, DictationProcessingSettings};
-        let profiles = Profiles::from_settings(&DictationProcessingSettings {
-            modes: vec![
-                DictationMode {
-                    applications: vec!["Notes".into()],
-                    ..Default::default()
-                },
-                DictationMode {
-                    applications: vec!["Slack".into()],
-                    neutral_voice: true,
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        });
-        assert!(!profiles.select(&context("Notes", None)).neutral_voice);
-        assert!(profiles.select(&context("Slack", None)).neutral_voice);
-        assert!(!profiles.select(&context("Zed", None)).neutral_voice);
-    }
-
     /// Labs › Each shortcut picks a mode: a capture that names a mode uses
     /// it whatever app is in front, even one no app rule ever selects, and a
     /// name that is not a mode falls back to matching.
@@ -1010,12 +927,10 @@ mod tests {
                 DictationMode {
                     name: "Email".into(),
                     applications: vec!["Mail".into()],
-                    neutral_voice: true,
                     ..Default::default()
                 },
                 DictationMode {
                     name: "Terminal".into(),
-                    prompt_rewrite: true,
                     ..Default::default()
                 },
             ],
@@ -1026,48 +941,21 @@ mod tests {
             ..context(app, None)
         };
         // The app in front names no mode; the shortcut's pick does.
-        assert!(profiles.select(&picked("Zed", "Email")).neutral_voice);
-        assert!(profiles.select(&picked("Zed", "Terminal")).prompt_rewrite);
+        assert_eq!(profiles.select(&picked("Zed", "Email")).name, "Email");
+        assert_eq!(profiles.select(&picked("Zed", "Terminal")).name, "Terminal");
         // The pick outranks the app's own mode.
-        assert!(profiles.select(&picked("Mail", "Terminal")).prompt_rewrite);
-        // A saved name that is no longer a mode matches as before.
-        assert!(!profiles.select(&picked("Zed", "Deleted")).neutral_voice);
-        assert!(profiles.select(&picked("Mail", "Deleted")).neutral_voice);
-        // No pick at all is unchanged.
-        assert!(!profiles.select(&context("Zed", None)).neutral_voice);
-        assert!(profiles.select(&context("Mail", None)).neutral_voice);
-        // A mode no app rule selects still answers, and with its own
-        // vocabulary.
-        let terminal = profiles.select(&picked("Zed", "TERMINAL"));
-        assert!(terminal.prompt_rewrite);
-    }
-
-    #[test]
-    fn only_a_mode_that_asks_for_a_prompt_rewrite_carries_it() {
-        use crate::app_settings::{DictationMode, DictationProcessingSettings};
-        let profiles = Profiles::from_settings(&DictationProcessingSettings {
-            modes: vec![DictationMode {
-                applications: vec!["Terminal".into()],
-                prompt_rewrite: true,
-                ..Default::default()
-            }],
-            ..Default::default()
-        });
-        assert!(profiles.select(&context("Terminal", None)).prompt_rewrite);
-        assert!(!profiles.select(&context("Notes", None)).prompt_rewrite);
-        // With the lab off, the opted-in mode's dictation runs as before.
-        let processed = profiles.process_cancellable(
-            "so in the settings page the save button stays grey after I change the language",
-            "en",
-            &context("Terminal", None),
-            &AtomicBool::new(false),
-            Source::Dictation,
-        );
         assert_eq!(
-            processed.text,
-            "so in the settings page the save button stays grey after I change the language"
+            profiles.select(&picked("Mail", "Terminal")).name,
+            "Terminal"
         );
-        assert!(processed.observation.is_none());
+        // A saved name that is no longer a mode matches as before.
+        assert_ne!(profiles.select(&picked("Zed", "Deleted")).name, "Email");
+        assert_eq!(profiles.select(&picked("Mail", "Deleted")).name, "Email");
+        // No pick at all is unchanged.
+        assert_ne!(profiles.select(&context("Zed", None)).name, "Email");
+        assert_eq!(profiles.select(&context("Mail", None)).name, "Email");
+        // A mode no app rule selects still answers.
+        assert_eq!(profiles.select(&picked("Zed", "TERMINAL")).name, "Terminal");
     }
 
     #[test]

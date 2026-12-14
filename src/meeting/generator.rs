@@ -1,6 +1,5 @@
-//! What writes meeting titles, summaries, and live chapters: Apple
-//! Intelligence on this Mac, when Meetings › Settings › Summaries names it
-//! or notes are asked for directly. Elsewhere nothing writes them.
+//! What wrote meeting titles, summaries, and live chapters. Both writers
+//! (Apple Intelligence and OpenCode) were removed, so nothing writes them.
 
 use std::time::Duration;
 
@@ -24,6 +23,8 @@ pub struct GeneratedNotes {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(tag = "writer", rename_all = "snake_case")]
 pub enum NotesWriter {
+    /// Written by an earlier Hex with Apple Intelligence, which this build
+    /// no longer uses; kept so those meetings' manifests still read.
     AppleIntelligence,
     /// Notes an earlier Hex wrote through OpenCode, kept so their manifest
     /// and Markdown still name it.
@@ -73,43 +74,11 @@ impl std::fmt::Display for GenerationError {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Writer {
-    #[cfg(target_os = "macos")]
-    AppleIntelligence,
-}
+enum Writer {}
 
-/// The writer for a meeting's notes now: Apple Intelligence where it is
-/// available, whether Summaries names it or, with Summaries off, notes are
-/// asked for directly, since it never leaves the Mac.
+/// Nothing writes meeting notes in this build: both writers were removed.
 fn writer() -> Result<Writer, String> {
-    decide(crate::app_settings::meeting_summaries(), on_this_mac)
-}
-
-fn decide(
-    summaries: MeetingSummaries,
-    on_this_mac: impl FnOnce() -> Result<Writer, String>,
-) -> Result<Writer, String> {
-    match summaries {
-        MeetingSummaries::Mac => on_this_mac(),
-        MeetingSummaries::Off => on_this_mac()
-            .map_err(|_| "Turn on Summaries in Meetings › Settings to write meeting notes".into()),
-    }
-}
-
-/// Apple Intelligence, or why it can't write notes.
-#[cfg(target_os = "macos")]
-fn on_this_mac() -> Result<Writer, String> {
-    let availability = crate::apple_intelligence::availability();
-    if availability.is_available() {
-        Ok(Writer::AppleIntelligence)
-    } else {
-        Err(availability.description().to_string())
-    }
-}
-
-#[cfg(not(target_os = "macos"))]
-fn on_this_mac() -> Result<Writer, String> {
-    Err("Apple Intelligence needs a Mac".into())
+    Err("Nothing writes meeting notes in this build".into())
 }
 
 /// The writer the user turned on, when it is available.
@@ -134,8 +103,6 @@ pub(crate) fn available() -> Result<(), String> {
 /// The writer's context window in tokens, or zero when none is available.
 pub(crate) fn context_tokens() -> usize {
     match writer() {
-        #[cfg(target_os = "macos")]
-        Ok(Writer::AppleIntelligence) => crate::apple_intelligence::context_tokens(),
         Err(_) => 0,
     }
 }
@@ -149,16 +116,7 @@ pub(crate) fn generate_notes(
     // Nothing writes notes off a Mac.
     #[cfg(not(target_os = "macos"))]
     let _ = (instructions, prompt, timeout);
-    match writer().map_err(GenerationError::Failed)? {
-        #[cfg(target_os = "macos")]
-        Writer::AppleIntelligence => {
-            let notes = crate::apple_intelligence::generate_notes(instructions, prompt, timeout)?;
-            Ok(GeneratedNotes {
-                written_by: Some(NotesWriter::AppleIntelligence),
-                ..notes
-            })
-        }
-    }
+    match writer().map_err(GenerationError::Failed)? {}
 }
 
 /// Only a meeting title.
@@ -170,12 +128,7 @@ pub(crate) fn generate_title(
     // Nothing writes notes off a Mac.
     #[cfg(not(target_os = "macos"))]
     let _ = (instructions, prompt, timeout);
-    match writer().map_err(GenerationError::Failed)? {
-        #[cfg(target_os = "macos")]
-        Writer::AppleIntelligence => {
-            crate::apple_intelligence::generate_title(instructions, prompt, timeout)
-        }
-    }
+    match writer().map_err(GenerationError::Failed)? {}
 }
 
 /// One live chapter pass over new transcript lines.
@@ -187,12 +140,7 @@ pub(crate) fn generate_chapter(
     // Nothing writes notes off a Mac.
     #[cfg(not(target_os = "macos"))]
     let _ = (instructions, prompt, timeout);
-    match writer().map_err(GenerationError::Failed)? {
-        #[cfg(target_os = "macos")]
-        Writer::AppleIntelligence => {
-            crate::apple_intelligence::generate_chapter(instructions, prompt, timeout)
-        }
-    }
+    match writer().map_err(GenerationError::Failed)? {}
 }
 
 /// The L numbers of the lines about the chapter after a boundary.
@@ -204,38 +152,5 @@ pub(crate) fn generate_chapter_lines(
     // Nothing writes notes off a Mac.
     #[cfg(not(target_os = "macos"))]
     let _ = (instructions, prompt, timeout);
-    match writer().map_err(GenerationError::Failed)? {
-        #[cfg(target_os = "macos")]
-        Writer::AppleIntelligence => {
-            crate::apple_intelligence::generate_chapter_lines(instructions, prompt, timeout)
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_writer_is_exactly_the_one_chosen() {
-        let unavailable = || Err::<Writer, String>("Turn on Apple Intelligence".into());
-        assert_eq!(
-            decide(MeetingSummaries::Mac, unavailable),
-            Err("Turn on Apple Intelligence".into())
-        );
-        assert!(decide(MeetingSummaries::Off, unavailable).is_err());
-        #[cfg(target_os = "macos")]
-        {
-            let available = || Ok(Writer::AppleIntelligence);
-            assert_eq!(
-                decide(MeetingSummaries::Mac, available),
-                Ok(Writer::AppleIntelligence)
-            );
-            assert_eq!(
-                decide(MeetingSummaries::Off, available),
-                Ok(Writer::AppleIntelligence),
-                "asked directly, notes stay on this Mac"
-            );
-        }
-    }
+    match writer().map_err(GenerationError::Failed)? {}
 }

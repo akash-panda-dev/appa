@@ -100,7 +100,7 @@ impl AppearanceTheme {
     }
 }
 
-/// The `labs` switches (`crate::labs`), each off by default; older Labs features keep their own keys, and retired switches (`labs.enabled`, `labs.playground`, `labs.collapsible_meeting_sections`, `labs.meeting_platform_icons`, `labs.transcribe_files`, `labs.restore_shortcut_default`, `labs.yearly_stats`, `labs.dictate_while_annotating`, `labs.cleanup_tagger`, `labs.cleanup_tagger_v2`, `labs.screen_vocabulary`, `labs.learn_from_corrections`, `labs.live_chapters`, `labs.meeting_import`, `labs.transcript_edits`, `labs.meeting_speaker_names`, `labs.failure_notices`, `labs.confirm_long_cancels`, `labs.meeting_indicator_display`, `labs.calendar_bulk_select`, `labs.paste_last_picker`, and the earlier graduated meeting labs) are ignored.
+/// The `labs` switches (`crate::labs`), each off by default; older Labs features keep their own keys, and retired switches (`labs.enabled`, `labs.playground`, `labs.collapsible_meeting_sections`, `labs.meeting_platform_icons`, `labs.transcribe_files`, `labs.restore_shortcut_default`, `labs.yearly_stats`, `labs.dictate_while_annotating`, `labs.cleanup_tagger`, `labs.cleanup_tagger_v2`, `labs.screen_vocabulary`, `labs.learn_from_corrections`, `labs.live_chapters`, `labs.meeting_import`, `labs.transcript_edits`, `labs.meeting_speaker_names`, `labs.failure_notices`, `labs.confirm_long_cancels`, `labs.meeting_indicator_display`, `labs.calendar_bulk_select`, `labs.paste_last_picker`, the Apple Intelligence labs (`labs.clean_up_with_apple_intelligence`, `labs.neutral_voice`, `labs.prompt_rewrite`), and the earlier graduated meeting labs) are ignored.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
 pub struct LabsSettings {
@@ -180,13 +180,6 @@ pub struct LabsSettings {
     /// Italian dictations lose hesitations such as "ehm" and get accent and
     /// apostrophe slips such as "perchè" respelled (Labs › Clean up Italian).
     pub italian_cleanup: bool,
-    pub clean_up_with_apple_intelligence: bool,
-    /// A dictation in a mode that opts in is rewritten into plain, neutral
-    /// wording on this Mac instead of the cleanup (macOS).
-    pub neutral_voice: bool,
-    /// A dictation in a mode that opts in is restructured into a short prompt
-    /// for a coding agent on this Mac instead of the cleanup (macOS).
-    pub prompt_rewrite: bool,
     /// `second_dictation_hotkey` dictates like the dictation shortcut (issue 627).
     pub second_dictation_shortcut: bool,
     /// Up to four more dictation shortcuts, each with its own activation
@@ -382,7 +375,7 @@ pub struct LabsSettings {
     /// lists the last five saved terms (macOS; Labs › Vocabulary menu).
     pub vocabulary_menu: bool,
     /// A model that takes no vocabulary (Cohere Transcribe 2, GigaAM,
-    /// SenseVoice, Apple Speech, CTC heads) writes each vocabulary term in
+    /// SenseVoice, CTC heads) writes each vocabulary term in
     /// place of its listed "sounds like" spellings after a whole-clip run, as
     /// Whisper and Qwen3-ASR runs do (issue 3676; Labs › Misheard as for
     /// every model). Also read from the key this lab first shipped under.
@@ -626,9 +619,6 @@ impl Default for LabsSettings {
             filler_words: false,
             tech_words: false,
             italian_cleanup: false,
-            clean_up_with_apple_intelligence: false,
-            neutral_voice: false,
-            prompt_rewrite: false,
             second_dictation_shortcut: false,
             more_dictation_shortcuts: false,
             shortcut_picks_mode: false,

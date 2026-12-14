@@ -120,13 +120,7 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "labs.caps_lock_light" => serde_names(&CapsLockLight::ALL),
             "labs.appearance_theme" => serde_names(&AppearanceTheme::ALL),
             "labs.dictation_style_choice" => serde_names(&DictationStyle::ALL),
-            "meetings.summaries" => {
-                let all: Vec<_> = MeetingSummaries::ALL
-                    .into_iter()
-                    .filter(|s| cfg!(target_os = "macos") || *s != MeetingSummaries::Mac)
-                    .collect();
-                serde_names(&all)
-            }
+            "meetings.summaries" => serde_names(&MeetingSummaries::ALL),
             "meetings.recording_indicator_corner" => serde_names(&MeetingIndicatorCorner::ALL),
             "meetings.retention" | "meetings.audio_retention" => {
                 serde_names(&MeetingRetention::ALL)
@@ -144,7 +138,6 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "indicator_position" => serde_names(&IndicatorPosition::ALL),
             "updates.channel" => serde_names(&UpdateChannel::ALL),
             #[cfg(hex_capture)]
-            "capture.transcriber" => serde_names(&crate::app_settings::CaptureTranscriber::ALL),
             other => panic!(
                 "Kind::Choice key `{other}` is missing from every_choice_key_matches_its_enum_serde_names"
             ),

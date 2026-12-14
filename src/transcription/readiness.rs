@@ -22,14 +22,10 @@ pub struct ModelReadiness {
     pub needs_check: bool,
 }
 
-/// Evaluates `model`'s readiness for `language`.
-pub fn readiness(model: &ModelDefinition, language: &str) -> ModelReadiness {
-    let installed = is_installed(model, language);
-    let verified = if model.runtime.is_gguf() {
-        is_verified(model)
-    } else {
-        installed
-    };
+/// Evaluates `model`'s readiness.
+pub fn readiness(model: &ModelDefinition) -> ModelReadiness {
+    let installed = is_installed(model);
+    let verified = is_verified(model);
     let ready = installed && verified;
     ModelReadiness {
         installed,
@@ -39,18 +35,18 @@ pub fn readiness(model: &ModelDefinition, language: &str) -> ModelReadiness {
     }
 }
 
-/// Whether `model` can run for `language`: installed, and for a GGUF file
+/// Whether `model` can run: installed, and for a GGUF file
 /// checked against its pinned artifact. A file another app downloaded
 /// becomes ready once a full check records it (found_models::adopt_catalog).
-pub fn is_ready(model: &ModelDefinition, language: &str) -> bool {
-    readiness(model, language).ready
+pub fn is_ready(model: &ModelDefinition) -> bool {
+    readiness(model).ready
 }
 
 /// Whether a model's file is here but not ready yet: Enable can verify and
 /// adopt it with the existing installed-only preparation. A model with no
 /// file is not a check (it stays "Model required").
-pub fn needs_check(model: &ModelDefinition, language: &str) -> bool {
-    readiness(model, language).needs_check
+pub fn needs_check(model: &ModelDefinition) -> bool {
+    readiness(model).needs_check
 }
 
 /// How an architecture feeds the shared vocabulary during transcription.
@@ -122,20 +118,20 @@ pub struct CatalogModelInfo {
     pub source: String,
 }
 
-/// Every available catalog or imported model projected for `language`.
-pub fn catalog_models(language: &str) -> Vec<CatalogModelInfo> {
+/// Every available catalog or imported model.
+pub fn catalog_models() -> Vec<CatalogModelInfo> {
     all_models()
         .into_iter()
         .filter(|model| model.available())
         .map(|model| {
-            let status = readiness(&model, language);
-            let managed = !model.runtime.is_gguf();
+            let status = readiness(&model);
             CatalogModelInfo {
                 id: model.id,
                 id_str: model.id.as_str().to_string(),
                 name: model.name.clone(),
                 readiness: status,
-                managed,
+                // No model is managed by the OS; the field stays for the API.
+                managed: false,
                 download_bytes: model.download_bytes(),
                 size: model.size_label(),
                 languages: model.presentation_languages(),
@@ -194,7 +190,7 @@ mod tests {
         };
 
         assert_eq!(
-            readiness(&model, "en"),
+            readiness(&model),
             ModelReadiness {
                 installed: false,
                 verified: false,
@@ -205,7 +201,7 @@ mod tests {
 
         std::fs::write(dir.join("fixture.gguf"), b"test").unwrap();
         assert_eq!(
-            readiness(&model, "en"),
+            readiness(&model),
             ModelReadiness {
                 installed: true,
                 verified: false,
@@ -220,7 +216,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            readiness(&model, "en"),
+            readiness(&model),
             ModelReadiness {
                 installed: true,
                 verified: true,
@@ -235,7 +231,7 @@ mod tests {
 
     #[test]
     fn catalog_models_projects_every_available_model_with_presentation_languages() {
-        let inventory = catalog_models("en");
+        let inventory = catalog_models();
         let expected_ids: Vec<_> = MODELS
             .iter()
             .filter(|model| model.available())

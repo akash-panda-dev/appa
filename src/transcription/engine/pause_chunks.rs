@@ -499,8 +499,7 @@ pub(super) fn transcribe_dictation_chunk(
     model: &mut HeldModel,
     samples: Vec<f32>,
 ) -> Result<Heard, String> {
-    let samples =
-        super::padded_whole_clip(samples, crate::labs::skip_pauses(), Some(model.model_id()));
+    let samples = super::padded_whole_clip(samples, crate::labs::skip_pauses());
     model
         .transcribe_with_language(&samples)
         .map_err(|error| format!("{error:#}"))
@@ -679,7 +678,7 @@ mod tests {
 
     fn selection() -> TranscriptionSelection {
         TranscriptionSelection {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::Nemotron35Asr,
             language: "en".into(),
         }
     }

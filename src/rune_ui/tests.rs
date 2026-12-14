@@ -979,71 +979,6 @@ fn the_modes_editor_lab_brings_modes_back_to_the_sidebar() {
     assert!(rt.find("nav-modes").is_none());
 }
 
-/// Labs › Neutral voice's Modes row follows the saved switch, not the
-/// process-wide gate, and toggles the selected mode.
-#[cfg(target_os = "macos")]
-#[test]
-fn neutral_voice_shows_in_modes_only_with_its_lab_and_toggles_the_mode() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "nav-modes");
-    settle(&mut rt);
-    assert_eq!(rt.state.pane, Pane::Modes);
-    assert!(rt.find("neutral-voice").is_none(), "off, no row");
-
-    crate::labs::Feature::NeutralVoice.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("neutral-voice").is_some(), "on, the row shows");
-    tap(&mut rt, "neutral-voice");
-    assert!(
-        rt.state
-            .settings
-            .dictation_processing
-            .default_mode
-            .neutral_voice
-    );
-    tap(&mut rt, "neutral-voice");
-    assert!(
-        !rt.state
-            .settings
-            .dictation_processing
-            .default_mode
-            .neutral_voice
-    );
-}
-
-/// Labs › Rewrite as a prompt's Modes row shows only with its lab, toggles
-/// the selected mode, and turns that mode's Neutral voice off.
-#[cfg(target_os = "macos")]
-#[test]
-fn prompt_rewrite_shows_in_modes_only_with_its_lab_and_replaces_neutral_voice() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, true);
-    crate::labs::Feature::NeutralVoice.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "nav-modes");
-    settle(&mut rt);
-    assert!(rt.find("prompt-rewrite").is_none(), "off, no row");
-
-    crate::labs::Feature::PromptRewrite.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("prompt-rewrite").is_some(), "on, the row shows");
-    tap(&mut rt, "neutral-voice");
-    tap(&mut rt, "prompt-rewrite");
-    let mode = &rt.state.settings.dictation_processing.default_mode;
-    assert!(mode.prompt_rewrite);
-    assert!(!mode.neutral_voice, "one on-device pass per mode");
-    tap(&mut rt, "neutral-voice");
-    let mode = &rt.state.settings.dictation_processing.default_mode;
-    assert!(mode.neutral_voice);
-    assert!(!mode.prompt_rewrite);
-}
-
 #[test]
 fn the_sidebar_switches_panes_and_keeps_settings() {
     let mut rt = runtime("portal", true, PANE_SIZE);
@@ -2979,10 +2914,8 @@ fn choosing_the_selected_installed_but_unchecked_model_checks_it() {
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     models::set_test_models_dir(Some(directory.clone()));
-    let model = models::definition(TranscriptionModelId::ParakeetUnifiedEnglish);
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
-        unreachable!("Parakeet Unified English is a GGUF model")
-    };
+    let model = models::definition(TranscriptionModelId::CohereTranscribe2);
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
     std::fs::File::create(directory.join(artifact.local_name()))
         .unwrap()
         .set_len(artifact.bytes)
@@ -3047,18 +2980,18 @@ fn a_model_without_the_saved_language_falls_back_to_its_own_visibly() {
         shown.contains(&"Choosing it switches the language to English".to_owned()),
         "{shown:?}"
     );
-    tap_in_model_list(&mut rt, "model-parakeet_unified_en/actions/choose-model");
+    tap_in_model_list(&mut rt, "model-parakeet_v2/actions/choose-model");
     assert_eq!(
         sent(&rt),
         [Request::ChooseModel {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::ParakeetV2,
             language: "en".into(),
         }]
     );
     // The service saves the pair; Settings names the change and fixes the
     // language, since the model has only English.
     rt.state.settings.transcription = TranscriptionSelection {
-        model: TranscriptionModelId::ParakeetUnifiedEnglish,
+        model: TranscriptionModelId::ParakeetV2,
         language: "en".into(),
     };
     rt.invalidate();
@@ -3066,8 +2999,7 @@ fn a_model_without_the_saved_language_falls_back_to_its_own_visibly() {
     let shown = texts(&rt);
     assert!(
         shown.contains(
-            &"Parakeet Unified English doesn't support Hebrew, so the language changed to English"
-                .to_owned()
+            &"Parakeet v2 doesn't support Hebrew, so the language changed to English".to_owned()
         ),
         "{shown:?}"
     );
@@ -3088,18 +3020,18 @@ fn language_always_sits_above_speech_model_and_switches_or_opens_the_picker() {
         lang_rect[1] < model_rect[1],
         "Language {lang_rect:?} sits above Speech model {model_rect:?}"
     );
-    let mandarin = picker::language_choices(&rt.state)
+    let cantonese = picker::language_choices(&rt.state)
         .iter()
-        .position(|code| *code == "zh")
+        .position(|code| *code == "yue")
         .unwrap();
 
-    // No Mandarin model installed: picking Mandarin opens the Mandarin picker
+    // No Cantonese model installed: picking Cantonese opens its picker
     // with Qwen3-ASR 0.6B and Qwen3-ASR 1.7B ready to download.
-    pick(&mut rt, "transcription-language", mandarin);
+    pick(&mut rt, "transcription-language", cantonese);
     assert!(rt.state.is_modal(Modal::Picker));
     assert_eq!(
         a11y_value(&rt, "picker-language-trigger").as_deref(),
-        Some("Mandarin Chinese")
+        Some("Cantonese")
     );
     let shown = texts(&rt);
     for expected in ["Qwen3-ASR 0.6B", "Qwen3-ASR 1.7B"] {
@@ -3113,25 +3045,25 @@ fn language_always_sits_above_speech_model_and_switches_or_opens_the_picker() {
         sent(&rt),
         [Request::ChooseModel {
             model: TranscriptionModelId::Qwen3Asr06B,
-            language: "zh".into(),
+            language: "yue".into(),
         }]
     );
 
-    // An installed model speaks Mandarin: picking Mandarin switches at once.
+    // An installed model speaks Cantonese: picking it switches at once.
     let mut installed = runtime("mac-settings", true, GOLDEN_SIZE);
     installed.state.picker.installed = Some(vec![
-        TranscriptionModelId::ParakeetUnifiedEnglish,
+        TranscriptionModelId::ParakeetV2,
         TranscriptionModelId::Qwen3Asr06B,
     ]);
     installed.invalidate();
     settle(&mut installed);
-    pick(&mut installed, "transcription-language", mandarin);
+    pick(&mut installed, "transcription-language", cantonese);
     assert!(!installed.state.is_modal(Modal::Picker));
     assert_eq!(
         sent(&installed),
         [Request::ChooseModel {
             model: TranscriptionModelId::Qwen3Asr06B,
-            language: "zh".into(),
+            language: "yue".into(),
         }]
     );
 }
@@ -3163,7 +3095,7 @@ fn the_picker_header_switches_languages_in_place() {
         Some("Mandarin Chinese")
     );
     let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Qwen3-ASR 0.6B"));
+    assert!(shown.iter().any(|text| text == "Cohere Transcribe 2"));
     assert!(shown.iter().any(|text| text == "Qwen3-ASR 1.7B"));
 }
 
@@ -3622,7 +3554,7 @@ fn settings_opens_the_picker_and_names_the_model_and_language_apart() {
     let mut rt = runtime("portal", true, GOLDEN_SIZE);
     let shown = texts(&rt);
     assert!(
-        shown.contains(&"Parakeet Unified English".to_owned()),
+        shown.contains(&"Cohere Transcribe 2".to_owned()),
         "{shown:?}"
     );
     assert!(
@@ -3656,13 +3588,13 @@ fn onboarding_downloads_the_model_through_the_service() {
     assert!(matches!(
         sent(&rt),
         [Request::ChooseModel {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::CohereTranscribe2,
             ..
         }]
     ));
     assert!(texts(&rt).contains(&"Setting up Hex".to_owned()));
     // The service finishes: the model is installed and the practice opens.
-    rt.state.picker.installed = Some(vec![TranscriptionModelId::ParakeetUnifiedEnglish]);
+    rt.state.picker.installed = Some(vec![TranscriptionModelId::CohereTranscribe2]);
     settle(&mut rt);
     rt.update(|ui, _| onboarding_kit::live::fixture_resume(ui, Page::Try));
     settle(&mut rt);
@@ -3695,7 +3627,7 @@ fn a_found_model_moves_on_without_a_download_and_back_returns_to_it() {
     );
     assert!(!shown.contains(&"Setting up Hex".to_owned()), "{shown:?}");
     assert!(
-        shown.contains(&"Parakeet Unified English".to_owned()),
+        shown.contains(&"Cohere Transcribe 2".to_owned()),
         "the rows stay"
     );
     tap(&mut rt, "continue");
@@ -4013,7 +3945,7 @@ fn with_no_model_found_onboarding_downloads_the_recommended_model_with_no_list()
             matches!(
                 sent(&rt),
                 [Request::ChooseModel {
-                    model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                    model: TranscriptionModelId::CohereTranscribe2,
                     ..
                 }]
             ),
@@ -4042,7 +3974,7 @@ fn the_onboarding_model_list_starts_the_row_picked_or_the_recommended_one() {
     assert!(matches!(
         sent(&rt),
         [Request::ChooseModel {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::CohereTranscribe2,
             ..
         }]
     ));

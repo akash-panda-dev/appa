@@ -320,15 +320,6 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
             tr("Show recording indicator"),
             tr("Floating pill while a meeting records"),
         );
-        if caps.os == platform::Os::Macos {
-            add(
-                m,
-                "meeting-summaries",
-                section,
-                tr("Summaries"),
-                tr("After a meeting"),
-            );
-        }
         add(
             m,
             "meeting-retention",
@@ -428,13 +419,6 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
         );
         #[cfg(target_os = "macos")]
         {
-            add(
-                a,
-                "capture-transcriber",
-                section,
-                tr("Transcriber"),
-                tr("Dictation model"),
-            );
             add(
                 a,
                 "capture-show-in-recordings",

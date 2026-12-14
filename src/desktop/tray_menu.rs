@@ -24,14 +24,14 @@ pub(crate) struct ModelMenuEntry {
 pub(crate) fn model_menu_entries(
     settings: &AppSettings,
     preparing: bool,
-    installed: impl Fn(&ModelDefinition, &str) -> bool,
+    installed: impl Fn(&ModelDefinition) -> bool,
 ) -> Vec<ModelMenuEntry> {
     all_models()
         .into_iter()
         .filter(|model| model.available())
         .filter_map(|model| {
             let selection = settings.transcription_for_model(model.id);
-            installed(&model, &selection.language).then(|| ModelMenuEntry {
+            installed(&model).then(|| ModelMenuEntry {
                 model: model.id,
                 title: format!("{} · {}", model.name, language_name(&selection.language)),
                 selected: model.id == settings.transcription.model,
@@ -260,28 +260,28 @@ mod tests {
             language: "fr".into(),
         });
         settings.remember_transcription(TranscriptionSelection::default());
-        let installed = |model: &ModelDefinition, _: &str| {
+        let installed = |model: &ModelDefinition| {
             matches!(
                 model.id,
-                TranscriptionModelId::ParakeetUnifiedEnglish
-                    | TranscriptionModelId::WhisperLargeV3Turbo
+                TranscriptionModelId::CohereTranscribe2 | TranscriptionModelId::WhisperLargeV3Turbo
             )
         };
         let entries = model_menu_entries(&settings, false, installed);
         assert_eq!(entries.len(), 2);
-        assert_eq!(entries[0].title, "Parakeet Unified English · English");
-        assert!(entries[0].selected);
-        assert!(!entries[0].enabled);
-        assert_eq!(entries[1].title, "Whisper large-v3-turbo · French");
-        assert!(!entries[1].selected);
-        assert!(entries[1].enabled);
+        // In catalog order: Whisper comes before Cohere Transcribe 2.
+        assert_eq!(entries[0].title, "Whisper large-v3-turbo · French");
+        assert!(!entries[0].selected);
+        assert!(entries[0].enabled);
+        assert_eq!(entries[1].title, "Cohere Transcribe 2 · English");
+        assert!(entries[1].selected);
+        assert!(!entries[1].enabled);
         let preparing = model_menu_entries(&settings, true, installed);
         assert!(preparing.iter().all(|entry| !entry.enabled));
         assert!(
-            preparing[0].selected,
+            preparing[1].selected,
             "preparing must not mark the candidate selected"
         );
-        assert!(model_menu_entries(&settings, false, |_, _| false).is_empty());
+        assert!(model_menu_entries(&settings, false, |_| false).is_empty());
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -290,7 +290,7 @@ mod tests {
         use crate::desktop::events::VoiceState;
         use crate::desktop::host::DesktopUpdateStatus;
         let settings = AppSettings::default();
-        let models = model_menu_entries(&settings, false, |model, _| {
+        let models = model_menu_entries(&settings, false, |model| {
             model.id == settings.transcription.model
         });
         let view = TrayView::new(

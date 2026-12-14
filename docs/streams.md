@@ -242,7 +242,7 @@ has no body.
 | 429 | `queue-full` | A processing run is already under way; retry after it ends. |
 | 429 | `stream-backlog-full` | 120 s not yet transcribed; slow down or wait. |
 | 503 | `engine-unavailable` | Hex's dictation engine isn't running. |
-| 503 | `model-not-loaded` | Dictation holds no GGUF model (for example Apple Speech). |
+| 503 | `model-not-loaded` | Dictation holds no GGUF model. |
 | 503 | `shutting-down` | Hex is quitting. |
 | 504 | `stream-finish-timeout` | `finish` waited 120 s; the stream continues. |
 
@@ -336,13 +336,9 @@ Limits:
   The final transcript is published atomically, and the event is sent once
   per meeting.
 
-Final-transcript readiness is separate from notes. The event and `complete`
-mean the transcript and Markdown are written; notes (Apple Intelligence) are
-written after that, may fail, and
-can be regenerated later. Read them from `notes` in `hex meetings show <id>
---json` (`null` until written; `generated_at_ms` changes when they're
-rewritten). Subscribing, listing, and showing are read-only: they run no
-command, upload nothing, and write nothing.
+The event and `complete` mean the transcript and Markdown are written.
+Subscribing, listing, and showing are read-only: they run no command, upload
+nothing, and write nothing.
 
 ## Active meeting levels (`GET /meetings/active/levels`)
 

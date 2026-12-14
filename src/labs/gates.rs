@@ -218,29 +218,6 @@ pub fn italian_cleanup() -> bool {
     feature_on(Feature::ItalianCleanup)
 }
 
-/// Labs › Clean up with Apple Intelligence: one on-device pass over each
-/// macOS dictation (read as each dictation's processing starts, and for the
-/// HUD's processing stage).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn clean_up() -> bool {
-    feature_on(Feature::CleanUpWithAppleIntelligence)
-}
-
-/// Labs › Neutral voice: a dictation in a mode that opts in is rewritten into
-/// plain, neutral wording on this Mac, instead of the cleanup (read as each
-/// dictation's processing starts, and for the HUD's processing stage).
-pub fn neutral_voice() -> bool {
-    feature_on(Feature::NeutralVoice)
-}
-
-/// Labs › Rewrite as a prompt: a dictation in a mode that opts in is
-/// restructured into a short prompt for a coding agent on this Mac, instead
-/// of the cleanup (read as each dictation's processing starts, and for the
-/// HUD's processing stage).
-pub fn prompt_rewrite() -> bool {
-    feature_on(Feature::PromptRewrite)
-}
-
 /// A pasted dictation gets one leading space when the character before the
 /// cursor asks for one (macOS; read as each paste commits).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]

@@ -849,7 +849,7 @@ libraries, Sway, `wl-clipboard`, `wtype`, `dbus-run-session`, and a Vulkan drive
 isolated app data and no microphone; CI runs it with the display-free suite and
 Xvfb hotkey tests.
 
-`scripts/test-linux-dictation.sh /path/to/hex /path/to/parakeet-unified-en-0.6b-Q8_0.gguf /path/to/jfk.wav`
+`scripts/test-linux-dictation.sh /path/to/hex /path/to/nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf /path/to/jfk.wav`
 checks the complete X11 app dictation path with a private PulseAudio virtual
 microphone and Xvfb display. It opens the window in the running Hex through a
 second `hex app`, replays the public JFK sample from whisper.cpp, holds and releases the real

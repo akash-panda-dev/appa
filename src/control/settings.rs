@@ -1209,8 +1209,7 @@ mod tests {
                 language: "es".into(),
             })
         );
-        let invalid =
-            r#"[{"name":"Japanese","speech":{"model":"parakeet_unified_en","language":"ja"}}]"#;
+        let invalid = r#"[{"name":"Japanese","speech":{"model":"parakeet_v2","language":"ja"}}]"#;
         assert!(
             apply(&settings, "dictation_processing.modes", invalid, &rules()).is_err(),
             "a language the model lacks was accepted"
@@ -1249,7 +1248,7 @@ mod tests {
         for invalid in [
             r#"{"Spanish":"parakeet_v3"}"#,
             r#"{"Spanish":{"model":"unknown-model","language":"es"}}"#,
-            r#"{"Japanese":{"model":"parakeet_unified_en","language":"ja"}}"#,
+            r#"{"Japanese":{"model":"parakeet_v2","language":"ja"}}"#,
             r#"{"ABC":{"model":"apple_speech","language":"en"}}"#,
         ] {
             assert!(

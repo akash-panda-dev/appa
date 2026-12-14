@@ -303,7 +303,7 @@ both selections are saved together;
 a failed preparation keeps the active model and the saved choice. Pressing
 the key again, or running it again, swaps back. It never downloads: an other
 model that isn't installed answers `not-installed`, a current model that
-can't be the saved other choice (Apple Speech) answers `unavailable`, the
+can't be the saved other choice answers `unavailable`, the
 selection already running answers `changed: false`, and with the Lab off it
 answers `unavailable`.
 
@@ -779,7 +779,7 @@ IDs to a model and a language it supports, for example
 `{"com.apple.keylayout.Spanish":{"model":"parakeet_v3","language":"es"}}`.
 Source IDs are macOS input-source IDs, Windows keyboard layout handles
 (`04190419` for Russian), or X11 XKB layouts (`ru`, `de(neo)`). Omit a source
-for "Don't switch"; Apple Speech can't be mapped. Automatic switches load
+for "Don't switch". Automatic switches load
 installed models only; they never download them. A due switch waits while a
 dictation or a meeting records, so a call keeps the model it started with.
 Enabling or editing the active mapping applies it; launching Hex does not
@@ -927,11 +927,6 @@ comma-separated, and `set` (or `apply`) adds the comma-separated names to it;
 (true where the model reads the vocabulary as its prompt) beside the newer
 `vocabulary`: `prompt`, `bias`, or `none`.
 
-`meetings.summaries` chooses who titles and summarizes meetings: `off` or
-`mac` (Apple Intelligence; nothing leaves this Mac). Off a Mac it is `off`. A
-saved `opencode` from an earlier Hex, whose OpenCode writer was removed, loads
-as `off`. The retired `meetings.summarize_with_apple_intelligence` is refused
-with the `meetings.summaries` command to use instead.
 
 `meetings.default_policy` is the answer a call gets when its app or website
 has none of its own in `meetings.providers`: `ask` (Ask each time, the

@@ -21,10 +21,6 @@ mod accessibility {
 mod app_paths;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod app_settings;
-#[cfg(target_os = "macos")]
-mod apple_intelligence;
-#[cfg(target_os = "macos")]
-mod apple_speech;
 mod application_catalog;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 mod audio;

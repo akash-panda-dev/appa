@@ -242,7 +242,7 @@ impl ModelMenuCache {
         settings: &AppSettings,
         preparing: bool,
         now: Instant,
-        installed: impl Fn(&crate::transcription::models::ModelDefinition, &str) -> bool,
+        installed: impl Fn(&crate::transcription::models::ModelDefinition) -> bool,
     ) -> Vec<crate::desktop::tray_menu::ModelMenuEntry> {
         if let Some(cached) = self.state.borrow().as_ref()
             && cached.revision == settings.source.revision
@@ -282,9 +282,8 @@ impl Runtime {
                 // A saved file still needs its check even when the choice
                 // names it again; one with no file has nothing to load.
                 let same = same_model_and_language(&selection, &self.settings.transcription);
-                let check = crate::transcription::models::validate(&selection).is_ok_and(|model| {
-                    crate::transcription::models::needs_check(&model, &selection.language)
-                });
+                let check = crate::transcription::models::validate(&selection)
+                    .is_ok_and(|model| crate::transcription::models::needs_check(&model));
                 if !same || check {
                     self.start_preparation(selection, true);
                 }

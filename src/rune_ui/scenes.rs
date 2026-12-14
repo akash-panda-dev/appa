@@ -364,7 +364,7 @@ pub(super) const SCENES: &[Scene] = &[
     ("language-fallback", |ui| {
         *ui = portal_fixture();
         ui.picker.fallback = Some(picker::LanguageFallback {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::ParakeetV2,
             from: "ja".into(),
         });
     }),
@@ -520,7 +520,7 @@ pub(super) const SCENES: &[Scene] = &[
         ui.settings.keyboard_model_switching.mappings = [
             (
                 "com.apple.keylayout.ABC",
-                TranscriptionModelId::ParakeetUnifiedEnglish,
+                TranscriptionModelId::ParakeetV2,
                 "en",
             ),
             (
@@ -555,7 +555,7 @@ pub(super) const SCENES: &[Scene] = &[
         )
         .collect();
         ui.picker.installed = Some(vec![
-            TranscriptionModelId::ParakeetUnifiedEnglish,
+            TranscriptionModelId::ParakeetV2,
             TranscriptionModelId::ParakeetV3,
         ]);
     }),
@@ -734,22 +734,6 @@ pub(super) const SCENES: &[Scene] = &[
         ui.pane = Pane::Meetings;
         ui.settings.meetings.providers.clear();
         calls::fixture(ui, Vec::new(), CALLS_NOW_MS, true);
-    }),
-    // Summaries' picker open: Off, On this Mac, OpenCode, each saying what
-    // it does; then with Apple Intelligence off, On this Mac kept, disabled,
-    // with the fix.
-    ("meetings-summaries", |ui| {
-        *ui = mac_fixture();
-        ui.meetings.view = meetings::View::Settings;
-        ui.pane = Pane::Meetings;
-        ui.open = Some(Menu::Pick("meeting-summaries"));
-    }),
-    ("meetings-summaries-unavailable", |ui| {
-        *ui = mac_fixture();
-        ui.platform.notes = platform::NotesAvailability::NotEnabled;
-        ui.meetings.view = meetings::View::Settings;
-        ui.pane = Pane::Meetings;
-        ui.open = Some(Menu::Pick("meeting-summaries"));
     }),
     // System Audio not yet allowed: tap Allow to wait, again to grant.
     ("meetings-allow", |ui| {
@@ -1210,7 +1194,6 @@ pub(super) fn mac_fixture() -> Ui {
     ui.settings.dictation_hotkey = AppSettings::default().dictation_hotkey;
     ui.settings.paste_with_shift = false;
     ui.settings.meetings.enabled = true;
-    ui.settings.meetings.summaries = crate::app_settings::MeetingSummaries::Mac;
     ui.settings.meetings.providers = vec![
         crate::app_settings::MeetingProviderChoice {
             key: "com.tinyspeck.slackmacgap".into(),
@@ -1285,7 +1268,7 @@ pub(super) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
             key: Some(HotkeyKey::named("f12")),
         },
         transcription: crate::transcription::models::TranscriptionSelection {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::CohereTranscribe2,
             language: "en".into(),
         },
         paste_with_shift: true,
@@ -1293,7 +1276,7 @@ pub(super) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
     };
     let mut ui = Ui::with(settings, Service::Fixture(Vec::new()));
     ui.platform.wayland = true;
-    ui.picker.installed = Some(vec![TranscriptionModelId::ParakeetUnifiedEnglish]);
+    ui.picker.installed = Some(vec![TranscriptionModelId::CohereTranscribe2]);
     ui.view = Some(ServiceView {
         listener: DesktopListenerSnapshot {
             running: true,

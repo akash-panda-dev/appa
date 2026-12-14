@@ -609,7 +609,7 @@ fn the_vocabulary_line_lists_trimmed_terms() {
 }
 
 fn unreachable_pass(_: &str, _: &str, _: Duration) -> Result<GeneratedChapter, GenerationError> {
-    panic!("no pass without Apple Intelligence")
+    panic!("no pass without a notes writer")
 }
 
 fn always() -> bool {

@@ -29,9 +29,6 @@ impl Feature {
             Self::FillerWords => "Remove filler words",
             Self::TechWords => "Tech terms",
             Self::ItalianCleanup => "Clean up Italian",
-            Self::CleanUpWithAppleIntelligence => "Clean up with Apple Intelligence",
-            Self::NeutralVoice => "Neutral voice",
-            Self::PromptRewrite => "Rewrite as a prompt",
             Self::SecondDictationShortcut => "Second dictation shortcut",
             Self::TerminalPasteShortcut => "Terminal paste shortcut",
             Self::SmartSpacing => "Smart spacing",
@@ -179,15 +176,6 @@ impl Feature {
             }
             Self::ItalianCleanup => {
                 "Remove ehm, uhm, and mmm from Italian dictations and fix slips like perchè and pò, without an AI model"
-            }
-            Self::CleanUpWithAppleIntelligence => {
-                "Fix clearly misheard words and things you correct out loud in each dictation, using Apple Intelligence on this Mac"
-            }
-            Self::NeutralVoice => {
-                "Rewrite dictations in chosen modes into plain, neutral wording on this Mac, so your writing style doesn't show"
-            }
-            Self::PromptRewrite => {
-                "Turn dictations in chosen modes into a short prompt for coding agents on this Mac: the goal first, then constraints, done when, and open questions as lists"
             }
             Self::SecondDictationShortcut => {
                 "Another shortcut that dictates like the main one, such as a key on an external keyboard"
@@ -438,7 +426,7 @@ impl Feature {
                 "Compare a dictation with the transcript it started from, and copy an old dictation rewritten by one of your modes"
             }
             Self::VocabularySpellings => {
-                "Models that take no vocabulary, like Cohere Transcribe 2, GigaAM and Apple Speech, write your terms in place of their Misheard as spellings"
+                "Models that take no vocabulary, like Cohere Transcribe 2 and GigaAM, write your terms in place of their Misheard as spellings"
             }
             Self::SoundAlikeVocabulary => {
                 "Spell names and split words from your Vocabulary your way when a transcript writes them another way that sounds the same"

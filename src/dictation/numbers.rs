@@ -1,6 +1,5 @@
-//! Whether a transcript is nothing but numbers, the one check the Apple
-//! Intelligence cleanup and Labs › Neutral voice share before they skip a
-//! dictation.
+//! Whether a transcript is nothing but numbers, the check the cleanup
+//! tagger makes before it skips a dictation.
 
 /// Whether a transcript says nothing but numbers: digits or English number
 /// words, with punctuation between them.

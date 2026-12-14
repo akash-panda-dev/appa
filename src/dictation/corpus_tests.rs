@@ -232,14 +232,14 @@ fn evaluate_clip_at_release(
 }
 
 #[test]
-#[ignore = "requires HEX_DICTATION_CORPUS_DIR and Unified English GGUF model"]
+#[ignore = "requires HEX_DICTATION_CORPUS_DIR and the default English GGUF model"]
 fn evaluate_dictation_corpus() {
     let corpus_dir = PathBuf::from(
         std::env::var("HEX_DICTATION_CORPUS_DIR").expect("HEX_DICTATION_CORPUS_DIR must be set"),
     );
     let model_path = std::env::var("HEX_TAIL_MODEL")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| corpus_dir.join("parakeet-unified-en-0.6b-Q8_0.gguf"));
+        .unwrap_or_else(|_| corpus_dir.join("cohere-transcribe-2.0-Q8_0.gguf"));
     let sweep_limit: usize = std::env::var("HEX_CORPUS_SWEEP_LIMIT")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -247,7 +247,7 @@ fn evaluate_dictation_corpus() {
 
     let mut model =
         Parakeet::load_from(&model_path, false, Some(&TranscriptionSelection::default()))
-            .expect("load Parakeet Unified English");
+            .expect("load the default English model");
 
     let mut items: Vec<(String, String, String, PathBuf, String)> = Vec::new();
 

@@ -27,8 +27,8 @@ use super::hotkey_keys::hotkey_key;
 use super::meetings::Meeting;
 use super::meetings_host::MeetingFeed;
 use super::platform::{
-    CalendarRequest, CalendarView, HudDemo, HudLab, MeetingRequest, NativeHost, NotesAvailability,
-    PlatformRequest, PlatformState, UpcomingMeeting, poll_voice_filter, voice_filter_request,
+    CalendarRequest, CalendarView, HudDemo, HudLab, MeetingRequest, NativeHost, PlatformRequest,
+    PlatformState, UpcomingMeeting, poll_voice_filter, voice_filter_request,
 };
 use super::practice::PracticeFeed;
 use super::settings::Chord;
@@ -510,7 +510,6 @@ struct MacHost {
     login_checking: bool,
     folder_error: Option<String>,
     refresh_at: Instant,
-    notes: Option<NotesAvailability>,
     meetings: MeetingFeed,
     practice: Option<PracticeFeed>,
     /// The meetings folder panel, while it is open.
@@ -541,7 +540,6 @@ impl MacHost {
             login_checking: false,
             folder_error: None,
             refresh_at: Instant::now(),
-            notes: None,
             meetings: MeetingFeed::default(),
             practice: None,
             folder_choice: None,
@@ -963,10 +961,6 @@ impl NativeHost for MacHost {
         }
         changed |= update(&mut state.permissions_stale, next_stale);
         changed |= update(&mut state.login_item_checking, self.login_checking);
-        changed |= update(
-            &mut state.notes,
-            *self.notes.get_or_insert_with(notes_availability),
-        );
         changed |= update(&mut state.meeting_folder_error, self.folder_error.clone());
         changed
     }
@@ -1444,18 +1438,6 @@ fn update<T: PartialEq>(slot: &mut T, value: T) -> bool {
     } else {
         *slot = value;
         true
-    }
-}
-
-fn notes_availability() -> NotesAvailability {
-    use crate::apple_intelligence::Availability;
-    match crate::apple_intelligence::availability() {
-        Availability::Available => NotesAvailability::Available,
-        Availability::DeviceNotEligible => NotesAvailability::DeviceNotEligible,
-        Availability::AppleIntelligenceNotEnabled => NotesAvailability::NotEnabled,
-        Availability::ModelNotReady => NotesAvailability::ModelNotReady,
-        Availability::UnsupportedSystem => NotesAvailability::UnsupportedSystem,
-        Availability::Unknown => NotesAvailability::Unknown,
     }
 }
 

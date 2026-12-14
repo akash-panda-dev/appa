@@ -13,16 +13,16 @@ use scrawl_capture::retention::{Policy, Preset};
 
 use super::controls::{
     ButtonKind, CardRow, Choice, Paint, card, folder_label, folding, icon_row, icon_toggle_row,
-    nested, note, page, section, segmented, segmented_tx, select, setting_row, step_row,
+    nested, note, page, section, segmented_tx, select, setting_row, step_row,
 };
 use super::general::keys_button;
-use super::icons::{CLOCK, FOLDER, KEYBOARD, WAVE};
+use super::icons::{CLOCK, FOLDER, KEYBOARD};
 use super::lists::permission_control;
 use super::platform::{PlatformRequest, ScrawlRequest, ScrawlView};
 use super::settings::cancel_capture;
 use super::sidebar::SCRAWL_ICON;
 use super::{Menu, Pane, ShortcutTarget, Ui};
-use crate::app_settings::{AppSettings, CaptureTranscriber};
+use crate::app_settings::AppSettings;
 use crate::desktop::i18n::{tr, tr_fill};
 use crate::desktop::onboarding::{PermissionAction, PermissionKind};
 
@@ -77,13 +77,6 @@ pub(super) fn toggle(ui: &mut Ui) {
     };
     if let Some(view) = ui.platform.scrawl.as_mut() {
         view.enable_error = error;
-    }
-}
-
-fn transcriber_description(transcriber: CaptureTranscriber) -> &'static str {
-    match transcriber {
-        CaptureTranscriber::Parakeet => tr("Uses Hex's dictation model"),
-        CaptureTranscriber::Apple => tr("Apple's speech recognizer"),
     }
 }
 
@@ -414,11 +407,11 @@ fn after_rows(ui: &Ui, p: Paint, view: &ScrawlView, layer: &mut Vec<El>) -> Vec<
     rows
 }
 
-/// The transcriber, showing Hex in screen recordings for demos, and the
-/// replay Lab: settings most people never change. macOS only.
+/// Showing Hex in screen recordings for demos, and the replay Lab: settings
+/// most people never change. macOS only.
 fn more_rows(ui: &Ui, p: Paint) -> Vec<El> {
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
-    let mut rows = vec![transcriber_row(ui, p), recordings_row(ui, p)];
+    let mut rows = vec![recordings_row(ui, p)];
     #[cfg(target_os = "macos")]
     if crate::labs::Feature::AnnotateReplay.on_this_os()
         && crate::labs::Feature::AnnotateReplay.on(&ui.settings)
@@ -468,33 +461,6 @@ fn recordings_row(ui: &Ui, p: Paint) -> El {
                     !settings.capture.show_overlays_in_recordings;
             });
         },
-    )
-}
-
-fn transcriber_row(ui: &Ui, p: Paint) -> El {
-    let transcriber = ui.settings.capture.transcriber;
-    let selected = CaptureTranscriber::ALL
-        .iter()
-        .position(|choice| *choice == transcriber)
-        .unwrap_or(0);
-    icon_row(
-        p,
-        "capture-transcriber",
-        &WAVE,
-        tr("Transcriber"),
-        Some(transcriber_description(transcriber)),
-        segmented(
-            p,
-            "capture-transcriber-choice",
-            // The first choice runs whichever speech model General selects,
-            // so it is named for that, not for one model.
-            &[tr("Dictation model"), "Apple"],
-            selected,
-            |ui: &mut Ui, index| {
-                let transcriber = CaptureTranscriber::ALL[index];
-                ui.update(|settings| settings.capture.transcriber = transcriber);
-            },
-        ),
     )
 }
 
@@ -765,7 +731,6 @@ mod tests {
     #[test]
     fn rare_settings_always_show() {
         let rt = pane("mac-scrawl");
-        assert!(rt.find("capture-transcriber").is_some());
         assert!(rt.find("capture-show-in-recordings").is_some());
     }
 

@@ -4,8 +4,8 @@ fn spell(terms: &[&str], text: &str) -> String {
     apply(terms, text, "en")
 }
 
-/// iOS's `SoundAlikeSpellingTests`, case for case: what Apple Speech and
-/// Parakeet wrote for these names.
+/// iOS's `SoundAlikeSpellingTests`, case for case: what speech models wrote
+/// for these names.
 #[test]
 fn writes_the_listed_spelling_of_a_name_heard_another_way() {
     let names = [

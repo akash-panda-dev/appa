@@ -35,7 +35,7 @@ pub(super) fn rows() -> Vec<Entry> {
         detail: Detail {
             text: text.into(),
             application: app.map(str::to_owned),
-            model: Some("Parakeet Unified English".into()),
+            model: Some("Cohere Transcribe 2".into()),
             duration_ms: 1_000 + text.split_whitespace().count() as u64 * 380,
             latency_ms: 420 + text.len() as u64 * 2,
             ..Detail::default()

@@ -1,5 +1,6 @@
 use super::*;
 use crate::capture_host::{TimedWord, Timeline};
+use crate::transcription::models::TranscriptionModelId;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn heard(index: usize) -> HeardPiece {
@@ -71,13 +72,9 @@ fn rolling_pieces_join_exactly_like_batch_with_one_global_lag_correction() {
         serde_json::to_value(expected).unwrap()
     );
     assert_eq!(result.text, vec!["echo"; calls.len()].join(" "));
-    let lag = crate::capture_host::word_lag(TranscriptionModelId::default()).unwrap();
     let mut offset = 0;
     for (index, piece) in calls.iter().enumerate() {
-        assert_eq!(
-            result.words[index * 2].t0,
-            (offset / 16 + 600 - lag.start_after_pause) as u64
-        );
+        assert_eq!(result.words[index * 2].t0, (offset / 16 + 600) as u64);
         offset += piece.len() as i64;
     }
 }

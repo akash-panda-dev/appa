@@ -301,7 +301,7 @@ fn left(samples: &VecDeque<(f64, u64)>, d: Download) -> Option<f64> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::fixture::{Language, Speech};
+    use super::super::fixture::Language;
     use super::super::stories::Flow;
 
     use super::*;
@@ -329,7 +329,6 @@ mod tests {
 
     fn waiting() -> Onboard {
         let mut s = Onboard::new(Flow::FirstRun);
-        s.speech = Speech::AfterDownload;
         s.enter_waiting();
         s.download = Some(Download {
             language: Language::English,

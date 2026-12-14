@@ -236,10 +236,16 @@ pub(super) fn setup_shown(ui: &Ui) -> bool {
     !available(ui) && !crate::policy::Policy::current().locks(crate::policy::Lock::Meetings)
 }
 
-/// Whether something can write a meeting's notes when asked: Apple
-/// Intelligence on a Mac that has it.
-fn notes_available(ui: &Ui) -> bool {
-    ui.platform.caps.os == super::platform::Os::Macos && ui.platform.notes.is_available()
+/// Whether something can write a meeting's notes when asked: nothing does
+/// in this build.
+fn notes_available(_ui: &Ui) -> bool {
+    false
+}
+
+/// What the Meetings pane and the finished-meeting capsule say while a
+/// meeting's notes are written (#2062, #1151).
+pub(super) fn notes_running_label() -> &'static str {
+    tr("Summarizing…")
 }
 
 /// Which stage of a meeting failed, so the pane never tells the user their

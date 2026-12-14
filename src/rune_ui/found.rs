@@ -325,9 +325,7 @@ pub(super) fn section(ui: &Ui, p: super::controls::Paint) -> Option<rune::El> {
 /// `model`'s pinned file, as a scene's hub cache holds it.
 pub(super) fn fixture_catalog(model: TranscriptionModelId) -> Found {
     let definition = crate::transcription::models::definition(model);
-    let crate::transcription::models::ModelRuntime::Gguf(artifact) = &definition.runtime else {
-        unreachable!("scenes use GGUF models");
-    };
+    let crate::transcription::models::ModelRuntime::Gguf(artifact) = &definition.runtime;
     let folder = format!("models--{}", artifact.repository.replacen('/', "--", 1));
     Found {
         path: std::path::Path::new("/home/you/.cache/huggingface/hub")

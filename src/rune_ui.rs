@@ -49,7 +49,6 @@ pub(crate) use meetings_host::{meeting_edit_failed, meeting_failed, meeting_sett
 mod model_details;
 mod model_import;
 mod modes;
-mod notes_writer;
 mod onboarding;
 mod onboarding_kit;
 mod output;

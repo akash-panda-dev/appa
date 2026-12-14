@@ -93,7 +93,7 @@ fn pill_notice(shown: &Recording) -> Option<Notice> {
 pub(super) fn ready_summary(manifest: &MeetingManifest) -> Option<(String, bool)> {
     if meeting::notes_in_progress(&manifest.id) {
         return Some((
-            super::super::notes_writer::running_label().to_owned(),
+            super::super::meetings::notes_running_label().to_owned(),
             false,
         ));
     }

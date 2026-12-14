@@ -653,9 +653,7 @@ fn validate_auto(
     supports_language_detect: bool,
 ) -> Result<Option<String>> {
     let definition = crate::transcription::models::definition(model);
-    let ModelRuntime::Gguf(artifact) = &definition.runtime else {
-        panic!("{} is not a GGUF model", definition.name);
-    };
+    let ModelRuntime::Gguf(artifact) = &definition.runtime;
     validate_gguf_artifact(
         Path::new("catalog.gguf"),
         &definition,

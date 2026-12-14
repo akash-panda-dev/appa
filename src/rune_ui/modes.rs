@@ -29,8 +29,6 @@ use crate::dictation::text_replacements::TextReplacement;
 use crate::personal_commands::{HostState, StatusSnapshot, StatusTransformation};
 use transformations::transformations;
 
-mod neutral_voice;
-mod prompt_rewrite;
 mod transformations;
 
 const LIST_WIDTH: f32 = 240.0;
@@ -807,9 +805,6 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     let mut content = page("mode-detail-content");
     content = content.child(basics(ui, p, selection, current, layer));
     content = content.child(corrections(ui, p));
-    if let Some(processing) = processing(ui, p) {
-        content = content.child(processing);
-    }
     content = content.child(transformations(ui, p, current, layer));
     if selection != Selection::Default {
         let action = if ui.modes.delete_armed.as_deref() == Some(&current.name) {
@@ -1220,15 +1215,6 @@ fn corrections(ui: &Ui, p: Paint) -> El {
         );
     }
     section_with(p, "corrections", tr("Corrections"), add.mr(-4.0), rows)
-}
-
-/// Labs › Neutral voice and Rewrite as a prompt, when either is on.
-fn processing(ui: &Ui, p: Paint) -> Option<El> {
-    let rows: Vec<El> = neutral_voice::row(ui, p)
-        .into_iter()
-        .chain(prompt_rewrite::row(ui, p))
-        .collect();
-    (!rows.is_empty()).then(|| section(p, "processing", tr("Processing"), rows))
 }
 
 // ---------------------------------------------------------------------------

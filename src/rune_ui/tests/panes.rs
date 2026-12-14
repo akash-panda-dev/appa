@@ -572,9 +572,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
         "lab-return-to-app",
         "lab-spoken-formatting",
         "lab-filler-words",
-        "lab-clean-up",
-        "lab-neutral-voice",
-        "lab-prompt-rewrite",
         "lab-spoken-symbols",
         "lab-caps-lock-dictation",
         "lab-copy-dictation-audio",
@@ -590,15 +587,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(!rt.state.settings.labs.filler_words);
     tap_lab(&mut rt, "lab-filler-words");
     assert!(rt.state.settings.labs.filler_words);
-    assert!(!rt.state.settings.labs.clean_up_with_apple_intelligence);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(rt.state.settings.labs.clean_up_with_apple_intelligence);
-    assert!(!rt.state.settings.labs.neutral_voice);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(rt.state.settings.labs.neutral_voice);
-    assert!(!rt.state.settings.labs.prompt_rewrite);
-    tap_lab(&mut rt, "lab-prompt-rewrite");
-    assert!(rt.state.settings.labs.prompt_rewrite);
     assert!(rt.find("lab-share-shortcut").is_none(), "Windows only");
     assert!(!rt.state.settings.labs.mouse_shortcuts);
     tap_lab(&mut rt, "lab-mouse-shortcuts");
@@ -634,9 +622,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(rt.find("lab-copy-only").is_some(), "macOS and Windows");
     assert!(rt.find("lab-spoken-formatting").is_some(), "every OS");
     assert!(rt.find("lab-filler-words").is_some(), "every OS");
-    assert!(rt.find("lab-clean-up").is_none(), "macOS only");
-    assert!(rt.find("lab-neutral-voice").is_none(), "macOS only");
-    assert!(rt.find("lab-prompt-rewrite").is_none(), "macOS only");
     assert!(rt.find("lab-spoken-symbols").is_some(), "every OS");
     assert!(!rt.state.settings.labs.keep_on_clipboard);
     tap_lab(&mut rt, "lab-keep-on-clipboard");
@@ -659,39 +644,13 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(rt.state.settings.labs.keep_on_clipboard);
 }
 
-/// Summaries is one choice in Meetings › Settings › After a meeting: Off or
-/// On this Mac.
+/// Meetings › Settings has no Summaries row: nothing writes meeting titles
+/// or summaries in this build.
 #[test]
-fn summaries_are_one_choice() {
-    use crate::app_settings::MeetingSummaries;
-    let size = (980.0, 2400.0);
-    let mut rt = runtime("meetings-settings", true, size);
-    assert!(rt.find("after-meeting").is_some());
-    assert!(rt.find("meeting-summaries").is_some());
-    tap(&mut rt, "meeting-summaries-control-trigger");
-    tap(&mut rt, "meeting-summaries-menu-item0");
-    assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Off);
-    tap(&mut rt, "meeting-summaries-control-trigger");
-    tap(&mut rt, "meeting-summaries-menu-item2");
-    assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Mac);
-}
-
-/// Without Apple Intelligence, On this Mac stays chosen and disabled, and
-/// the row says how to turn it on.
-#[test]
-fn on_this_mac_without_apple_intelligence_stays_chosen_with_the_fix() {
-    use crate::app_settings::MeetingSummaries;
-    let mut rt = runtime("meetings-summaries-unavailable", true, (980.0, 2400.0));
-    assert!(texts(&rt).iter().any(|text| {
-        text == "Turn on Apple Intelligence in System Settings to write them on this Mac"
-    }));
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Turn on Apple Intelligence in System Settings")
-    );
-    tap(&mut rt, "meeting-summaries-menu-item2");
-    assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Mac);
+fn meetings_settings_have_no_summaries_row() {
+    let rt = runtime("meetings-settings", true, (980.0, 2400.0));
+    assert!(rt.find("meeting-summaries").is_none());
+    assert!(rt.find("meeting-summary-model").is_none());
 }
 
 /// Keep audio sits beside Keep meetings once Meetings is on and saves its
@@ -2205,8 +2164,10 @@ fn graduated_meeting_settings_and_import_follow_each_os() {
     }
 }
 
+/// The overflow menu copies a saved summary; nothing writes new notes, so
+/// it offers no Regenerate summary.
 #[test]
-fn the_overflow_menu_copies_the_summary_and_asks_for_new_notes() {
+fn the_overflow_menu_copies_the_summary() {
     let mut rt = runtime("meetings-actions", true, PANE_SIZE);
     let copy = menu_item(&rt, "meeting-actions", "Copy summary");
     tap(&mut rt, &copy);
@@ -2216,58 +2177,7 @@ fn the_overflow_menu_copies_the_summary_and_asks_for_new_notes() {
             .is_some_and(|summary| summary.starts_with("One login"))
     );
     assert_eq!(rt.state.open, Some(Menu::MeetingActions), "stays open");
-    let regenerate = menu_item(&rt, "meeting-actions", "Regenerate summary");
-    tap(&mut rt, &regenerate);
-    assert_eq!(
-        asked(&rt),
-        [PlatformRequest::Meeting(MeetingRequest::Summarize(
-            "preview-notes".into()
-        ))]
-    );
-}
-
-/// Regenerating a summary keeps the old one visible under a spinner and the
-/// writer's line, while the row and the menu say "Summarizing…" (#2556).
-#[test]
-fn regenerating_a_summary_shows_progress_above_the_old_summary() {
-    let mut rt = runtime("meetings-actions", true, PANE_SIZE);
-    let meeting = rt
-        .state
-        .meetings
-        .meetings
-        .iter_mut()
-        .find(|meeting| meeting.id == "preview-notes")
-        .unwrap();
-    meeting.notes_running = true;
-    refresh(&mut rt);
-    assert!(rt.find("notes-running").is_some(), "the spinner row");
-    let shown = texts(&rt);
-    assert!(
-        shown
-            .iter()
-            .any(|text| text.starts_with("Writing a title and summary with")),
-        "{shown:?}"
-    );
-    assert!(
-        shown
-            .iter()
-            .any(|text| text.starts_with("One login for every Anomaly Arcade game")),
-        "the old summary stays visible: {shown:?}"
-    );
-    assert!(
-        texts_under(&rt, "meeting-preview-notes")
-            .iter()
-            .any(|text| text.starts_with("Summarizing…")),
-        "the list row says so"
-    );
-    assert!(
-        shown.iter().any(|text| text == "Summarizing…"),
-        "the menu's disabled item: {shown:?}"
-    );
-    assert!(
-        !shown.iter().any(|text| text == "Regenerate summary"),
-        "nothing to ask for twice: {shown:?}"
-    );
+    assert!(!texts(&rt).iter().any(|text| text == "Regenerate summary"));
 }
 
 #[test]
@@ -4119,114 +4029,6 @@ fn live_typing_says_when_the_desktop_cannot_use_it() {
     refresh(&mut rt);
     tap_lab(&mut rt, "lab-live-typing");
     assert!(rt.state.settings.labs.live_typing);
-}
-
-/// Labs › Clean up with Apple Intelligence says why Apple Intelligence can't
-/// run here, locks its switch while it is off, and still turns off once on.
-#[test]
-fn clean_up_says_why_apple_intelligence_cannot_run() {
-    use crate::rune_ui::platform::NotesAvailability;
-    // Tall enough that the Output group's cards sit inside the window, where
-    // a tap reaches their switches.
-    let mut rt = runtime("mac-labs", true, (980.0, 2400.0));
-    rt.state.platform.notes = NotesAvailability::NotEnabled;
-    refresh(&mut rt);
-    open_labs(&mut rt);
-    assert!(rt.find("lab-clean-up").is_some());
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(
-        !rt.state.settings.labs.clean_up_with_apple_intelligence,
-        "the switch stays off where it can't work"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "its card says why"
-    );
-
-    // Already on, it can still be turned off.
-    rt.state.settings.labs.clean_up_with_apple_intelligence = true;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(!rt.state.settings.labs.clean_up_with_apple_intelligence);
-
-    // This Mac has Apple Intelligence: the switch turns on.
-    rt.state.platform.notes = NotesAvailability::Available;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(rt.state.settings.labs.clean_up_with_apple_intelligence);
-    assert!(
-        !texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "no note while it can run"
-    );
-}
-
-/// Labs › Neutral voice says why Apple Intelligence can't run here, locks its
-/// switch while it is off, and still turns off once on.
-#[test]
-fn neutral_voice_says_why_apple_intelligence_cannot_run() {
-    use crate::rune_ui::platform::NotesAvailability;
-    // Tall enough that the Output group's cards sit inside the window, where
-    // a tap reaches their switches.
-    let mut rt = runtime("mac-labs", true, (980.0, 2800.0));
-    rt.state.platform.notes = NotesAvailability::NotEnabled;
-    refresh(&mut rt);
-    open_labs(&mut rt);
-    assert!(rt.find("lab-neutral-voice").is_some());
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(
-        !rt.state.settings.labs.neutral_voice,
-        "the switch stays off where it can't work"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "its card says why"
-    );
-
-    // Already on, it can still be turned off.
-    rt.state.settings.labs.neutral_voice = true;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(!rt.state.settings.labs.neutral_voice);
-
-    // This Mac has Apple Intelligence: the switch turns on.
-    rt.state.platform.notes = NotesAvailability::Available;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(rt.state.settings.labs.neutral_voice);
-}
-
-/// An organization's lock keeps the cleanup card off, disabled, and saying
-/// so, instead of its Apple Intelligence note, whatever this Mac can run.
-#[test]
-fn a_managed_lock_holds_the_cleanup_lab_off() {
-    use crate::policy::{Lock, Policy};
-    let _locked = Policy::forced_for_test(Policy::default().with(Lock::Labs));
-    let mut rt = runtime("mac-labs", true, (980.0, 2400.0));
-    open_labs(&mut rt);
-    assert!(rt.find("lab-clean-up").is_some(), "the card still lists");
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(
-        !rt.state.settings.labs.clean_up_with_apple_intelligence,
-        "a locked switch never turns on"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Managed by your organization"),
-        "its row says why"
-    );
-    assert!(
-        !texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence")),
-        "the Apple Intelligence note would replace the lock's words"
-    );
 }
 
 /// An organization's lock keeps the drop card off and saying so; the formats

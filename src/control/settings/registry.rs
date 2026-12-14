@@ -425,8 +425,8 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.vocabulary_spellings",
         Kind::Bool,
-        "Labs: models that take no vocabulary (Cohere Transcribe 2, GigaAM, SenseVoice, \
-         Apple Speech) write each vocabulary term in place of its \
+        "Labs: models that take no vocabulary (Cohere Transcribe 2, GigaAM, SenseVoice) \
+         write each vocabulary term in place of its \
          \"misheard as\" spellings after a whole-clip run; off, they ignore the vocabulary",
     ),
     key(
@@ -557,21 +557,6 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Bool,
         "Labs: remove hesitations such as ehm and mmm from Italian dictations and respell accent and \
          apostrophe slips such as perchè and pò, without an AI model",
-    ),
-    key(
-        "labs.clean_up_with_apple_intelligence",
-        Kind::Bool,
-        "Labs: fix clearly misheard words and spoken self-corrections in each dictation, on this Mac with Apple Intelligence",
-    ),
-    key(
-        "labs.neutral_voice",
-        Kind::Bool,
-        "Labs: rewrite dictations in chosen modes into plain, neutral wording on this Mac, so your writing style doesn't show (macOS)",
-    ),
-    key(
-        "labs.prompt_rewrite",
-        Kind::Bool,
-        "Labs: turn dictations in chosen modes into a short prompt for coding agents on this Mac: the goal, then constraints, done when, and open questions (macOS)",
     ),
     key(
         "labs.second_dictation_shortcut",
@@ -1049,8 +1034,8 @@ pub(super) const KEYS: &[Key] = &[
     ),
     key(
         "meetings.summaries",
-        SUMMARIES,
-        "Who titles and summarizes meetings: off or mac (Apple Intelligence, nothing leaves this Mac)",
+        Kind::Choice(&["off"]),
+        "Who titles and summarizes meetings: off (both writers were removed)",
     ),
     key(
         "meetings.show_recording_indicator",
@@ -1225,11 +1210,6 @@ pub(super) const CAPTURE_KEYS: &[Key] = &[
         Kind::Shortcut(HotkeySlot::CaptureReplay),
         "Labs: shortcut to export the last 15 s from Annotate's rolling replay buffer, or hold to narrate over it (macOS 27+, with labs.annotate_replay); none turns it off",
     ),
-    key(
-        "capture.transcriber",
-        Kind::Choice(&["parakeet", "apple"]),
-        "What transcribes a capture's narration: Hex's loaded model or Apple's",
-    ),
     optional(
         "capture.folder",
         Kind::Path,
@@ -1256,17 +1236,8 @@ pub(super) const CAPTURE_KEYS: &[Key] = &[];
 #[cfg(hex_capture)]
 const RETENTION_DAYS: Kind = Kind::Integer { min: 1, max: 3650 };
 
-#[cfg(target_os = "macos")]
-const SUMMARIES: Kind = Kind::Choice(&["off", "mac"]);
-#[cfg(not(target_os = "macos"))]
-const SUMMARIES: Kind = Kind::Choice(&["off"]);
-
 /// Keys that were replaced, and what replaced them.
 pub(super) const RETIRED: &[(&str, &str)] = &[
-    (
-        "meetings.summarize_with_apple_intelligence",
-        "meetings.summaries mac",
-    ),
     (
         "labs.stop_when_call_ends",
         "meetings.stop_when_call_ends true",

@@ -245,7 +245,7 @@ missing capability omits the row instead of imitating it.
 
 - Sentence case for every label, button, title, and section label:
   "Open settings", "Stop & transcribe", "Permissions needed". Proper nouns keep
-  their capitals: Hex, OpenCode, Apple Intelligence, Finder, Zoom.
+  their capitals: Hex, OpenCode, Finder, Zoom.
 - One product name: "Hex", in copy, comments, and docs alike. `HEX_*`
   environment variables are identifiers, not copy.
 - Use "…" (one character) for ellipses, for both progress ("Saving…") and for

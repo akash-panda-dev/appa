@@ -14,12 +14,11 @@ use super::controls::{
 };
 use super::lists::{PermissionControl, permission_control};
 use super::paste_access::PasteAccess;
-use super::platform::{CalendarRequest, MeetingRequest, NotesAvailability, Os, PlatformRequest};
+use super::platform::{CalendarRequest, MeetingRequest, PlatformRequest};
 use super::settings::toggle_menu;
 use super::{Menu, Pane, ShortcutTarget, Ui, icons};
 use crate::app_settings::{
-    AppSettings, CALENDAR_LEAD_MINUTES, HotkeyBinding, MeetingRetention, MeetingSummaries,
-    ModifierSide,
+    AppSettings, CALENDAR_LEAD_MINUTES, HotkeyBinding, MeetingRetention, ModifierSide,
 };
 use crate::audio::hex_microphone::DriverActionState;
 use crate::calendar::{CalendarAccess, CallProvider};
@@ -262,128 +261,6 @@ pub(super) fn error_section(ui: &Ui, p: Paint) -> Option<El> {
     ))
 }
 
-fn notes_description(availability: NotesAvailability) -> &'static str {
-    match availability {
-        NotesAvailability::Available => tr("Titles and short summaries, written on this Mac"),
-        NotesAvailability::DeviceNotEligible => tr("This Mac does not support Apple Intelligence"),
-        NotesAvailability::NotEnabled => {
-            tr("Turn on Apple Intelligence in System Settings to write them on this Mac")
-        }
-        NotesAvailability::ModelNotReady => tr("The Apple Intelligence model is still downloading"),
-        NotesAvailability::UnsupportedSystem => tr("Requires macOS 26 or later"),
-        NotesAvailability::Unknown => tr("Apple Intelligence is unavailable"),
-    }
-}
-
-/// The second line of Summaries' On this Mac option: what it does, or why
-/// it can't be chosen and the fix.
-fn on_this_mac_detail(availability: NotesAvailability) -> &'static str {
-    match availability {
-        NotesAvailability::Available => tr("Apple Intelligence. Nothing leaves this Mac"),
-        NotesAvailability::NotEnabled => tr("Turn on Apple Intelligence in System Settings"),
-        other => notes_description(other),
-    }
-}
-
-/// Why Labs › Clean up with Apple Intelligence can't run on this Mac now: the
-/// same words Summaries uses, so every Apple Intelligence row gives one
-/// reason. `None` while it can run.
-pub(super) fn clean_up_note(availability: NotesAvailability) -> Option<String> {
-    let reason = match availability {
-        NotesAvailability::Available => return None,
-        NotesAvailability::DeviceNotEligible => tr("This Mac does not support Apple Intelligence"),
-        NotesAvailability::NotEnabled => tr("Turn on Apple Intelligence in System Settings"),
-        NotesAvailability::ModelNotReady => tr("The Apple Intelligence model is still downloading"),
-        NotesAvailability::UnsupportedSystem => tr("Requires macOS 26 or later"),
-        NotesAvailability::Unknown => tr("Apple Intelligence is unavailable"),
-    };
-    Some(reason.to_owned())
-}
-
-/// Meetings › Settings › After a meeting › Summaries: who writes a meeting's
-/// title and summary on a Mac, Off or On this Mac. Nothing falls back: an
-/// unavailable choice stays chosen and says how to fix it. Elsewhere there is
-/// no writer, so no row.
-fn summaries_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
-    if ui.platform.caps.os != Os::Macos {
-        return Vec::new();
-    }
-    let chosen = ui.settings.meetings.summaries;
-    let notes = ui.platform.notes;
-    let (description, color) = match chosen {
-        MeetingSummaries::Off => (tr("No titles or summaries"), p.muted()),
-        MeetingSummaries::Mac if notes.is_available() => (notes_description(notes), p.muted()),
-        MeetingSummaries::Mac => (notes_description(notes), p.warning()),
-    };
-    let label = |choice: MeetingSummaries| match choice {
-        MeetingSummaries::Off => tr("Off"),
-        MeetingSummaries::Mac => tr("On this Mac"),
-    };
-    let options = [
-        SummariesOption {
-            choice: MeetingSummaries::Off,
-            detail: None,
-            disabled: false,
-        },
-        SummariesOption {
-            choice: MeetingSummaries::Mac,
-            detail: Some(on_this_mac_detail(notes)),
-            disabled: !notes.is_available(),
-        },
-    ];
-    let menu = Menu::Pick("meeting-summaries");
-    let labels: Vec<&str> = options.iter().map(|option| label(option.choice)).collect();
-    let trigger = rune_kit::Select::new("meeting-summaries-control", &labels)
-        .appearance(rune_kit::SelectAppearance::Inline)
-        .current(Some(label(chosen)))
-        .open(ui.open == Some(menu))
-        .on_toggle(move |ui: &mut Ui| toggle_menu(ui, menu))
-        .trigger(p.k)
-        .label(tr("Summaries"))
-        .a11y_value(label(chosen));
-    let mut picker = rune_kit::Menu::new("meeting-summaries-menu")
-        .trigger(trigger)
-        .placement(rune_kit::Placement::BottomEnd)
-        .gutter(4.0)
-        .min_width(380.0)
-        .open(ui.open == Some(menu))
-        .on_close(|ui: &mut Ui| ui.open = None);
-    for option in options {
-        let mut item = rune_kit::MenuItem::new(label(option.choice))
-            .checked(option.choice == chosen)
-            .disabled(option.disabled);
-        if let Some(detail) = option.detail {
-            item = item.description(detail);
-        }
-        let choice = option.choice;
-        picker = picker.item(item.on_select(move |ui: &mut Ui| {
-            ui.open = None;
-            ui.update(|settings| settings.meetings.summaries = choice);
-        }));
-        if choice == MeetingSummaries::Off {
-            picker = picker.separator();
-        }
-    }
-    vec![
-        super::controls::icon_described_row(
-            p,
-            "meeting-summaries",
-            &icons::SPARKLES,
-            tr("Summaries"),
-            Some((description.to_owned(), color)),
-            picker.build(p.k, layer).mr(-8.0),
-        )
-        .into(),
-    ]
-}
-
-/// One of Summaries' options on a Mac.
-struct SummariesOption {
-    choice: MeetingSummaries,
-    detail: Option<&'static str>,
-    disabled: bool,
-}
-
 /// The Meetings switch: the locked card's row under `DisableMeetings`, and the
 /// first row of Meetings › Settings.
 pub(super) fn meetings_toggle(ui: &Ui, p: Paint) -> El {
@@ -457,7 +334,7 @@ pub(super) fn meetings_settings(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<E
             rows.push(system_audio.into());
         }
     }
-    let mut after = Vec::new();
+    let mut after: Vec<CardRow> = Vec::new();
     let mut export: Vec<CardRow> = Vec::new();
     if meetings.enabled {
         // Labs › Choose meeting audio: which app or output the system track
@@ -527,7 +404,6 @@ pub(super) fn meetings_settings(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<E
                 Some(tr("Start or stop recording a meeting")),
             ));
         }
-        after.extend(summaries_rows(ui, p, layer));
         after.push(retention_row(ui, p, layer).into());
         after.push(audio_retention_row(ui, p, layer).into());
         export.push(

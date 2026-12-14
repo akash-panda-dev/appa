@@ -1158,7 +1158,7 @@ fn transcription_action(
         }
     };
     let model = crate::transcription::models::definition(selection.model);
-    if !crate::transcription::readiness::is_ready(&model, &selection.language) {
+    if !crate::transcription::readiness::is_ready(&model) {
         return RequestAction::Respond(HttpResponse::code(409, "model-not-ready"));
     }
     let Some(admission) = transcription.admit_audio() else {
@@ -1555,7 +1555,7 @@ mod tests {
                 .filter(|model| model.available())
                 .count()
         );
-        assert_eq!(models[0]["id"], "parakeet_unified_en");
+        assert_eq!(models[0]["id"], "parakeet_v2");
         assert!(models[0]["downloadBytes"].is_number());
         assert_eq!(models[0]["supportsLanguageDetection"], false);
         let whisper = models
@@ -1965,16 +1965,6 @@ mod tests {
                 .contains(&endpoint.token)
         );
         fs::remove_dir_all(directory).unwrap();
-    }
-
-    #[test]
-    fn model_preparation_rejects_disabled_apple_speech() {
-        let apple = crate::transcription::models::definition(
-            crate::transcription::models::TranscriptionModelId::AppleSpeech,
-        );
-        assert!(
-            installation_selection(&apple, "/models/apple_speech/prepare?language=de").is_err()
-        );
     }
 
     #[test]

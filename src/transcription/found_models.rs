@@ -325,9 +325,7 @@ fn catalog_match(
     MODELS
         .iter()
         .find(|model| {
-            let ModelRuntime::Gguf(artifact) = &model.runtime else {
-                return false;
-            };
+            let ModelRuntime::Gguf(artifact) = &model.runtime;
             artifact.bytes == bytes
                 && match blob_sha256 {
                     Some(sha256) => sha256 == artifact.sha256,
@@ -367,10 +365,8 @@ fn catalog_found(
     model: TranscriptionModelId,
 ) -> Found {
     let definition = super::models::definition(model);
-    let (architecture, variant) = match &definition.runtime {
-        ModelRuntime::Gguf(artifact) => (artifact.architecture, artifact.variant.to_string()),
-        ModelRuntime::AppleSpeech => ("", String::new()),
-    };
+    let ModelRuntime::Gguf(artifact) = &definition.runtime;
+    let (architecture, variant) = (artifact.architecture, artifact.variant.to_string());
     Found {
         path: path.to_path_buf(),
         repository: repository.to_owned(),
@@ -415,9 +411,7 @@ fn adopted(model: &ModelDefinition) -> Option<Adopted> {
 /// Where a catalog model already used from another app's download is, while
 /// that file is still there at the pinned size.
 pub fn adopted_catalog(model: &ModelDefinition) -> Option<PathBuf> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
-        return None;
-    };
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
     adopted(model)
         .map(|adopted| adopted.path)
         .filter(|path| fs::metadata(path).is_ok_and(|metadata| metadata.len() == artifact.bytes))
@@ -468,9 +462,7 @@ pub fn adopt_catalog(
     path: &Path,
     canceled: &AtomicBool,
 ) -> Result<PathBuf> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
-        bail!("{} has no file to check", model.name);
-    };
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
     if let Some(adopted) = adopted(model)
         && adopted.path == path
         && fs::metadata(path).is_ok_and(|metadata| adopted.receipt.holds(&metadata))
@@ -688,9 +680,7 @@ mod tests {
     fn a_scan_finds_catalog_matches_and_compatible_files_without_writing() {
         let hub = temporary("scan");
         let v3 = super::super::models::definition(TranscriptionModelId::ParakeetV3);
-        let ModelRuntime::Gguf(artifact) = &v3.runtime else {
-            unreachable!("Parakeet v3 is a GGUF model")
-        };
+        let ModelRuntime::Gguf(artifact) = &v3.runtime;
         cache(
             &hub,
             artifact.repository,
@@ -860,9 +850,8 @@ mod tests {
         let (model, artifact) = MODELS
             .iter()
             .filter(|model| !model.id.is_custom())
-            .filter_map(|model| match &model.runtime {
-                ModelRuntime::Gguf(artifact) => Some((model, artifact)),
-                ModelRuntime::AppleSpeech => None,
+            .map(|model| match &model.runtime {
+                ModelRuntime::Gguf(artifact) => (model, artifact),
             })
             .min_by_key(|(_, artifact)| artifact.bytes)
             .unwrap();
@@ -897,7 +886,7 @@ mod tests {
         assert!(is_forgotten(model, &path));
         assert_eq!(catalog_candidate(model), None);
         assert!(!super::super::models::is_in_place(model));
-        assert!(!super::super::models::is_installed(model, "en"));
+        assert!(!super::super::models::is_installed(model));
         assert_eq!(snapshot_of(&hub), before, "the cache is never written");
         CACHE
             .lock()
@@ -917,9 +906,7 @@ mod tests {
         // A model the other tests here don't push, so the shared scan cache
         // can't answer with their files.
         let model = super::super::models::definition(TranscriptionModelId::CohereTranscribe);
-        let ModelRuntime::Gguf(artifact) = &model.runtime else {
-            unreachable!("Cohere is a GGUF model")
-        };
+        let ModelRuntime::Gguf(artifact) = &model.runtime;
         let path = cache(
             &hub,
             artifact.repository,
@@ -945,9 +932,9 @@ mod tests {
             .push(found);
         // Another app's file at the pinned size counts as installed, but
         // nothing may call it ready before Hex has checked it.
-        assert!(super::super::models::is_installed(&model, "en"));
+        assert!(super::super::models::is_installed(&model));
         assert!(!super::super::models::is_verified(&model));
-        assert!(!super::super::models::is_ready(&model, "en"));
+        assert!(!super::super::models::is_ready(&model));
         // The record adopt_catalog writes once its full hash matches.
         fs::create_dir_all(adopted_file(&model).unwrap().parent().unwrap()).unwrap();
         super::super::models::write_json_atomically(
@@ -959,7 +946,7 @@ mod tests {
         )
         .unwrap();
         assert!(catalog_verified(&model));
-        assert!(super::super::models::is_ready(&model, "en"));
+        assert!(super::super::models::is_ready(&model));
         CACHE
             .lock()
             .unwrap_or_else(|error| error.into_inner())
@@ -979,9 +966,8 @@ mod tests {
         let (v3, artifact) = MODELS
             .iter()
             .filter(|model| !model.id.is_custom())
-            .filter_map(|model| match &model.runtime {
-                ModelRuntime::Gguf(artifact) => Some((model, artifact)),
-                ModelRuntime::AppleSpeech => None,
+            .map(|model| match &model.runtime {
+                ModelRuntime::Gguf(artifact) => (model, artifact),
             })
             .min_by_key(|(_, artifact)| artifact.bytes)
             .unwrap();

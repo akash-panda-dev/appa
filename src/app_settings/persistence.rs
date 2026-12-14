@@ -282,7 +282,6 @@ impl AppSettings {
         settings.clear_record_shortcut_sharing_capture();
         settings.migrate_legacy_replacements();
         settings.normalize_mode_application_names();
-        settings.migrate_disabled_transcription_model();
         for hints in &hints {
             crate::dictation::vocabulary::fold_hints(&mut settings.vocabulary, hints);
         }

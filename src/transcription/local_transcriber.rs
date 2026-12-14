@@ -12,7 +12,6 @@ use crate::transcription::gpu_health;
 use crate::transcription::models::{
     TranscriptionModelId, TranscriptionSelection, download_with_progress, model_path, validate,
 };
-use crate::transcription::{pad_gguf_samples, requires_closing_mark, trailing_silence_samples};
 
 /// A word or segment's start and end (ms from the clip's start) and text.
 pub type TimedSpan = (i64, i64, String);
@@ -491,7 +490,7 @@ impl LocalTranscriber {
     ) -> Result<Self> {
         check_canceled(canceled)?;
         let definition = validate(selection)?;
-        if !crate::transcription::models::is_installed(&definition, &selection.language) {
+        if !crate::transcription::models::is_installed(&definition) {
             return Err(eyre!(
                 "{} is not installed; run `cargo run -- model install`",
                 definition.name
@@ -640,19 +639,6 @@ impl LocalTranscriber {
         self.session.refresh_stream(&self.options);
     }
 
-    /// Silence a live stream of this model hears before it finalizes, the
-    /// same trailing silence its whole-clip runs get.
-    pub(crate) fn stream_trailing_silence(&self) -> usize {
-        trailing_silence_samples(Some(self.model_id()))
-    }
-
-    /// Whether a live stream of this model must end its text with closing
-    /// sentence punctuation before it is trusted, as Unified English's does
-    /// (issue 1933).
-    pub(crate) fn stream_requires_closing_mark(&self) -> bool {
-        requires_closing_mark(Some(self.model_id()))
-    }
-
     /// Whether this model streams with Parakeet's buffered chunk menus, whose
     /// first-word timestamp lags its audio.
     pub(crate) fn streams_buffered_parakeet(&mut self) -> bool {
@@ -707,9 +693,9 @@ impl LocalTranscriber {
     }
 
     /// Transcribes a complete 16 kHz clip, padded as a dictation's clip is:
-    /// the minimum duration, then Unified English's trailing silence.
+    /// to the minimum duration.
     pub(crate) fn transcribe_clip(&mut self, mut samples: Vec<f32>) -> Result<String> {
-        pad_gguf_samples(&mut samples, Some(self.model_id()));
+        crate::dictation::pad_for_parakeet(&mut samples);
         self.transcribe(&samples)
     }
 
@@ -720,7 +706,7 @@ impl LocalTranscriber {
         &mut self,
         mut samples: Vec<f32>,
     ) -> Result<crate::transcription::transcript::Transcript> {
-        pad_gguf_samples(&mut samples, Some(self.model_id()));
+        crate::dictation::pad_for_parakeet(&mut samples);
         let options = RunOptions {
             timestamps: self.finest_timestamps,
             ..self.options.clone()

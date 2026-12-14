@@ -157,7 +157,6 @@ const ALLOW: &[AllowRow] = &[
 /// The story as the playground opens it, before Play.
 fn opened() -> Onboard {
     let mut s = Onboard::new(Flow::FirstRun);
-    s.speech = Speech::AfterDownload;
     s.login = super::super::login::LoginAsk::preview();
     s.rehearsal = Some(Rehearsal::new(true));
     s.autoplay = true;

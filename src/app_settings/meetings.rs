@@ -118,52 +118,24 @@ pub struct MeetingExportSettings {
     pub notes_file: bool,
 }
 
-/// Who writes meeting titles and summaries.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+/// Who writes meeting titles and summaries. Both writers (Apple
+/// Intelligence and OpenCode) were removed, so a saved `mac` or `opencode`
+/// reads as Off.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
 pub enum MeetingSummaries {
-    /// Also what the retired OpenCode writer (`"opencode"`) loads as.
-    #[serde(alias = "opencode")]
+    #[default]
+    #[serde(alias = "mac", alias = "opencode")]
     Off = 0,
-    /// Apple Intelligence on this Mac (macOS only).
-    Mac = 1,
 }
 
 impl MeetingSummaries {
     #[cfg(test)]
-    pub const ALL: [Self; 2] = [Self::Off, Self::Mac];
+    pub const ALL: [Self; 1] = [Self::Off];
 
-    /// On this Mac on macOS, otherwise off.
-    pub const fn platform_default() -> Self {
-        if cfg!(target_os = "macos") {
-            Self::Mac
-        } else {
-            Self::Off
-        }
-    }
-
-    pub(super) const fn decode(value: u8) -> Self {
-        match value {
-            1 => Self::Mac,
-            _ => Self::Off,
-        }
-    }
-
-    /// What the retired Apple Intelligence switch meant: on a Mac, On this
-    /// Mac; anything else (the retired OpenCode switch included) is off.
-    pub(super) fn from_retired(apple_intelligence: bool) -> Self {
-        if cfg!(target_os = "macos") && apple_intelligence {
-            Self::Mac
-        } else {
-            Self::Off
-        }
-    }
-}
-
-impl Default for MeetingSummaries {
-    fn default() -> Self {
-        Self::platform_default()
+    pub(super) const fn decode(_value: u8) -> Self {
+        Self::Off
     }
 }
 
@@ -401,7 +373,7 @@ impl Default for MeetingSettings {
             enabled: false,
             hotkey: None,
             output_folder: None,
-            summaries: MeetingSummaries::platform_default(),
+            summaries: MeetingSummaries::Off,
             summarize_with_apple_intelligence: None,
             show_recording_indicator: DEFAULT_SHOW_RECORDING_INDICATOR,
             recording_indicator_corner: MeetingIndicatorCorner::TopRight,

@@ -13,7 +13,7 @@ use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::artifacts::{PARAKEET_V3_LANGUAGES, QWEN_LANGUAGES};
+use super::artifacts::{COHERE_LANGUAGES, PARAKEET_V3_LANGUAGES, QWEN_LANGUAGES};
 pub use super::custom_models::CustomModelId;
 pub use super::definitions::{
     AUTO_LANGUAGE, AutoLanguages, GgufArtifact, MODELS, ModelDefinition, ModelRef, ModelRuntime,
@@ -29,8 +29,6 @@ pub use super::model_benchmarks::{BenchmarkRecord, benchmark};
 /// keeps the default for it without rewriting the file (#744).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum TranscriptionModelId {
-    #[default]
-    ParakeetUnifiedEnglish,
     ParakeetV2,
     ParakeetV3,
     Orukeet,
@@ -41,6 +39,7 @@ pub enum TranscriptionModelId {
     QwenCleoAsr17B,
     IvritWhisperLargeV3Turbo,
     CohereTranscribe,
+    #[default]
     CohereTranscribe2,
     CohereTranscribe2Nano,
     UnderdogBark3Pro,
@@ -51,7 +50,6 @@ pub enum TranscriptionModelId {
     NbWhisperMedium,
     KbWhisperMedium,
     GraniteSpeech5,
-    AppleSpeech,
     Custom(CustomModelId),
 }
 
@@ -71,7 +69,6 @@ impl<'de> Deserialize<'de> for TranscriptionModelId {
 impl TranscriptionModelId {
     pub fn as_str(&self) -> &str {
         match self {
-            Self::ParakeetUnifiedEnglish => "parakeet_unified_en",
             Self::ParakeetV2 => "parakeet_v2",
             Self::ParakeetV3 => "parakeet_v3",
             Self::Orukeet => "orukeet",
@@ -92,7 +89,6 @@ impl TranscriptionModelId {
             Self::NbWhisperMedium => "nb_whisper_medium",
             Self::KbWhisperMedium => "kb_whisper_medium",
             Self::GraniteSpeech5 => "granite_speech_5",
-            Self::AppleSpeech => "apple_speech",
             Self::Custom(id) => id.as_str(),
         }
     }
@@ -114,7 +110,6 @@ impl FromStr for TranscriptionModelId {
 
     fn from_str(value: &str) -> Result<Self> {
         match value {
-            "parakeet_unified_en" => Ok(Self::ParakeetUnifiedEnglish),
             "parakeet_v2" => Ok(Self::ParakeetV2),
             "parakeet_v3" => Ok(Self::ParakeetV3),
             "orukeet" => Ok(Self::Orukeet),
@@ -135,7 +130,6 @@ impl FromStr for TranscriptionModelId {
             "nb_whisper_medium" => Ok(Self::NbWhisperMedium),
             "kb_whisper_medium" => Ok(Self::KbWhisperMedium),
             "granite_speech_5" => Ok(Self::GraniteSpeech5),
-            "apple_speech" => Ok(Self::AppleSpeech),
             _ => CustomModelId::parse(value)
                 .map(Self::Custom)
                 .ok_or_else(|| eyre!("unknown transcription model: {value}")),
@@ -256,34 +250,47 @@ pub(crate) fn choices_for_runtime(language: &str) -> Vec<ModelChoice> {
     use Recommendation::{Fastest, MostAccurate, Recommended, Vocabulary};
     use TranscriptionModelId::{
         CohereTranscribe2, GigaAmV3, IvritWhisperLargeV3Turbo, KbWhisperMedium, NbWhisperMedium,
-        ParakeetUnifiedEnglish, ParakeetV3, Qwen3Asr06B, Qwen3Asr17B, WhisperLargeV3Turbo,
+        Nemotron35Asr, ParakeetV3, Qwen3Asr06B, Qwen3Asr17B, WhisperLargeV3Turbo,
     };
     let choices: &[(TranscriptionModelId, Recommendation)] = match language {
         AUTO_LANGUAGE => &[(WhisperLargeV3Turbo, Recommended), (Qwen3Asr06B, Fastest)],
+        // Cohere Transcribe 2.0 (Apache-2.0) tops the Open ASR leaderboard,
+        // so it is the default wherever it speaks the language. In English
+        // Nemotron 3.5 ASR streams, writing while you talk, so the text is
+        // ready the moment you let go.
         "en" => &[
-            (ParakeetUnifiedEnglish, Recommended),
-            (CohereTranscribe2, MostAccurate),
-            (WhisperLargeV3Turbo, Vocabulary),
-        ],
-        "zh" => &[(Qwen3Asr06B, Recommended), (Qwen3Asr17B, MostAccurate)],
-        "yue" | "ko" => &[
-            (Qwen3Asr06B, Recommended),
-            (WhisperLargeV3Turbo, Vocabulary),
-        ],
-        // FLEURS Japanese test: Granite Speech 5.0 tied Whisper turbo
-        // (5.04% CER against 5.02%) at 2.4 times its speed, without
-        // vocabulary, so it stays unbadged (Hex's run).
-        "ja" => &[(WhisperLargeV3Turbo, Recommended)],
-        "el" => &[
             (CohereTranscribe2, Recommended),
+            (Nemotron35Asr, Fastest),
+            (WhisperLargeV3Turbo, Vocabulary),
+        ],
+        // Qwen3-ASR 1.7B stays the more accurate pick in Mandarin.
+        "zh" => &[
+            (CohereTranscribe2, Recommended),
+            (Qwen3Asr17B, MostAccurate),
+        ],
+        // Parakeet v3 stays one click away where it speaks the language too,
+        // as the fast pick (not in Greek, where it is weak).
+        language
+            if COHERE_LANGUAGES.contains(&language)
+                && PARAKEET_V3_LANGUAGES.contains(&language)
+                && language != "el" =>
+        {
+            &[
+                (CohereTranscribe2, Recommended),
+                (ParakeetV3, Fastest),
+                (WhisperLargeV3Turbo, Vocabulary),
+            ]
+        }
+        language if COHERE_LANGUAGES.contains(&language) => &[
+            (CohereTranscribe2, Recommended),
+            (WhisperLargeV3Turbo, Vocabulary),
+        ],
+        "yue" => &[
+            (Qwen3Asr06B, Recommended),
             (WhisperLargeV3Turbo, Vocabulary),
         ],
         "fi" | "da" => &[(WhisperLargeV3Turbo, Recommended), (ParakeetV3, Fastest)],
         "mt" => &[(ParakeetV3, Recommended)],
-        "ar" => &[
-            (WhisperLargeV3Turbo, Recommended),
-            (CohereTranscribe2, MostAccurate),
-        ],
         "tr" | "ms" | "fil" | "fa" | "mk" => &[(WhisperLargeV3Turbo, Recommended)],
         // FLEURS Hebrew test: 18.45% WER against stock Whisper's 29.69%.
         "he" => &[
@@ -305,11 +312,6 @@ pub(crate) fn choices_for_runtime(language: &str) -> Vec<ModelChoice> {
         "sv" => &[
             (KbWhisperMedium, Recommended),
             (ParakeetV3, Fastest),
-            (WhisperLargeV3Turbo, Vocabulary),
-        ],
-        "vi" => &[
-            (Qwen3Asr06B, Recommended),
-            (CohereTranscribe2, MostAccurate),
             (WhisperLargeV3Turbo, Vocabulary),
         ],
         language if PARAKEET_V3_LANGUAGES.contains(&language) => {
@@ -471,9 +473,7 @@ pub fn max_audio_chunk_samples(architecture: &str, max_audio_ms: i64) -> Option<
 }
 
 pub fn model_path(model: &ModelDefinition) -> Result<PathBuf> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
-        bail!("{} is managed by macOS and has no model path", model.name);
-    };
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
     let managed = models_dir()?.join(artifact.local_name());
     // A catalog model another app downloaded (one already in use, or an
     // exact match the last scan found), used where it is.
@@ -497,18 +497,11 @@ fn in_place(path: &Path) -> bool {
     models_dir().is_ok_and(|directory| !path.starts_with(directory))
 }
 
-pub fn is_installed(model: &ModelDefinition, language: &str) -> bool {
-    #[cfg(not(target_os = "macos"))]
-    let _ = language;
-    match &model.runtime {
-        ModelRuntime::Gguf(artifact) => model_path(model)
-            .and_then(|path| Ok(fs::metadata(path)?.len() == artifact.bytes))
-            .unwrap_or(false),
-        #[cfg(target_os = "macos")]
-        ModelRuntime::AppleSpeech => crate::apple_speech::AppleSpeech::is_ready(language),
-        #[cfg(not(target_os = "macos"))]
-        ModelRuntime::AppleSpeech => false,
-    }
+pub fn is_installed(model: &ModelDefinition) -> bool {
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
+    model_path(model)
+        .and_then(|path| Ok(fs::metadata(path)?.len() == artifact.bytes))
+        .unwrap_or(false)
 }
 
 pub fn is_verified(model: &ModelDefinition) -> bool {
@@ -564,9 +557,6 @@ fn verify_installed_at(path: &Path, model: &ModelDefinition, canceled: &AtomicBo
 pub fn remove_installed(model: &ModelDefinition) -> Result<()> {
     if let TranscriptionModelId::Custom(id) = model.id {
         return super::custom_models::remove(id);
-    }
-    if !model.runtime.is_gguf() {
-        bail!("{} is managed by macOS and cannot be deleted", model.name);
     }
     let path = model_path(model)?;
     // A found file is only forgotten.
@@ -695,9 +685,7 @@ fn lock_downloads(directory: &Path, canceled: &AtomicBool, waiting: impl Fn()) -
 }
 
 fn verification_receipt_matches(path: &Path, model: &ModelDefinition) -> bool {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
-        return false;
-    };
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
     artifact_receipt_matches(path, artifact)
 }
 
@@ -737,9 +725,7 @@ pub fn download_with_stage_progress(
     downloaded_bytes: &AtomicU64,
     stage: &AtomicU8,
 ) -> Result<PathBuf> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
-        bail!("{} is installed and managed by macOS", model.name);
-    };
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
     // An import has nothing to download: Hex checks its own copy. A catalog
     // model another app already downloaded is checked and used where it is.
     let path = if model.id.is_custom() || model_path(model).is_ok_and(|path| in_place(&path)) {
@@ -919,7 +905,7 @@ fn verification_receipt_path(model_path: &Path) -> PathBuf {
 
 /// The best starting selection for a dictation language: its first
 /// recommended runtime model. Unknown languages fall back to English, so an
-/// English system starts with Parakeet Unified English.
+/// English system starts with Cohere Transcribe 2.
 pub fn recommended_selection(language: &str) -> TranscriptionSelection {
     let language = LANGUAGES
         .iter()
@@ -930,7 +916,7 @@ pub fn recommended_selection(language: &str) -> TranscriptionSelection {
         .iter()
         .find(|choice| choice.recommendation == Recommendation::Recommended)
         .or_else(|| choices.first())
-        .map_or(TranscriptionModelId::ParakeetUnifiedEnglish, |choice| {
+        .map_or(TranscriptionModelId::CohereTranscribe2, |choice| {
             choice.model.id
         });
     TranscriptionSelection {
@@ -982,9 +968,7 @@ pub(crate) fn sha256_hex(path: &Path, canceled: Option<&AtomicBool>) -> Result<S
 }
 
 pub(crate) fn write_verification_receipt(path: &Path, model: &ModelDefinition) -> Result<()> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
-        bail!("{} has no artifact verification receipt", model.name);
-    };
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
     write_artifact_receipt(path, artifact)
 }
 
@@ -1016,9 +1000,7 @@ fn verify_file_with_cancel(
     model: &ModelDefinition,
     canceled: &AtomicBool,
 ) -> Result<()> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
-        bail!("{} has no artifact to verify", model.name);
-    };
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
     verify_artifact(path, artifact, &model.name, canceled)
 }
 
@@ -1280,15 +1262,19 @@ mod tests {
     #[test]
     fn recommendations_are_language_specific() {
         let english = choices_for_runtime("en");
-        assert_eq!(
-            english[0].model.id,
-            TranscriptionModelId::ParakeetUnifiedEnglish
-        );
+        assert_eq!(english[0].model.id, TranscriptionModelId::CohereTranscribe2);
         assert_eq!(english[0].recommendation, Recommendation::Recommended);
-        assert_eq!(english[1].model.id, TranscriptionModelId::CohereTranscribe2);
-        assert_eq!(english[1].recommendation, Recommendation::MostAccurate);
+        assert_eq!(english[1].model.id, TranscriptionModelId::Nemotron35Asr);
+        assert_eq!(english[1].recommendation, Recommendation::Fastest);
+        assert!(
+            english[1].model.streams,
+            "the fast pick writes while you talk"
+        );
         let mandarin = choices_for_runtime("zh");
-        assert_eq!(mandarin[0].model.id, TranscriptionModelId::Qwen3Asr06B);
+        assert_eq!(
+            mandarin[0].model.id,
+            TranscriptionModelId::CohereTranscribe2
+        );
         assert_eq!(mandarin[0].recommendation, Recommendation::Recommended);
         assert_eq!(mandarin[1].model.id, TranscriptionModelId::Qwen3Asr17B);
         assert_eq!(mandarin[1].recommendation, Recommendation::MostAccurate);
@@ -1360,7 +1346,6 @@ mod tests {
             &definition(TranscriptionModelId::CohereTranscribe),
             "en"
         ));
-        assert!(benchmark(&definition(TranscriptionModelId::AppleSpeech)).is_none());
         // The catalog's legacy figures stay for the picker without the Lab.
         assert_eq!(
             definition(TranscriptionModelId::Qwen3Asr06B).word_error_rate,
@@ -1376,14 +1361,13 @@ mod tests {
         // .cargo/config.toml). Another quantization needs its type added
         // there, or Vulkan aborts.
         for model in MODELS {
-            if let ModelRuntime::Gguf(artifact) = &model.runtime {
-                assert!(
-                    artifact.filename.ends_with("-Q8_0.gguf")
-                        || artifact.filename == "ggml-model-q5_0.bin",
-                    "{} needs its tensor types in GGML_VULKAN_SHADER_TYPES",
-                    artifact.filename
-                );
-            }
+            let ModelRuntime::Gguf(artifact) = &model.runtime;
+            assert!(
+                artifact.filename.ends_with("-Q8_0.gguf")
+                    || artifact.filename == "ggml-model-q5_0.bin",
+                "{} needs its tensor types in GGML_VULKAN_SHADER_TYPES",
+                artifact.filename
+            );
         }
     }
 
@@ -1397,9 +1381,8 @@ mod tests {
         let mut stored = std::collections::HashMap::new();
         let artifacts = MODELS
             .iter()
-            .filter_map(|model| match &model.runtime {
-                ModelRuntime::Gguf(artifact) => Some(artifact.as_ref()),
-                ModelRuntime::AppleSpeech => None,
+            .map(|model| match &model.runtime {
+                ModelRuntime::Gguf(artifact) => artifact.as_ref(),
             })
             .chain([&SPEECH_DETECTOR_ARTIFACT]);
         for artifact in artifacts {
@@ -1415,9 +1398,7 @@ mod tests {
         let kb = definition(TranscriptionModelId::KbWhisperMedium);
         let nb = definition(TranscriptionModelId::NbWhisperMedium);
         let (kb, nb) = (&kb, &nb);
-        let (ModelRuntime::Gguf(kb), ModelRuntime::Gguf(nb)) = (&kb.runtime, &nb.runtime) else {
-            unreachable!("both Whisper fine-tunes are GGUF models")
-        };
+        let (ModelRuntime::Gguf(kb), ModelRuntime::Gguf(nb)) = (&kb.runtime, &nb.runtime);
         assert_eq!(kb.filename, nb.filename);
         assert_eq!(kb.bytes, nb.bytes);
         assert_eq!(kb.local_name(), "kb-whisper-medium-q5_0.bin");
@@ -1436,9 +1417,8 @@ mod tests {
         .expect("THIRD_PARTY_NOTICES.md is in the repository root");
         let artifacts = MODELS
             .iter()
-            .filter_map(|model| match &model.runtime {
-                ModelRuntime::Gguf(artifact) => Some(artifact.as_ref()),
-                ModelRuntime::AppleSpeech => None,
+            .map(|model| match &model.runtime {
+                ModelRuntime::Gguf(artifact) => artifact.as_ref(),
             })
             .chain([&SPEECH_DETECTOR_ARTIFACT]);
         for artifact in artifacts {
@@ -1457,22 +1437,17 @@ mod tests {
 
     #[test]
     fn only_the_streaming_parakeet_artifacts_are_marked_streaming() {
-        // transcribe.cpp advertises streaming for Parakeet's chunked-attention
-        // (Unified English) and cache-aware (Nemotron 3.5) variants; Whisper,
-        // Qwen3-ASR, Cohere, and the offline TDT checkpoints transcribe whole
-        // clips.
+        // transcribe.cpp advertises streaming for Parakeet's cache-aware
+        // (Nemotron 3.5) variant; Whisper, Qwen3-ASR, Cohere, and the
+        // offline TDT checkpoints transcribe whole clips.
         let streaming = MODELS
             .iter()
             .filter(|model| model.streams)
             .map(|model| match &model.runtime {
                 ModelRuntime::Gguf(artifact) => artifact.variant.to_string(),
-                ModelRuntime::AppleSpeech => panic!("a streaming model has a GGUF artifact"),
             })
             .collect::<Vec<_>>();
-        assert_eq!(
-            streaming,
-            ["unified-en-0.6b", "nemotron-3.5-asr-streaming-0.6b"]
-        );
+        assert_eq!(streaming, ["nemotron-3.5-asr-streaming-0.6b"]);
     }
 
     #[test]
@@ -1501,10 +1476,6 @@ mod tests {
     #[test]
     fn model_ids_have_explicit_stable_wire_names() {
         for (id, name) in [
-            (
-                TranscriptionModelId::ParakeetUnifiedEnglish,
-                "parakeet_unified_en",
-            ),
             (TranscriptionModelId::ParakeetV2, "parakeet_v2"),
             (TranscriptionModelId::ParakeetV3, "parakeet_v3"),
             (TranscriptionModelId::Orukeet, "orukeet"),
@@ -1542,7 +1513,6 @@ mod tests {
             (TranscriptionModelId::GigaAmV3, "gigaam_v3"),
             (TranscriptionModelId::NbWhisperMedium, "nb_whisper_medium"),
             (TranscriptionModelId::KbWhisperMedium, "kb_whisper_medium"),
-            (TranscriptionModelId::AppleSpeech, "apple_speech"),
         ] {
             assert_eq!(id.as_str(), name);
             assert_eq!(name.parse::<TranscriptionModelId>().unwrap(), id);
@@ -1552,27 +1522,14 @@ mod tests {
         // Removed from the catalog for its upstream licence: the wire name is
         // unknown, so a saved choice falls back instead of blocking launch.
         assert!("sense_voice_small".parse::<TranscriptionModelId>().is_err());
-    }
-
-    #[test]
-    fn apple_speech_is_retained_only_for_persisted_selection_migration() {
+        // Parakeet Unified English (NVIDIA Open Model License, not an open
+        // licence) and Apple Speech, a closed recognizer, left the same way.
         assert!(
-            choices_for_runtime("en")
-                .iter()
-                .all(|choice| choice.model.id != TranscriptionModelId::AppleSpeech)
+            "parakeet_unified_en"
+                .parse::<TranscriptionModelId>()
+                .is_err()
         );
-        let apple_speech = definition(TranscriptionModelId::AppleSpeech);
-        assert!(matches!(apple_speech.runtime, ModelRuntime::AppleSpeech));
-        assert!(!apple_speech.available());
-        assert!(
-            validate(&TranscriptionSelection {
-                model: TranscriptionModelId::AppleSpeech,
-                ..TranscriptionSelection::default()
-            })
-            .is_err()
-        );
-        assert_eq!(apple_speech.download_bytes(), None);
-        assert!(model_path(&apple_speech).is_err());
+        assert!("apple_speech".parse::<TranscriptionModelId>().is_err());
     }
 
     #[test]
@@ -1647,58 +1604,60 @@ mod tests {
     fn weak_qwen_and_parakeet_languages_route_to_stronger_shipped_models() {
         use Recommendation::{Fastest, MostAccurate, Recommended, Vocabulary};
         use TranscriptionModelId::{
-            CohereTranscribe2, ParakeetV3, Qwen3Asr06B, WhisperLargeV3Turbo,
+            CohereTranscribe2, ParakeetV3, Qwen3Asr06B, Qwen3Asr17B, WhisperLargeV3Turbo,
         };
-        assert_eq!(
-            routing("el"),
-            [
-                (CohereTranscribe2, Recommended),
-                (WhisperLargeV3Turbo, Vocabulary)
-            ]
-        );
         for language in ["tr", "ms", "fil", "fa", "mk"] {
             assert_eq!(routing(language), [(WhisperLargeV3Turbo, Recommended)]);
         }
-        assert_eq!(
-            routing("ar"),
-            [
-                (WhisperLargeV3Turbo, Recommended),
-                (CohereTranscribe2, MostAccurate)
-            ]
-        );
         for language in ["fi", "da"] {
             assert_eq!(
                 routing(language),
                 [(WhisperLargeV3Turbo, Recommended), (ParakeetV3, Fastest)]
             );
         }
-        assert_eq!(routing("ja"), [(WhisperLargeV3Turbo, Recommended)]);
         assert_eq!(
             routing(AUTO_LANGUAGE),
             [(WhisperLargeV3Turbo, Recommended), (Qwen3Asr06B, Fastest)]
         );
-        for language in ["yue", "ko"] {
-            assert_eq!(
-                routing(language),
-                [
-                    (Qwen3Asr06B, Recommended),
-                    (WhisperLargeV3Turbo, Vocabulary)
-                ]
-            );
-        }
         assert_eq!(
-            routing("vi"),
+            routing("yue"),
             [
                 (Qwen3Asr06B, Recommended),
-                (CohereTranscribe2, MostAccurate),
                 (WhisperLargeV3Turbo, Vocabulary)
             ]
         );
+        assert_eq!(
+            routing("zh"),
+            [
+                (CohereTranscribe2, Recommended),
+                (Qwen3Asr17B, MostAccurate)
+            ]
+        );
         assert_eq!(routing("mt"), [(ParakeetV3, Recommended)]);
-        for language in ["hi", "th", "id", "zh"] {
+        for language in ["hi", "th", "id"] {
             assert_eq!(routing(language)[0], (Qwen3Asr06B, Recommended));
         }
-        assert_eq!(routing("de")[0], (ParakeetV3, Recommended));
+        assert_eq!(routing("cs")[0], (ParakeetV3, Recommended));
+    }
+
+    /// Cohere Transcribe 2, the most accurate open model on the Open ASR
+    /// leaderboard, is the default in every language it speaks; the others
+    /// keep their own recommendation.
+    #[test]
+    fn cohere_transcribe_2_is_recommended_wherever_it_speaks_the_language() {
+        let cohere = definition(TranscriptionModelId::CohereTranscribe2);
+        for (language, _) in LANGUAGES {
+            let recommended = recommended_selection(language).model;
+            assert_eq!(
+                recommended == TranscriptionModelId::CohereTranscribe2,
+                cohere.supports_language(language) && *language != AUTO_LANGUAGE,
+                "{language}"
+            );
+        }
+        assert_eq!(
+            TranscriptionSelection::default().model,
+            TranscriptionModelId::CohereTranscribe2
+        );
     }
 
     #[test]
@@ -1762,12 +1721,12 @@ mod tests {
 
     #[test]
     fn a_model_switch_keeps_a_supported_language_or_falls_back_to_the_model_s_default() {
-        let unified = definition(TranscriptionModelId::ParakeetUnifiedEnglish);
+        let english = definition(TranscriptionModelId::ParakeetV2);
         let whisper = definition(TranscriptionModelId::WhisperLargeV3Turbo);
         let qwen = definition(TranscriptionModelId::Qwen3Asr06B);
         let cohere = definition(TranscriptionModelId::CohereTranscribe);
-        assert_eq!(unified.language_for("ja"), "en");
-        assert_eq!(unified.language_for("auto"), "en");
+        assert_eq!(english.language_for("ja"), "en");
+        assert_eq!(english.language_for("auto"), "en");
         assert_eq!(whisper.language_for("ja"), "ja");
         assert_eq!(whisper.language_for("auto"), "auto");
         assert_eq!(qwen.language_for("auto"), "auto");
@@ -1794,8 +1753,8 @@ mod tests {
 
     #[test]
     fn each_model_offers_exactly_the_languages_it_supports() {
-        let unified = definition(TranscriptionModelId::ParakeetUnifiedEnglish);
-        assert_eq!(unified.language_choices(), ["en"]);
+        let english = definition(TranscriptionModelId::ParakeetV2);
+        assert_eq!(english.language_choices(), ["en"]);
         let whisper = definition(TranscriptionModelId::WhisperLargeV3Turbo);
         assert_eq!(whisper.language_choices().len(), LANGUAGES.len());
         assert_eq!(whisper.language_choices()[0], AUTO_LANGUAGE);
@@ -1959,7 +1918,6 @@ mod tests {
         assert_eq!(
             by(VocabularyUse::Bias),
             [
-                ParakeetUnifiedEnglish,
                 ParakeetV2,
                 ParakeetV3,
                 Orukeet,
@@ -2001,9 +1959,7 @@ mod tests {
 
     #[test]
     fn artifact_verification_names_the_artifact_it_rejects() {
-        let ModelRuntime::Gguf(artifact) = &fixture_model().runtime else {
-            unreachable!("the fixture is a GGUF model");
-        };
+        let ModelRuntime::Gguf(artifact) = &fixture_model().runtime;
         let path = std::env::temp_dir().join(format!(
             "hex-artifact-verification-{}-{}",
             std::process::id(),
@@ -2053,11 +2009,11 @@ mod tests {
         fs::write(&path, b"hello").unwrap();
         // A file at the pinned size is installed, but not ready until Hex
         // has checked it once and written the receipt.
-        assert!(is_installed(&model, "en"));
+        assert!(is_installed(&model));
         assert!(!is_verified(&model));
-        assert!(!is_ready(&model, "en"));
+        assert!(!is_ready(&model));
         write_verification_receipt(&path, &model).unwrap();
-        assert!(is_ready(&model, "en"));
+        assert!(is_ready(&model));
         set_test_models_dir(None);
         fs::remove_dir_all(directory).unwrap();
     }

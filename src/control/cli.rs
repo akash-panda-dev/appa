@@ -719,7 +719,7 @@ fn offline_model(command: ModelCommand) -> u8 {
             let _ = crate::transcription::found_models::scan();
             let selection = selection(model, language)?;
             let model = definition(selection.model);
-            let status = readiness(&model, &selection.language);
+            let status = readiness(&model);
             println!(
                 "{}\t{}\t{}\t{}",
                 if status.installed {

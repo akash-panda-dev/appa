@@ -242,7 +242,7 @@ pub(super) fn missing_model(ui: &Ui) -> Option<crate::desktop::onboarding::Model
     {
         let fallback = crate::transcription::custom_models::fallback();
         let model = transcription_models::definition(fallback.model);
-        if ui.picker.installed(&model, &fallback.language) {
+        if ui.picker.installed(&model) {
             return None;
         }
     }

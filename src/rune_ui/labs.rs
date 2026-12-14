@@ -754,40 +754,6 @@ fn rows(ui: &Ui) -> Vec<Row> {
     // Every OS writes each dictation in the chosen style after its
     // corrections and before its transformations.
     rows.push(row(Feature::DictationStyle, None));
-    // macOS reads the pass through Apple Intelligence: a managed lock keeps
-    // the row it built (off, disabled, saying why), else the card says why.
-    if caps.os == super::platform::Os::Macos {
-        let clean_up = row(Feature::CleanUpWithAppleIntelligence, Some(&SPARKLES));
-        rows.push(match Feature::CleanUpWithAppleIntelligence.managed() {
-            Some(_) => clean_up,
-            None => Row {
-                locked: !ui.platform.notes.is_available() && !clean_up.on,
-                note: super::platform_settings::clean_up_note(ui.platform.notes),
-                ..clean_up
-            },
-        });
-        // The same local model, in the modes that opt in.
-        let neutral = row(Feature::NeutralVoice, Some(&SPARKLES));
-        rows.push(match Feature::NeutralVoice.managed() {
-            Some(_) => neutral,
-            None => Row {
-                locked: !ui.platform.notes.is_available() && !neutral.on,
-                note: super::platform_settings::clean_up_note(ui.platform.notes),
-                ..neutral
-            },
-        });
-        // The same local model again, restructuring a chosen mode's
-        // dictations into a prompt for a coding agent.
-        let prompt = row(Feature::PromptRewrite, Some(&SPARKLES));
-        rows.push(match Feature::PromptRewrite.managed() {
-            Some(_) => prompt,
-            None => Row {
-                locked: !ui.platform.notes.is_available() && !prompt.on,
-                note: super::platform_settings::clean_up_note(ui.platform.notes),
-                ..prompt
-            },
-        });
-    }
     rows.push(row(Feature::HistoryStats, None));
     rows.push(row(Feature::HistoryStatsStrip, None));
     rows.push(row(Feature::KeepRecordings, None));
@@ -1296,7 +1262,7 @@ mod tests {
             assert!(note.contains(*name), "{note:?} names {name}");
         }
         assert_eq!(
-            live_text_note_for(TranscriptionModelId::ParakeetUnifiedEnglish, "en", false),
+            live_text_note_for(TranscriptionModelId::Nemotron35Asr, "en", false),
             None
         );
     }
@@ -1324,8 +1290,8 @@ mod tests {
     /// card says which setting to change.
     #[test]
     fn live_text_says_when_the_cpu_engine_stops_the_words() {
-        let note = live_text_note_for(TranscriptionModelId::ParakeetUnifiedEnglish, "en", true)
-            .expect("a note");
+        let note =
+            live_text_note_for(TranscriptionModelId::Nemotron35Asr, "en", true).expect("a note");
         assert!(note.contains(tr("Speech engine")), "{note:?}");
         assert!(note.to_lowercase().contains("gpu"), "{note:?}");
     }

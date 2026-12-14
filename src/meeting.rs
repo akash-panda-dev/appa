@@ -218,7 +218,7 @@ pub enum MeetingRequest {
     /// Start a manual meeting when idle, or stop the active recording
     /// (Labs › Meeting shortcut).
     Toggle,
-    /// Regenerate Apple Intelligence notes for a completed meeting.
+    /// Regenerate notes for a completed meeting.
     Summarize(String),
     /// Import a local audio file as a meeting (macOS; Labs › Import audio).
     Import(PathBuf),
@@ -262,7 +262,7 @@ pub struct MeetingManifest {
     /// while `title` is the default and no notes title exists.
     #[serde(default)]
     pub provisional_title: Option<String>,
-    /// Apple Intelligence notes generated after final publication.
+    /// Notes generated after final publication.
     #[serde(default)]
     pub notes: Option<MeetingNotes>,
     #[serde(default)]
@@ -479,10 +479,7 @@ pub fn record(
     }
     let (_, transcription_selection) = crate::app_settings::transcription_selection();
     let transcription_model = crate::transcription::models::validate(&transcription_selection)?;
-    if !crate::transcription::models::is_installed(
-        &transcription_model,
-        &transcription_selection.language,
-    ) {
+    if !crate::transcription::models::is_installed(&transcription_model) {
         return Err(eyre!("{} is not installed", transcription_model.name));
     }
     os::ensure_system_audio()?;
@@ -1257,7 +1254,7 @@ fn rename_meeting_with(
 pub fn transcribe_meeting(id: &str) -> Result<MeetingManifest> {
     let (_, selection) = crate::app_settings::transcription_selection();
     let model = crate::transcription::models::validate(&selection)?;
-    if !crate::transcription::models::is_installed(&model, &selection.language) {
+    if !crate::transcription::models::is_installed(&model) {
         return Err(eyre!("{} is not installed", model.name));
     }
     let directory = root()?.join(id);

@@ -137,7 +137,7 @@ fn live_typing_note() -> Option<&'static str> {
 
 /// The feature `name` names, if this OS has it and `reaches` admits it.
 /// Features that left Labs: `hex labs` still knows their names.
-const GRADUATED: [(&str, &str); 40] = [
+const GRADUATED: [(&str, &str); 43] = [
     (
         "meetings",
         "meetings graduated: turn on Meetings in the Meetings pane, or hex settings set meetings.enabled true",
@@ -245,6 +245,18 @@ const GRADUATED: [(&str, &str); 40] = [
     (
         "playground",
         "playground was removed: use `hex app -- --list-scenes` and `--snap` for headless scene renders",
+    ),
+    (
+        "clean-up-apple-intelligence",
+        "clean-up-apple-intelligence was removed: Hex no longer uses Apple Intelligence, a closed model; Clean up what I say runs Hex's open cleanup model",
+    ),
+    (
+        "neutral-voice",
+        "neutral-voice was removed: Hex no longer uses Apple Intelligence, a closed model",
+    ),
+    (
+        "prompt-rewrite",
+        "prompt-rewrite was removed: Hex no longer uses Apple Intelligence, a closed model",
     ),
     (
         "clean-up-what-i-say",

@@ -27,16 +27,14 @@ use super::super::found_choice::{self, ChoiceRow};
 use super::super::paste_access::{self, PasteAccess};
 use super::super::platform::Os;
 use super::super::{Request, Ui, onboarding};
-use super::fixture::{Language, Speech};
+use super::fixture::Language;
 use super::permissions::{FLOAT_OFF, GRANTED_BEAT};
 use super::pill::set_other_label;
 use super::stories::{FRAME, Flow, Onboard, Step, advance_to};
 use crate::desktop::onboarding::{
     Input, ItemStatus, Practice, SetupItem, SetupStatus, Step as TourStep,
 };
-use crate::transcription::models::{
-    self as transcription_models, TranscriptionModelId, TranscriptionSelection,
-};
+use crate::transcription::models::{self as transcription_models, TranscriptionSelection};
 
 /// How often the first run looks at the model on disk and the permissions.
 const CHECK_EVERY: f64 = 0.25;
@@ -299,10 +297,7 @@ fn english_language(selection: &TranscriptionSelection) -> bool {
 }
 
 fn english_selection() -> TranscriptionSelection {
-    TranscriptionSelection {
-        model: TranscriptionModelId::ParakeetUnifiedEnglish,
-        language: "en".into(),
-    }
+    transcription_models::recommended_selection("en")
 }
 
 /// The other selection the language capsule offers: the model recommended
@@ -324,14 +319,12 @@ fn alternate_selection(
 /// Whether the file is on this computer: a found, unverified model has no
 /// download to show, even while Setup still waits for its check.
 fn installed(ui: &Ui, selection: &TranscriptionSelection) -> bool {
-    transcription_models::validate(selection)
-        .is_ok_and(|model| ui.picker.installed(&model, &selection.language))
+    transcription_models::validate(selection).is_ok_and(|model| ui.picker.installed(&model))
 }
 
 /// Whether Setup can move on: the installed file has passed its check.
 fn ready(ui: &Ui, selection: &TranscriptionSelection) -> bool {
-    transcription_models::validate(selection)
-        .is_ok_and(|model| ui.picker.ready(&model, &selection.language))
+    transcription_models::validate(selection).is_ok_and(|model| ui.picker.ready(&model))
 }
 
 /// Opens the first run over the tour, at the tour's step: at launch when
@@ -363,7 +356,6 @@ pub(in crate::rune_ui) fn open(ui: &mut Ui) {
     let granted = granted(status, ui.platform.paste);
 
     let mut s = Onboard::new(Flow::FirstRun);
-    s.speech = Speech::AfterDownload;
     s.toggle = ui.settings.shortcut_mode == crate::dictation::ShortcutMode::Toggle;
     s.wants = wants;
     s.caps = ui.settings.dictation_hotkey.keycaps();
@@ -1015,6 +1007,7 @@ pub(super) fn hint(p: Paint, live: &Live) -> Option<El> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::transcription::models::TranscriptionModelId;
     use std::time::{Duration, Instant};
 
     fn selection(model: TranscriptionModelId, language: &str) -> TranscriptionSelection {
@@ -1053,13 +1046,13 @@ mod tests {
 
         for language in ["fr", "de"] {
             let alternate =
-                alternate_selection(&english, language).expect("a v3-supported alternate");
+                alternate_selection(&english, language).expect("a Cohere-supported alternate");
             assert_eq!(
                 alternate,
                 transcription_models::recommended_selection(language),
                 "{language} gets its own recommendation"
             );
-            assert_eq!(alternate.model, TranscriptionModelId::ParakeetV3);
+            assert_eq!(alternate.model, TranscriptionModelId::CohereTranscribe2);
             assert_eq!(alternate.language, language);
         }
 
@@ -1070,7 +1063,7 @@ mod tests {
             "Japanese gets its own recommendation, not French"
         );
         assert_eq!(japanese.language, "ja");
-        assert_eq!(japanese.model, TranscriptionModelId::WhisperLargeV3Turbo);
+        assert_eq!(japanese.model, TranscriptionModelId::CohereTranscribe2);
 
         assert_eq!(
             alternate_selection(&japanese, "ja"),
