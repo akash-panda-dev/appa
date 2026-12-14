@@ -457,7 +457,6 @@ mod tests {
             "screen-vocabulary",
             "learn-from-corrections",
             "speaker-names",
-            "live-chapters",
             "transcript-edits",
             "meeting-import",
             "failure-notices",
