@@ -360,10 +360,9 @@ impl Entry<'_> {
                 let fields = match e {
                     Listed::Saved(e) => format!("{} {} {}", e.words, e.name(), e.kind.label()),
                     Listed::Annotated(a) => format!(
-                        "{} {} {} annotation",
+                        "{} {} annotation",
                         a.words,
-                        a.app.as_deref().unwrap_or(""),
-                        a.sent_to.as_deref().unwrap_or("")
+                        a.app.as_deref().unwrap_or("")
                     ),
                 };
                 let fields = fields.to_lowercase();
@@ -538,9 +537,6 @@ fn file_detail(ui: &Ui, p: Paint, entry: &Listed) -> El {
     if let Listed::Annotated(annotation) = entry {
         if let Some(app) = &annotation.app {
             facts.push((tr("Application"), app.clone(), None));
-        }
-        if let Some(sent) = &annotation.sent_to {
-            facts.push((tr("Sent to"), sent.clone(), None));
         }
     }
     body = body.child(ld::facts(p, facts));

@@ -12,6 +12,44 @@ use crate::model::ScrawlBundle;
 #[cfg(test)]
 mod tests;
 
+/// Bundle files too big for a light copy (`slim_zip`).
+pub const HEAVY_MEDIA: [&str; 5] = [
+    "recording.mp4",
+    "recording.mov",
+    "audio.wav",
+    "frames-full",
+    "contact-sheet-full.png",
+];
+/// A capture's light zip copy (Labs › Copy a capture as one file) sits inside the
+/// bundle beside its other files: `<bundle folder name>.slim.zip`.
+pub const SLIM_ZIP_SUFFIX: &str = ".slim.zip";
+/// The name that copy is written under, before its rename.
+pub const SLIM_ZIP_TEMP_SUFFIX: &str = ".slim.zip.tmp";
+
+/// Writes `bytes` to `path`, readable by its owner alone (0600) even if it was there before.
+pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut file = private(
+        fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true),
+    )
+    .open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(fs::Permissions::from_mode(0o600))?;
+    }
+    file.write_all(bytes)
+}
+
+/// `options` creating files as 0600.
+pub fn private(options: &mut fs::OpenOptions) -> &mut fs::OpenOptions {
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(options, 0o600);
+    options
+}
+
 pub const EXTENSION: &str = "hexannotation";
 pub const MANIFEST: &str = "annotation.json";
 
@@ -178,13 +216,8 @@ fn and_decode(dir: &Path, name: &str, bytes: &[u8]) -> Result<ScrawlBundle> {
     Ok(bundle)
 }
 
-/// A bundle's folder from a path, a `scrawl.json` in it, a bare bundle ID (looked up in the
-/// host's captures folder) or `latest`.
-pub fn resolve_bundle_dir(path_or_id: &Path) -> Result<PathBuf> {
-    resolve_bundle_dir_in(crate::env::get().dirs.captures.as_deref(), path_or_id)
-}
-
-/// [`resolve_bundle_dir`] with the captures folder given.
+/// A bundle's folder from a path, a `scrawl.json` in it, a bare bundle ID (looked up in
+/// `captures`) or `latest`.
 pub fn resolve_bundle_dir_in(captures: Option<&Path>, path_or_id: &Path) -> Result<PathBuf> {
     if path_or_id == Path::new("latest") {
         return newest_bundle(captures.context("No captures folder")?);
@@ -264,11 +297,7 @@ pub fn plain_path(path: PathBuf) -> PathBuf {
     }
 }
 
-pub fn load_bundle(bundle_dir: &Path) -> Result<(PathBuf, ScrawlBundle)> {
-    load_bundle_in(crate::env::get().dirs.captures.as_deref(), bundle_dir)
-}
-
-/// [`load_bundle`] with the captures folder given.
+/// Reads a bundle found as [`resolve_bundle_dir_in`] finds it.
 pub fn load_bundle_in(
     captures: Option<&Path>,
     bundle_dir: &Path,

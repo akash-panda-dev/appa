@@ -36,8 +36,6 @@ pub struct Annotation {
     /// What was said over it.
     pub words: String,
     pub timed: Vec<CaptureWord>,
-    /// The session it was sent to.
-    pub sent_to: Option<String>,
     /// Its movie, while it's still there.
     pub movie: Option<PathBuf>,
     /// It had a movie that retention has since removed; its words and
@@ -49,14 +47,13 @@ pub struct Annotation {
 }
 
 impl Annotation {
-    /// Whether every word of `words` (lowercased) is in its words, app,
-    /// destination, or kind.
+    /// Whether every word of `words` (lowercased) is in its words, app, or
+    /// kind.
     pub fn matches(&self, words: &[String]) -> bool {
         let haystack = format!(
-            "{} {} {} annotation",
+            "{} {} annotation",
             self.words,
-            self.app.as_deref().unwrap_or(""),
-            self.sent_to.as_deref().unwrap_or("")
+            self.app.as_deref().unwrap_or("")
         )
         .to_lowercase();
         words.iter().all(|word| haystack.contains(word.as_str()))
@@ -105,10 +102,6 @@ pub(crate) fn from_manifest(
                 text: w.text,
             })
             .collect(),
-        sent_to: manifest
-            .destination
-            .map(|destination| destination.title)
-            .filter(|title| !title.is_empty()),
         expired: movie.is_some() && present.is_none(),
         movie: present,
         picture,
@@ -367,7 +360,6 @@ mod tests {
         let older = &listed[1];
         assert_eq!(older.words, "make it blue");
         assert_eq!(older.app.as_deref(), Some("Brave"));
-        assert_eq!(older.sent_to.as_deref(), Some("Hex"));
         assert!(older.expired && older.movie.is_none(), "its movie is gone");
         assert_eq!(
             older.picture,

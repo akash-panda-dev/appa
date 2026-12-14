@@ -183,7 +183,7 @@ fn with_temp_wav<T>(audio: &RecordedAudio, f: impl FnOnce(&Path) -> Result<T>) -
             .unwrap_or_default()
             .as_nanos()
     ));
-    crate::routing::undo::write_private(&path, &wav)?;
+    crate::bundle::write_private(&path, &wav)?;
     let out = f(&path);
     let _ = std::fs::remove_file(&path);
     out

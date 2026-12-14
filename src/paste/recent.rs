@@ -409,7 +409,7 @@ mod tests {
         b_unmarked.transcript.text = "unmarked standalone capture".into();
         scrawl_capture::bundle::publish(&unmarked_legacy, &b_unmarked).unwrap();
 
-        // 2. Fresh `.hexannotation` receipt, destination update, and a full copy with `.hex-annotate-v1`.
+        // 2. Fresh `.hexannotation` receipt and a full copy with `.hex-annotate-v1`.
         let fresh = hex_root.join("fresh.hexannotation");
         fs::create_dir_all(fresh.join("frames")).unwrap();
         rune::render::write_png(&fresh.join("contact-sheet.png"), 4, 4, &[255; 64]).unwrap();
@@ -419,19 +419,6 @@ mod tests {
         b_fresh.transcript.text = "fresh hex annotation".into();
         scrawl_capture::bundle::publish(&fresh, &b_fresh).unwrap();
         captures::mark_ready(&fresh, 25).unwrap();
-        // Routing records a destination after `mark_ready`: receipt must stay valid.
-        scrawl_capture::routing::record_destination(
-            &fresh,
-            &mut b_fresh,
-            scrawl_capture::model::Destination {
-                session: "ses_dest".into(),
-                title: "Dest".into(),
-                via: "chosen".into(),
-                url: None,
-                directory: None,
-            },
-        )
-        .unwrap();
 
         let copied_hex = hex_root.join("copied.hexannotation");
         fs::create_dir_all(&copied_hex).unwrap();

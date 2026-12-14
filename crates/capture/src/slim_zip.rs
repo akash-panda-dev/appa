@@ -17,9 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail, ensure};
 
-use crate::handoff::{
-    HEAVY_MEDIA, MEDIA_PENDING, MEDIA_SENDING, SLIM_ZIP_SUFFIX, SLIM_ZIP_TEMP_SUFFIX,
-};
+use crate::bundle::{HEAVY_MEDIA, SLIM_ZIP_SUFFIX, SLIM_ZIP_TEMP_SUFFIX};
 
 /// The summary the copy rewrites for its new location.
 const SUMMARY: &str = "summary.md";
@@ -164,10 +162,6 @@ fn excluded(name: &str) -> bool {
         || name.starts_with(".annotation.json.")
         || name.starts_with("..deliver.json.")
         || name == crate::recover::PARTIAL_AUDIO
-        || name == MEDIA_PENDING
-        || name == MEDIA_SENDING
-        || name == scrawl_router::delivery::PENDING
-        || name == format!("{}.tmp", scrawl_router::delivery::PENDING)
         || name.ends_with(SLIM_ZIP_SUFFIX)
         || name.ends_with(SLIM_ZIP_TEMP_SUFFIX)
 }
@@ -444,14 +438,6 @@ mod tests {
             fs::write(path.join("recording.mp4"), b"heavy").unwrap();
             fs::write(path.join("contact-sheet-full.png"), b"heavy").unwrap();
             fs::write(path.join("frames-full/frame-000.png"), b"heavy").unwrap();
-            fs::write(path.join(".media-pending"), b"").unwrap();
-            fs::write(path.join(".media-sending"), b"").unwrap();
-            fs::write(path.join(scrawl_router::delivery::PENDING), b"{}").unwrap();
-            fs::write(
-                path.join(format!("{}.tmp", scrawl_router::delivery::PENDING)),
-                b"{}",
-            )
-            .unwrap();
             fs::write(path.join("1234.scrawl.slim.zip"), b"older copy").unwrap();
             fs::write(path.join("1234.scrawl.slim.zip.tmp"), b"partial copy").unwrap();
             path

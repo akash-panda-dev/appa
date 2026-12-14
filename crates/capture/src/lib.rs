@@ -1,9 +1,6 @@
 use dirs as _;
 
-pub use scrawl_router::{
-    AutoSend, OfferRule, Router, RouterConfig, RouterDirs, RuleKind, UndoReport, Undone, bundle,
-    config, delivery, env, model, opencode, router_config_from_scrawl, routing,
-};
+pub use scrawl_router::{bundle, model};
 
 pub mod agent_context;
 pub mod audio;

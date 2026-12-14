@@ -895,7 +895,6 @@ mod tests {
             cursor: Vec::new(),
             autocrop: None,
             clean_frames: None,
-            destination: None,
             no_screen: None,
             extra: Default::default(),
         }

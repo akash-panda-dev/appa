@@ -372,7 +372,7 @@ pub fn finalize_clip_bundle(
         && let Ok(wav_bytes) = audio.wav_bytes_16k()
         && !wav_bytes.is_empty()
     {
-        let _ = crate::routing::undo::write_private(&wav_path, &wav_bytes);
+        let _ = crate::bundle::write_private(&wav_path, &wav_bytes);
     }
     let recorded_audio = settle_streamed_audio(bundle_dir, recorded_audio, &wav_path)?;
     let has_wav = wav_path.exists();
@@ -442,7 +442,6 @@ pub fn finalize_clip_bundle(
         cursor: Vec::new(),
         autocrop: None,
         clean_frames: None,
-        destination: None,
         no_screen: None,
         extra: Default::default(),
     };
@@ -484,7 +483,7 @@ pub fn finalize_capture_bundle_for_config(
     {
         let wav_path = bundle_dir.join("audio.wav");
         let _ = std::fs::create_dir_all(bundle_dir);
-        let _ = crate::routing::undo::write_private(&wav_path, &wav_bytes);
+        let _ = crate::bundle::write_private(&wav_path, &wav_bytes);
     }
     let wav_path = bundle_dir.join("audio.wav");
     let recorded_audio = settle_streamed_audio(bundle_dir, recorded_audio, &wav_path)?;
@@ -664,7 +663,7 @@ fn settle_streamed_audio(
                 anyhow::bail!("the capture's audio is empty");
             }
             std::fs::create_dir_all(bundle_dir)?;
-            crate::routing::undo::write_private(wav_path, &bytes).map_err(anyhow::Error::from)
+            crate::bundle::write_private(wav_path, &bytes).map_err(anyhow::Error::from)
         });
     match written {
         Ok(()) => {
@@ -999,7 +998,6 @@ pub fn build_bundle_from_parts(
         cursor: extras.activity.cursor,
         autocrop,
         clean_frames: None,
-        destination: None,
         no_screen: extras.no_screen,
         extra: Default::default(),
     };
@@ -1020,14 +1018,14 @@ pub fn build_bundle_from_parts(
                 let _ =
                     std::fs::set_permissions(bundle_dir, std::fs::Permissions::from_mode(0o700));
             }
-            crate::routing::undo::write_private(
+            crate::bundle::write_private(
                 &bundle_dir.join(&bundle.contact_sheet),
                 &prep.contact_sheet_webp,
             )?;
             for (rel, bytes) in &prep.frame_pngs {
-                crate::routing::undo::write_private(&bundle_dir.join(rel), bytes)?;
+                crate::bundle::write_private(&bundle_dir.join(rel), bytes)?;
             }
-            crate::routing::undo::write_private(
+            crate::bundle::write_private(
                 &bundle_dir.join("summary.md"),
                 summary.as_bytes(),
             )?;

@@ -3,8 +3,6 @@
 
 /// Longest app-provided name shown in a summary header.
 pub(super) const HEADER_CHARS: usize = 200;
-/// Longest page address shown in a summary header.
-pub(super) const URL_CHARS: usize = 512;
 
 /// An app-provided string on one line, with `[` and `]` escaped so a window title, app name, or
 /// page address can't forge the summary's trusted `[hex-annotate …]` header (or the line under

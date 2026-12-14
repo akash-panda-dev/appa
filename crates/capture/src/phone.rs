@@ -563,7 +563,7 @@ fn build_movie_bundle_with(
                 Some(HostNarration { audio, transcriber }) => {
                     let written = audio.map(|audio| -> Result<_> {
                         let bytes = audio.wav_bytes_16k()?;
-                        crate::routing::undo::write_private(&wav, &bytes)?;
+                        crate::bundle::write_private(&wav, &bytes)?;
                         Ok(audio)
                     });
                     (transcriber, written.transpose())

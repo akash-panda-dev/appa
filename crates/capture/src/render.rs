@@ -104,7 +104,7 @@ pub fn encode_stamped_keyframe_png(
 }
 
 pub fn save_png(frame: &RgbaFrame, path: &Path) -> anyhow::Result<()> {
-    crate::routing::undo::write_private(path, &encode_png(frame)?)?;
+    crate::bundle::write_private(path, &encode_png(frame)?)?;
     Ok(())
 }
 

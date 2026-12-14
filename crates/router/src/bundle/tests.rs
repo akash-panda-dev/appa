@@ -31,10 +31,8 @@ fn hex_annotation_preserves_identity_geometry_times_and_media_without_migrating(
     assert_eq!(reopened.transcript.words[1].t0, 700);
     assert_eq!(reopened.created_at_ms, 1777000000123);
     assert!(!new.join("scrawl.json").exists());
-    assert_eq!(
-        crate::opencode::recorded_destination(&new).as_deref(),
-        Some("example-session")
-    );
+    // A retired field, such as the old send destination, is kept as it was.
+    assert_eq!(reopened.extra["destination"]["session"], "example-session");
     fs::remove_file(new.join("recording.mp4")).unwrap();
     assert_eq!(load_bundle_in(None, &new.join(MANIFEST)).unwrap().1, b);
     assert_eq!(fs::read(original.clone()).unwrap(), LEGACY);
@@ -112,25 +110,13 @@ fn hex_annotation_preserves_unknown_v1_fields_and_clean_frames_across_republish(
     assert_eq!(loaded.clean_frames.as_deref(), Some("frames-clean"));
     assert_eq!(loaded.extra["inkEdits"][0]["dx"], 120);
 
-    crate::routing::record_destination(
-        &dir,
-        &mut loaded,
-        crate::model::Destination {
-            session: "ses_updated".into(),
-            title: "Updated".into(),
-            via: "chosen".into(),
-            url: None,
-            directory: None,
-        },
-    )
-    .unwrap();
+    publish(&dir, &loaded).unwrap();
 
     let raw: serde_json::Value =
         serde_json::from_slice(&fs::read(dir.join(MANIFEST)).unwrap()).unwrap();
     assert_eq!(raw["producer"], "hex-future-1.x");
     assert_eq!(raw["annotation"]["cleanFrames"], "frames-clean");
     assert_eq!(raw["annotation"]["inkEdits"][0]["dx"], 120);
-    assert_eq!(raw["annotation"]["destination"]["session"], "ses_updated");
 
     loaded.clean_frames = Some("../escape".into());
     publish(&dir, &loaded).unwrap();

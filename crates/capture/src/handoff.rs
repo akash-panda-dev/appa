@@ -10,7 +10,37 @@ use serde::Deserialize;
 use crate::model::ScrawlBundle;
 
 pub use scrawl_router::bundle::plain_path;
-pub use scrawl_router::opencode::*;
+
+fn executable(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        path.is_file()
+            && fs::metadata(path).is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    {
+        path.is_file()
+    }
+}
+
+/// `name` on `PATH`. On Windows `name.exe` and `name.cmd` count too.
+pub fn on_path(name: &str) -> Option<PathBuf> {
+    let names: Vec<String> = if cfg!(windows) && Path::new(name).extension().is_none() {
+        vec![
+            format!("{name}.exe"),
+            format!("{name}.cmd"),
+            name.to_owned(),
+        ]
+    } else {
+        vec![name.to_owned()]
+    };
+    std::env::var_os("PATH").and_then(|paths| {
+        std::env::split_paths(&paths)
+            .flat_map(|path| names.iter().map(move |name| path.join(name)))
+            .find(|path| executable(path))
+    })
+}
 
 /// Where captures go: `SCRAWL_CAPTURES_DIR`, else `"capturesDir"` in `EngineConfig`,
 /// else `builtin_captures_dir`. Tests never see the config file.
@@ -294,27 +324,10 @@ fn paste_loaded_bundle_image_and_text(
     paste()
 }
 
-/// The summary a copy or paste hands over. When the host's OpenCode sees the folder at
-/// another path (Windows: `/mnt/<drive>/…` for a service in WSL), the header keeps this
-/// machine's path and the next line names the one an agent there can open.
+/// The summary a copy or paste hands over.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 fn clipboard_summary(bundle: &crate::model::ScrawlBundle, directory: &Path) -> String {
-    let summary = crate::sketch::summary_markdown(bundle, directory);
-    let seen = crate::env::get()
-        .opencode
-        .as_ref()
-        .and_then(|opencode| opencode.directory(directory));
-    with_server_folder(&summary, directory, seen.as_deref())
-}
-
-/// `summary` with `Open the folder at <seen>.` after its header line, unless `seen` is
-/// missing or the same path.
-pub fn with_server_folder(summary: &str, directory: &Path, seen: Option<&str>) -> String {
-    let Some(seen) = seen.filter(|seen| *seen != directory.display().to_string()) else {
-        return summary.to_owned();
-    };
-    let (first, rest) = summary.split_once('\n').unwrap_or((summary, ""));
-    format!("{first}\nOpen the folder at {seen}.\n{rest}")
+    crate::sketch::summary_markdown(bundle, directory)
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
@@ -554,14 +567,6 @@ pub fn parse_scrawl_config(raw: &str) -> EngineConfig {
 
 pub fn engine_config_from_scrawl(raw: &str) -> EngineConfig {
     parse_scrawl_config(raw)
-}
-
-pub fn legacy_agent_config_from(path: &Path) -> (Option<String>, Option<String>) {
-    let Ok(raw) = fs::read_to_string(path) else {
-        return (None, None);
-    };
-    let parsed = scrawl_router::parse_scrawl_config(&raw);
-    (parsed.agent_host, parsed.agent_opencode)
 }
 
 pub fn load_config_from(path: &Path) -> EngineConfig {
@@ -848,22 +853,6 @@ mod tests {
 
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
-
-    #[test]
-    fn copied_summary_names_the_folder_the_server_sees() {
-        let directory = Path::new("/captures/a.hexannotation");
-        let summary = "[hex-annotate 0:09 · App · /captures/a.hexannotation]\n- #1 “hi”\n";
-        assert_eq!(
-            with_server_folder(summary, directory, Some("/mnt/c/captures/a.hexannotation")),
-            "[hex-annotate 0:09 · App · /captures/a.hexannotation]\n\
-             Open the folder at /mnt/c/captures/a.hexannotation.\n- #1 “hi”\n"
-        );
-        assert_eq!(with_server_folder(summary, directory, None), summary);
-        assert_eq!(
-            with_server_folder(summary, directory, Some("/captures/a.hexannotation")),
-            summary
-        );
-    }
 
     struct Fixture(PathBuf);
     impl Fixture {

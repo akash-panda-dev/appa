@@ -257,7 +257,6 @@ impl CapturesPane {
             app: Some("Brave Browser".into()),
             words: "The send button overlaps the counter once the list scrolls.".into(),
             timed: Vec::new(),
-            sent_to: Some("Hex".into()),
             expired: false,
             picture: None,
         };
