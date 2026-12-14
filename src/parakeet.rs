@@ -288,9 +288,7 @@ impl DictationWorker {
         let (_, selection) = crate::app_settings::transcription_selection();
         // Labs › Free memory when idle parks a GGUF model at launch too:
         // the first dictation reloads it, so memory stays free until then.
-        // Apple Speech holds no model of Hex's and stays loaded.
-        let parked = crate::labs::unload_idle().is_some()
-            && validate(&selection).is_ok_and(|definition| definition.runtime.is_gguf());
+        let parked = crate::labs::unload_idle().is_some() && validate(&selection).is_ok();
         let engine = if parked {
             TranscriptionEngine::start_parked(selection)
         } else {
@@ -472,15 +470,9 @@ impl DictationWorker {
         let screen_terms = context.screen_terms.clone();
         let uses_terms = crate::dictation::vocabulary::uses_terms_for(selection.model);
         let streams_terms = crate::dictation::vocabulary::streams_terms_for(selection.model);
-        let mut stream = clip
+        let stream = clip
             .take_stream()
             .filter(|stream| stream.reusable_for(&screen_terms, uses_terms, streams_terms));
-        if let Some(stream) = &mut stream {
-            stream.set_punctuates_downstream(crate::dictation::cleanup::will_punctuate(
-                target.processes(),
-                &language,
-            ));
-        }
         // Pause chunks decoded during the hold heard the terms the window
         // read had found by then: they stand in for the clip's start when
         // those are this capture's terms.
@@ -1191,7 +1183,7 @@ impl Parakeet {
 
     pub fn load_selection(selection: &TranscriptionSelection) -> Result<Self> {
         let definition = validate(selection)?;
-        if !crate::transcription::models::is_installed(&definition, &selection.language) {
+        if !crate::transcription::models::is_installed(&definition) {
             return Err(eyre!("{} is not installed", definition.name));
         }
         let path = model_path(&definition)?;
@@ -1946,7 +1938,7 @@ mod tests {
     /// blocks, the last 200 ms held back as the release tail) and compares
     /// the stream's release latency and text with whole-clip transcription.
     #[test]
-    #[ignore = "requires HEX_STREAM_MODEL (Unified English GGUF) and HEX_STREAM_WAVS (comma-separated)"]
+    #[ignore = "requires HEX_STREAM_MODEL (a streaming GGUF such as Nemotron 3.5 ASR) and HEX_STREAM_WAVS (comma-separated)"]
     fn metal_stream_tracks_offline_transcription() {
         use crate::transcription::engine::{Offline, Source, TranscriptionEngine};
         use crate::transcription::{Transcriber, WarmTranscriber};
@@ -1962,12 +1954,6 @@ mod tests {
             Box::new(model),
         )))
         .unwrap();
-        // `HEX_STREAM_LIVE_TEXT=0` checks that a dictation without live text
-        // opens no Unified English stream and decodes the whole clip once.
-        if std::env::var("HEX_STREAM_LIVE_TEXT").is_ok_and(|value| value == "0") {
-            assert!(engine.begin().is_none(), "no stream without live text");
-            return;
-        }
         let engine = engine.with_live_text();
         let speed = std::env::var("HEX_STREAM_SPEED")
             .ok()
@@ -2127,7 +2113,7 @@ mod tests {
     /// post-release latency, verifies exact parity against synchronous pause-split
     /// offline decoding, and confirms short clips stay on the untouched offline path.
     #[test]
-    #[ignore = "requires HEX_STREAM_MODEL pointing to parakeet-unified-en-0.6b-Q8_0.gguf"]
+    #[ignore = "requires HEX_STREAM_MODEL pointing to cohere-transcribe-2.0-Q8_0.gguf"]
     fn pause_chunks_cut_long_dictation_release_latency() {
         use crate::transcription::engine::{Offline, Source, TranscriptionEngine};
         use crate::transcription::pause_segmenter::PauseSegmenter;
@@ -2255,7 +2241,7 @@ mod tests {
         for _ in 0..3 {
             assert!(
                 engine.begin().is_none(),
-                "Unified English skips live stream"
+                "a whole-clip model opens no live stream"
             );
             let mut chunks = engine.begin_pause_chunks().expect("pause chunks enabled");
             let held = long_clip.len().saturating_sub(3_200);

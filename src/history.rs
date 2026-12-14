@@ -243,7 +243,7 @@ pub struct HistoryDraft {
 }
 
 /// The name of the speech model dictation runs: the one the engine holds,
-/// else the saved one (Apple Speech, which the engine never holds).
+/// else the saved one.
 pub fn dictation_model() -> Option<String> {
     let selection = crate::transcription::engine::TranscriptionEngine::shared()
         .and_then(|engine| engine.held_selection())

@@ -22,7 +22,5 @@
   <string>15.0</string>
   <key>LSUIElement</key>
   <true/>
-  <key>NSSpeechRecognitionUsageDescription</key>
-  <string>HEX Service uses on-device Apple Speech when you select it as your transcription model.</string>
 </dict>
 </plist>

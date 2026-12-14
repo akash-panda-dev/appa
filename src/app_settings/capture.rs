@@ -15,7 +15,6 @@ pub struct CaptureSettings {
     /// Optional shortcut for Labs › Annotate last 15 seconds (macOS 27+): press
     /// to export the last 15 s, or hold to narrate over it.
     pub replay_hotkey: Option<HotkeyBinding>,
-    pub transcriber: CaptureTranscriber,
     /// Where new captures go; `None` is Hex's own annotations folder.
     pub folder: Option<PathBuf>,
     /// Days a capture keeps its video, audio, and full-size frames; `None`
@@ -39,7 +38,6 @@ impl Default for CaptureSettings {
             enabled: true,
             hotkey: HotkeyBinding::capture_default(),
             replay_hotkey: None,
-            transcriber: CaptureTranscriber::default(),
             folder: None,
             media_days: week.media_days,
             bundle_days: week.bundle_days,
@@ -163,23 +161,6 @@ impl CaptureSettings {
         self.media_days = policy.media_days;
         self.bundle_days = policy.bundle_days;
     }
-}
-
-/// What turns a capture's narration into words.
-#[cfg(hex_capture)]
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CaptureTranscriber {
-    /// The dictation model Hex already has loaded, with word times.
-    #[default]
-    Parakeet,
-    /// Apple's speech recognizer, as Scrawl uses by default.
-    Apple,
-}
-
-#[cfg(hex_capture)]
-impl CaptureTranscriber {
-    pub const ALL: [Self; 2] = [Self::Parakeet, Self::Apple];
 }
 
 /// The saved capture settings (`cfg(hex_capture)` builds).

@@ -429,8 +429,6 @@ pub struct AppSettings {
     pub text_replacements: Vec<TextReplacement>,
 }
 
-/// Moves English dictation to the streaming English model once.
-const STREAMING_ENGLISH_MIGRATION: &str = "streaming-english-model";
 /// Annotate became a default feature: on for everyone once.
 #[cfg(hex_capture)]
 const ANNOTATE_DEFAULT_MIGRATION: &str = "annotate-on-by-default";
@@ -442,7 +440,6 @@ const ANNOTATE_DEFAULT_MIGRATION: &str = "annotate-on-by-default";
 const ANOMALY_IDENTITY_MIGRATION: &str = "anomaly-hex-identity";
 #[cfg(hex_capture)]
 const MIGRATIONS: &[&str] = &[
-    STREAMING_ENGLISH_MIGRATION,
     ANNOTATE_DEFAULT_MIGRATION,
     ANOMALY_IDENTITY_MIGRATION,
     MEETING_RETENTION_DEFAULT_MIGRATION,
@@ -452,7 +449,6 @@ const MIGRATIONS: &[&str] = &[
 ];
 #[cfg(not(hex_capture))]
 const MIGRATIONS: &[&str] = &[
-    STREAMING_ENGLISH_MIGRATION,
     ANOMALY_IDENTITY_MIGRATION,
     MEETING_RETENTION_DEFAULT_MIGRATION,
     MEETING_SUMMARIES_MIGRATION,
@@ -571,7 +567,7 @@ pub struct KeyboardModelChoice {
 }
 
 impl KeyboardModelChoice {
-    /// The picker's downloadable models only; Apple Speech is never mapped.
+    /// The picker's downloadable models only.
     pub fn validate(&self) -> Result<()> {
         let selection = TranscriptionSelection {
             model: self.model,
@@ -582,13 +578,7 @@ impl KeyboardModelChoice {
         if self.model.is_labs_gated() {
             return crate::transcription::models::validate_saved(&selection);
         }
-        let model = crate::transcription::models::validate(&selection)?;
-        match model.runtime {
-            crate::transcription::models::ModelRuntime::Gguf(_) => Ok(()),
-            crate::transcription::models::ModelRuntime::AppleSpeech => {
-                Err(eyre!("{} can't be switched to by input source", model.name))
-            }
-        }
+        crate::transcription::models::validate(&selection).map(|_| ())
     }
 }
 
@@ -706,8 +696,8 @@ impl AppSettings {
     }
 
     /// Reads Scrawl's settings into `capture`, never writing Scrawl's
-    /// files: `engine` is `~/.config/scrawl/config.json` (transcriber,
-    /// captures folder, retention) and `app` is the app's shortcut file.
+    /// files: `engine` is `~/.config/scrawl/config.json` (captures
+    /// folder, retention) and `app` is the app's shortcut file.
     /// Missing or unreadable values keep Hex's defaults.
     #[cfg(hex_capture)]
     fn import_scrawl_settings(&mut self, engine: Option<&[u8]>, app: Option<&[u8]>) {
@@ -716,13 +706,6 @@ impl AppSettings {
                 .ok()
                 .filter(serde_json::Value::is_object)
         }) {
-            if config
-                .get("transcriber")
-                .and_then(serde_json::Value::as_str)
-                == Some("apple")
-            {
-                self.capture.transcriber = CaptureTranscriber::Apple;
-            }
             let home = crate::app_paths::home_dir();
             if let Some(folder) = config
                 .get("capturesDir")
@@ -1011,19 +994,6 @@ impl AppSettings {
     /// Applies each one-time change this file has not seen, then records it
     /// so a later choice, such as switching back, sticks.
     fn apply_one_time_migrations(&mut self) {
-        self.apply_one_time_migrations_with(|model| {
-            crate::transcription::models::is_installed(model, "en")
-        });
-    }
-
-    fn apply_one_time_migrations_with(
-        &mut self,
-        installed: impl Fn(&crate::transcription::models::ModelDefinition) -> bool,
-    ) {
-        if !self.has_migration(STREAMING_ENGLISH_MIGRATION) {
-            self.switch_english_to_streaming_model(installed);
-            self.migrations.push(STREAMING_ENGLISH_MIGRATION.into());
-        }
         if !self.has_migration(MEETING_RETENTION_DEFAULT_MIGRATION) {
             if self.meetings.retention == Some(MeetingRetention::Forever) {
                 self.meetings.retention = None;
@@ -1096,53 +1066,6 @@ impl AppSettings {
             *self = self.update_at(&candidate, path, crate::policy::Policy::current())?;
         }
         Ok(())
-    }
-
-    /// English dictation moves to Parakeet Unified English, which streams
-    /// while the shortcut is held. The previous model stays downloaded and
-    /// in the recent models, one click away. Other languages and Auto keep
-    /// their model because Parakeet Unified is English-only. Only an installed
-    /// model is switched to, so an upgrade never leaves dictation waiting on a
-    /// download.
-    fn switch_english_to_streaming_model(
-        &mut self,
-        installed: impl Fn(&crate::transcription::models::ModelDefinition) -> bool,
-    ) {
-        if self.transcription.language != "en"
-            || self.transcription.model == TranscriptionModelId::ParakeetUnifiedEnglish
-        {
-            return;
-        }
-        let model =
-            crate::transcription::models::definition(TranscriptionModelId::ParakeetUnifiedEnglish);
-        if !installed(&model) {
-            return;
-        }
-        let selection = TranscriptionSelection {
-            model: model.id,
-            language: "en".into(),
-        };
-        if crate::transcription::models::validate(&selection).is_err() {
-            return;
-        }
-        tracing::info!(
-            from = self.transcription.model.as_str(),
-            "switched English dictation to the streaming English model"
-        );
-        self.remember_transcription(selection);
-    }
-
-    fn migrate_disabled_transcription_model(&mut self) {
-        if self.transcription.model.is_labs_gated()
-            || crate::transcription::models::definition(self.transcription.model).available()
-        {
-            return;
-        }
-        tracing::warn!(
-            model = self.transcription.model.as_str(),
-            "replaced a disabled transcription model"
-        );
-        self.transcription = TranscriptionSelection::default();
     }
 
     pub fn runtime_hotkeys(&self) -> RuntimeHotkeys {
@@ -1578,14 +1501,14 @@ mod tests {
     #[test]
     fn annotate_turns_on_once_for_older_settings() {
         let mut settings = AppSettings {
-            migrations: vec![STREAMING_ENGLISH_MIGRATION.into()],
+            migrations: Vec::new(),
             ..AppSettings::default()
         };
         settings.capture.enabled = false;
-        settings.apply_one_time_migrations_with(|_| true);
+        settings.apply_one_time_migrations();
         assert!(settings.capture.enabled);
         settings.capture.enabled = false;
-        settings.apply_one_time_migrations_with(|_| true);
+        settings.apply_one_time_migrations();
         assert!(!settings.capture.enabled, "only once");
     }
 
@@ -1596,7 +1519,7 @@ mod tests {
         let migrated = |meetings: &str| {
             let mut settings: AppSettings =
                 serde_json::from_str(&format!(r#"{{"meetings":{meetings}}}"#)).unwrap();
-            settings.apply_one_time_migrations_with(|_| true);
+            settings.apply_one_time_migrations();
             assert!(settings.has_migration(MEETING_SUMMARIES_MIGRATION));
             let written = serde_json::to_value(&settings).unwrap();
             assert!(written["meetings"].get("summarize_with_opencode").is_none());
@@ -1643,7 +1566,7 @@ mod tests {
             r#"{"meetings":{"summaries":"off","summarize_with_opencode":true},"migrations":["meeting-summaries-choice"]}"#,
         )
         .unwrap();
-        settings.apply_one_time_migrations_with(|_| true);
+        settings.apply_one_time_migrations();
         assert_eq!(settings.meetings.summaries, Off);
         assert!(AppSettings::default().has_migration(MEETING_SUMMARIES_MIGRATION));
         // A saved On this Mac (Apple Intelligence, now removed) reads as Off.
@@ -1660,7 +1583,7 @@ mod tests {
     fn retired_meeting_labs_become_meeting_settings_once() {
         let migrated = |json: &str| {
             let mut settings: AppSettings = serde_json::from_str(json).unwrap();
-            settings.apply_one_time_migrations_with(|_| true);
+            settings.apply_one_time_migrations();
             assert!(settings.has_migration(MEETING_LABS_SETTINGS_MIGRATION));
             let written = serde_json::to_value(&settings).unwrap();
             for retired in [
@@ -1694,7 +1617,7 @@ mod tests {
             r#"{"labs":{"stop_when_call_ends":true},"meetings":{"audio_retention":"day"},"migrations":["meeting-labs-settings"]}"#,
         )
         .unwrap();
-        settings.apply_one_time_migrations_with(|_| true);
+        settings.apply_one_time_migrations();
         assert!(!settings.meetings.stop_when_call_ends);
         assert_eq!(
             settings.meetings.audio_retention,
@@ -1709,7 +1632,7 @@ mod tests {
     fn retired_yearly_stats_becomes_dictation_stats_once() {
         let migrated = |json: &str| {
             let mut settings: AppSettings = serde_json::from_str(json).unwrap();
-            settings.apply_one_time_migrations_with(|_| true);
+            settings.apply_one_time_migrations();
             assert!(settings.has_migration(labs::YEARLY_STATS_MERGE_MIGRATION));
             let written = serde_json::to_value(&settings).unwrap();
             assert!(
@@ -1728,7 +1651,7 @@ mod tests {
             r#"{"labs":{"history_stats":false,"yearly_stats":true},"migrations":["yearly-stats-merge"]}"#,
         )
         .unwrap();
-        settings.apply_one_time_migrations_with(|_| true);
+        settings.apply_one_time_migrations();
         assert!(!settings.labs.history_stats);
         assert!(settings.labs.yearly_stats.is_none());
         assert!(AppSettings::default().has_migration(labs::YEARLY_STATS_MERGE_MIGRATION));
@@ -1770,7 +1693,7 @@ mod tests {
         settings.keyboard_model_switching.mappings.insert(
             "Japanese".into(),
             KeyboardModelChoice {
-                model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                model: TranscriptionModelId::ParakeetV2,
                 language: "ja".into(),
             },
         );
@@ -1828,7 +1751,7 @@ mod tests {
             DictationMode {
                 name: "Japanese".into(),
                 speech: Some(KeyboardModelChoice {
-                    model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                    model: TranscriptionModelId::ParakeetV2,
                     language: "ja".into(),
                 }),
                 ..DictationMode::default()
@@ -2469,101 +2392,6 @@ mod tests {
         );
     }
 
-    fn english(model: TranscriptionModelId) -> String {
-        format!(
-            r#"{{"transcription":{{"model":"{}","language":"en"}}}}"#,
-            model.as_str()
-        )
-    }
-
-    #[test]
-    fn english_dictation_switches_to_the_installed_streaming_model_once() {
-        let mut settings: AppSettings =
-            serde_json::from_str(&english(TranscriptionModelId::ParakeetV3)).unwrap();
-        settings.apply_one_time_migrations_with(|_| true);
-        assert_eq!(
-            settings.transcription.model,
-            TranscriptionModelId::ParakeetUnifiedEnglish
-        );
-        assert!(settings.has_migration(STREAMING_ENGLISH_MIGRATION));
-        assert!(
-            settings
-                .transcription_recents
-                .iter()
-                .any(|recent| recent.model == TranscriptionModelId::ParakeetV3),
-            "the previous model stays one click away"
-        );
-
-        // Switching back after the migration sticks.
-        let dir = TestSettingsDir::new("streaming-english");
-        let mut chosen = settings.clone();
-        chosen.transcription.model = TranscriptionModelId::ParakeetV3;
-        chosen.write_to(&dir.path).unwrap();
-        let reloaded = AppSettings::load_from(&dir.path).unwrap();
-        assert_eq!(
-            reloaded.transcription.model,
-            TranscriptionModelId::ParakeetV3
-        );
-    }
-
-    #[test]
-    fn english_dictation_keeps_its_model_when_the_streaming_model_is_missing() {
-        let mut settings: AppSettings =
-            serde_json::from_str(&english(TranscriptionModelId::ParakeetV3)).unwrap();
-        settings.apply_one_time_migrations_with(|_| false);
-        assert_eq!(
-            settings.transcription.model,
-            TranscriptionModelId::ParakeetV3
-        );
-        assert!(
-            settings.has_migration(STREAMING_ENGLISH_MIGRATION),
-            "a later download never switches the model behind the user's back"
-        );
-    }
-
-    #[test]
-    fn other_languages_and_auto_keep_their_model() {
-        for language in ["de", "auto"] {
-            let model = crate::transcription::models::choices_for_runtime(language)
-                .iter()
-                .map(|choice| choice.model.id)
-                .find(|model| *model != TranscriptionModelId::ParakeetUnifiedEnglish)
-                .expect("a model for the language");
-            let dir = TestSettingsDir::new("streaming-other");
-            fs::write(
-                &dir.path,
-                format!(
-                    r#"{{"transcription":{{"model":"{}","language":"{language}"}}}}"#,
-                    model.as_str()
-                ),
-            )
-            .unwrap();
-            let settings = AppSettings::load_from(&dir.path).unwrap();
-            assert_eq!(settings.transcription.model, model);
-            assert_eq!(settings.transcription.language, language);
-            assert!(settings.has_migration(STREAMING_ENGLISH_MIGRATION));
-        }
-    }
-
-    #[test]
-    fn new_settings_need_no_one_time_migration() {
-        assert!(AppSettings::default().has_migration(STREAMING_ENGLISH_MIGRATION));
-        let dir = TestSettingsDir::new("streaming-new");
-        let settings = AppSettings {
-            transcription: TranscriptionSelection {
-                model: TranscriptionModelId::ParakeetV3,
-                language: "en".into(),
-            },
-            ..AppSettings::default()
-        };
-        settings.write_to(&dir.path).unwrap();
-        let reloaded = AppSettings::load_from(&dir.path).unwrap();
-        assert_eq!(
-            reloaded.transcription.model,
-            TranscriptionModelId::ParakeetV3
-        );
-    }
-
     #[test]
     fn vocabulary_round_trips_and_stays_out_of_files_without_one() {
         // A file from before the vocabulary loads with an empty one and is
@@ -3101,16 +2929,6 @@ mod tests {
         assert!(encoded.contains(r#""language":"auto""#));
         assert_eq!(decoded.transcription, settings.transcription);
         assert!(crate::transcription::models::validate(&decoded.transcription).is_ok());
-    }
-
-    #[test]
-    fn disabled_apple_speech_selection_migrates_to_the_default_model() {
-        let mut settings: AppSettings =
-            serde_json::from_str(r#"{"transcription":{"model":"apple_speech","language":"de"}}"#)
-                .unwrap();
-
-        settings.migrate_disabled_transcription_model();
-        assert_eq!(settings.transcription, TranscriptionSelection::default());
     }
 
     #[test]

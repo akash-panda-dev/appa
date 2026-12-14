@@ -199,9 +199,7 @@ each chunk's offset added once, from its sample position in the clip, so
 chunks that held no speech shift nothing. An end that padding (the minimum
 clip duration, or a model's trailing silence) pushed past the decoded audio
 is clamped to `durationMs`. A GGUF model answers a clip with no speech with
-`200`, an empty `transcript`, and empty `segments` and `words`; Apple Speech
-reports no speech instead, as `500 transcription-failed`, whether or not
-timings were asked for.
+`200`, an empty `transcript`, and empty `segments` and `words`.
 
 The times are the model's own: nothing estimates them from text length or
 chunk boundaries, and a word request is never answered with segments. When
@@ -209,7 +207,7 @@ the selected model or backend cannot produce the requested level the answer
 is `422 unsupported-timestamps`, after the model is resolved and before
 inference. A GGUF model's own `capabilities.max_timestamp_kind` metadata
 decides, so a model that advertises only segments answers `segment` and
-refuses `word`; Apple Speech gives segments only. The decision is the same on
+refuses `word`. The decision is the same on
 both inference paths: the running app's shared dictation engine when it holds
 the requested model, and the service's own copy otherwise. `none` adds no
 field, and the response is byte-for-byte what it was before. With
@@ -271,7 +269,6 @@ transcripts is on.
 
 ```typescript
 export type ModelId =
-  | "parakeet_unified_en"
   | "parakeet_v2"
   | "parakeet_v3"
   | "orukeet"
@@ -283,6 +280,8 @@ export type ModelId =
   | "ivrit_whisper_large_v3_turbo"
   | "sense_voice_small"
   | "cohere_transcribe"
+  | "cohere_transcribe_2"
+  | "cohere_transcribe_2_nano"
   | "underdog_bark_3_pro"
   | "underdog_bark_3_clean"
   | "parakeet_ultra"
@@ -291,7 +290,6 @@ export type ModelId =
   | "nb_whisper_medium"
   | "kb_whisper_medium"
   | "granite_speech_5"
-  | "apple_speech"
   // An imported or found model, listed while it is ready.
   | `custom-${string}`;
 
@@ -316,9 +314,6 @@ export type ModelProgress =
 ```
 
 `ModelId` is the SDK's closed set of identifiers, not an availability guarantee.
-The native catalog currently excludes `apple_speech`, and preparation and
-transcription reject it. The retained Apple Speech implementation and
-system-managed metadata do not make it a supported service model.
 
 For the available GGUF models, preparation means download if needed, checksum
 verification (or reuse of a matching verification receipt), strict-Metal load, and
@@ -350,7 +345,7 @@ import { create } from "@kitlangton/hex"
 
 const transcriber = await create({
   command: ["/path/to/hex-service", "service", "--embedded"],
-  model: "parakeet_unified_en",
+  model: "cohere_transcribe_2",
   language: "en",
   onProgress,
 })
@@ -382,12 +377,12 @@ protocol and lifecycle guarantees rather than a second copy of those interfaces.
 The common host flow is explicit about preparation:
 
 ```typescript
-await client.models.prepare("parakeet_unified_en", { onProgress });
+await client.models.prepare("cohere_transcribe_2", { onProgress });
 
 // The host records, meters, and encodes the clip.
 const result = await client.transcribe({
   audio: { data: wav, contentType: "audio/wav" },
-  model: "parakeet_unified_en",
+  model: "cohere_transcribe_2",
   signal,
 });
 

@@ -214,7 +214,7 @@ fn the_language_capsule_switches_only_between_different_languages() {
     };
 
     // An English system has no other language to offer.
-    let mut rt = setup(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+    let mut rt = setup(TranscriptionModelId::CohereTranscribe2, "en");
     let before = sent(&rt).len();
     tap(&mut rt, "language-capsule");
     assert_eq!(sent(&rt).len(), before, "nothing downloads");
@@ -240,7 +240,7 @@ fn the_language_capsule_switches_only_between_different_languages() {
         sent(&rt),
         [
             Request::ChooseModel { model: TranscriptionModelId::ParakeetV3, language: started },
-            Request::ChooseModel { model: TranscriptionModelId::ParakeetUnifiedEnglish, language },
+            Request::ChooseModel { model: TranscriptionModelId::CohereTranscribe2, language },
         ] if started == "fr" && language == "en"
     ));
     tap(&mut rt, "language-capsule");
@@ -309,10 +309,9 @@ fn onboarding_walkthrough() {
     ui.settings = settings;
     let installed = |ui: &Ui| {
         let selection = &ui.settings.transcription;
-        crate::transcription::models::is_installed(
-            &crate::transcription::models::definition(selection.model),
-            &selection.language,
-        )
+        crate::transcription::models::is_installed(&crate::transcription::models::definition(
+            selection.model,
+        ))
     };
     assert!(!installed(&ui), "no model is installed yet");
     ui.picker.installed = Some(Vec::new());

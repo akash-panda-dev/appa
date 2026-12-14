@@ -108,7 +108,7 @@ entry, or turn off activity sharing there. Hex works the same either way.
 
 ## Streaming Dictation
 
-With Parakeet Unified English on a GPU, Hex streams audio into the model while
+With a streaming model (Nemotron 3.5 ASR) on a GPU, Hex streams audio into the model while
 the shortcut is held, so release only decodes the last one to two seconds. The
 same engine streams on macOS (Metal) and Linux (Vulkan). Each dictation logs
 `source=stream` or `source=fallback` in `logs\process.log`; a stream that fails,
@@ -391,7 +391,7 @@ current-user startup registry, UI Automation, and Windows capture APIs.
 | Activity pane with the live session and recent dictations | Implemented in developer builds; the shared read-only pane (phases and timing; the event log keeps no dictated text) |
 | Developer Meetings and live drafts | Missing |
 | Local transcription API and public TypeScript SDK host lifecycle on Windows | Missing; see Local Transcription Service |
-| Streaming finish with whole-clip fallback | Implemented on GPU devices with Parakeet Unified English |
+| Streaming finish with whole-clip fallback | Implemented on GPU devices with Nemotron 3.5 ASR |
 
 Settings live in `%APPDATA%\hex\settings.json`, the same file macOS and
 Linux use.

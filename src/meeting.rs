@@ -484,10 +484,7 @@ pub fn record(
     }
     let (_, transcription_selection) = crate::app_settings::transcription_selection();
     let transcription_model = crate::transcription::models::validate(&transcription_selection)?;
-    if !crate::transcription::models::is_installed(
-        &transcription_model,
-        &transcription_selection.language,
-    ) {
+    if !crate::transcription::models::is_installed(&transcription_model) {
         return Err(eyre!("{} is not installed", transcription_model.name));
     }
     os::ensure_system_audio()?;
@@ -1262,7 +1259,7 @@ fn rename_meeting_with(
 pub fn transcribe_meeting(id: &str) -> Result<MeetingManifest> {
     let (_, selection) = crate::app_settings::transcription_selection();
     let model = crate::transcription::models::validate(&selection)?;
-    if !crate::transcription::models::is_installed(&model, &selection.language) {
+    if !crate::transcription::models::is_installed(&model) {
         return Err(eyre!("{} is not installed", model.name));
     }
     let directory = root()?.join(id);

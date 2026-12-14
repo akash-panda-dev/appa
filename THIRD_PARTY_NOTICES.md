@@ -161,17 +161,6 @@ Notice supplied with the files:
 
 The weights are provided as-is, without warranties, as the licence states.
 
-## Parakeet Unified English
-
-NVIDIA's Parakeet Unified English 0.6B (`nvidia/parakeet-unified-en-0.6b`), the
-default English model, converted to GGUF and quantized by handy-computer.
-NVIDIA Open Model License. Hex downloads
-`parakeet-unified-en-0.6b-Q8_0.gguf` from
-https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/tree/7e948f21b7bdbac698d3318db9d350f1096f3b6c
-and does not ship the weights.
-
-License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-
 ## Parakeet v2 and v3
 
 NVIDIA's Parakeet TDT 0.6B v2 and v3 (`nvidia/parakeet-tdt-0.6b-v2` and
@@ -437,6 +426,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 Upstream: https://chromium.googlesource.com/webm/libwebp
+
+## Inter and IBM Plex Mono
+
+Hex's interface text is set in Inter (Copyright (c) 2016 The Inter Project
+Authors, https://github.com/rsms/inter) and IBM Plex Mono (Copyright (c) 2017
+IBM Corp., with Reserved Font Name "Plex"), compiled in from Rune's OpenCode
+theme (`rune_theme_opencode::FONTS`). Both are licensed under the SIL Open Font
+License, Version 1.1; the full licence texts ship beside the fonts in that
+crate (`themes/opencode/assets/fonts/`).
+
+License: https://openfontlicense.org/open-font-license-official-text/
 
 ## Wayland Input Method Protocol
 

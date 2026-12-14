@@ -15,10 +15,10 @@ use super::artifacts::{
     FLUID_SPEECH_PRO_ARTIFACT, GIGAAM_V3_E2E_RNNT_ARTIFACT, GRANITE_SPEECH_5_ARTIFACT,
     GRANITE_SPEECH_5_LANGUAGES, IVRIT_WHISPER_ARTIFACT, KB_WHISPER_MEDIUM_ARTIFACT,
     NB_WHISPER_MEDIUM_ARTIFACT, NEMOTRON_3_5_ASR_ARTIFACT, NEMOTRON_3_5_LANGUAGES,
-    NEMOTRON_3_5_LOCALES, ORUKEET_ARTIFACT, PARAKEET_ULTRA_ARTIFACT,
-    PARAKEET_UNIFIED_ENGLISH_ARTIFACT, PARAKEET_V2_ARTIFACT, PARAKEET_V3_ARTIFACT,
-    PARAKEET_V3_LANGUAGES, QWEN_1_7B_ARTIFACT, QWEN_ARTIFACT, QWEN_LANGUAGES, QWENCLEO_ARTIFACT,
-    UNDERDOG_BARK_3_CLEAN_ARTIFACT, UNDERDOG_BARK_3_PRO_ARTIFACT, WHISPER_ARTIFACT,
+    NEMOTRON_3_5_LOCALES, ORUKEET_ARTIFACT, PARAKEET_ULTRA_ARTIFACT, PARAKEET_V2_ARTIFACT,
+    PARAKEET_V3_ARTIFACT, PARAKEET_V3_LANGUAGES, QWEN_1_7B_ARTIFACT, QWEN_ARTIFACT, QWEN_LANGUAGES,
+    QWENCLEO_ARTIFACT, UNDERDOG_BARK_3_CLEAN_ARTIFACT, UNDERDOG_BARK_3_PRO_ARTIFACT,
+    WHISPER_ARTIFACT,
 };
 use super::languages::LANGUAGES;
 use super::models::TranscriptionModelId;
@@ -99,7 +99,6 @@ pub enum VocabularyUse {
 pub enum ModelRuntime {
     /// A GGUF file: the catalog's pinned artifact, or an import's own.
     Gguf(Cow<'static, GgufArtifact>),
-    AppleSpeech,
 }
 
 impl From<transcribe_cpp::AllowedLanguages> for AutoLanguages {
@@ -112,11 +111,7 @@ impl From<transcribe_cpp::AllowedLanguages> for AutoLanguages {
     }
 }
 
-impl ModelRuntime {
-    pub fn is_gguf(&self) -> bool {
-        matches!(self, Self::Gguf(_))
-    }
-}
+impl ModelRuntime {}
 
 #[derive(Clone)]
 pub struct GgufArtifact {
@@ -169,7 +164,6 @@ impl ModelDefinition {
     /// test or `hex settings apply` can decide them from settings.
     pub(crate) fn available_where(&self, k_quants: bool, parakeet_ultra: bool) -> bool {
         match (&self.runtime, self.id) {
-            (ModelRuntime::AppleSpeech, _) => false,
             (ModelRuntime::Gguf(_), TranscriptionModelId::Custom(id)) => {
                 super::custom_models::usable(id)
                     && (!super::custom_models::uses_k_quants(id) || k_quants)
@@ -297,7 +291,6 @@ impl ModelDefinition {
 
     pub fn size_label(&self) -> String {
         match &self.runtime {
-            ModelRuntime::AppleSpeech => "Managed".into(),
             ModelRuntime::Gguf(artifact) if artifact.bytes >= 1_000_000_000 => {
                 format!("{:.1} GB", artifact.bytes as f64 / 1_000_000_000.0)
             }
@@ -313,7 +306,6 @@ impl ModelDefinition {
             ModelRuntime::Gguf(artifact) => {
                 super::readiness::vocabulary_use_for_architecture(artifact.architecture)
             }
-            ModelRuntime::AppleSpeech => VocabularyUse::None,
         }
     }
 
@@ -327,7 +319,6 @@ impl ModelDefinition {
             ModelRuntime::Gguf(artifact) => {
                 crate::dictation::vocabulary::terms_read(entries, artifact.architecture)
             }
-            _ => 0,
         }
     }
 
@@ -364,7 +355,7 @@ impl ModelDefinition {
     /// model heard, so Clean up what I say can run on its Auto dictations
     /// heard as English. Whisper, Qwen3-ASR, Cohere Transcribe 2, and
     /// SenseVoice do; Parakeet (with the models built on it), Cohere
-    /// Transcribe 1, GigaAM, Granite, and Apple Speech detect the language
+    /// Transcribe 1, GigaAM, and Granite detect the language
     /// without saying which.
     pub fn reports_language(&self) -> bool {
         self.architecture()
@@ -374,7 +365,6 @@ impl ModelDefinition {
     pub fn download_bytes(&self) -> Option<u64> {
         match &self.runtime {
             ModelRuntime::Gguf(artifact) => Some(artifact.bytes),
-            ModelRuntime::AppleSpeech => None,
         }
     }
 }
@@ -396,17 +386,6 @@ const fn gguf(artifact: &'static GgufArtifact) -> ModelRuntime {
 }
 
 pub const MODELS: &[ModelDefinition] = &[
-    ModelDefinition {
-        id: TranscriptionModelId::ParakeetUnifiedEnglish,
-        name: text("Parakeet Unified English"),
-        realtime: "~163x",
-        word_error_rate: Some(1.60),
-        streams: true,
-        runtime: gguf(&PARAKEET_UNIFIED_ENGLISH_ARTIFACT),
-        languages: languages(&["en"]),
-        accepts_language_hint: true,
-        supports_language_detection: false,
-    },
     ModelDefinition {
         id: TranscriptionModelId::ParakeetV2,
         name: text("Parakeet v2"),
@@ -697,16 +676,5 @@ pub const MODELS: &[ModelDefinition] = &[
         // though its pinned file leaves stt.capability.lang_detect off.
         accepts_language_hint: false,
         supports_language_detection: true,
-    },
-    ModelDefinition {
-        id: TranscriptionModelId::AppleSpeech,
-        name: text("Apple Speech"),
-        realtime: "On device",
-        word_error_rate: None,
-        streams: false,
-        runtime: ModelRuntime::AppleSpeech,
-        languages: languages(&["*"]),
-        accepts_language_hint: true,
-        supports_language_detection: false,
     },
 ];

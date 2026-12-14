@@ -26,7 +26,7 @@ fn verbatim_collapses_horizontal_spaces_only() {
     );
 }
 
-/// Ordinary short dictations as Apple Speech writes them read differently in
+/// Ordinary short dictations as a speech model writes them read differently in
 /// each style.
 #[test]
 fn styles_differ_on_ordinary_short_dictation() {

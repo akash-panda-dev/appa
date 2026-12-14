@@ -460,11 +460,11 @@ fn cycling_through_a_mapped_source_keeps_manual_preparation_until_a_switch_is_du
 fn a_due_source_choice_supersedes_manual_preparation_even_for_the_current_model() {
     for mapped in [
         TranscriptionModelId::ParakeetV3,
-        TranscriptionModelId::ParakeetUnifiedEnglish,
+        TranscriptionModelId::CohereTranscribe2,
     ] {
         let mut settings = mapped_settings(mapped);
         settings.transcription = TranscriptionSelection {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::CohereTranscribe2,
             language: "en".into(),
         };
         let mut fixture = Fixture::new(settings);
@@ -498,9 +498,9 @@ fn runtime_model_menu_cache_reuses_entries_until_state_or_ttl_changes() {
     let mut settings = AppSettings::default();
     let start = Instant::now();
     let probes = Cell::new(0_usize);
-    let installed = |model: &crate::transcription::models::ModelDefinition, _: &str| {
+    let installed = |model: &crate::transcription::models::ModelDefinition| {
         probes.set(probes.get() + 1);
-        model.id == TranscriptionModelId::ParakeetUnifiedEnglish
+        model.id == TranscriptionModelId::CohereTranscribe2
     };
 
     let first = cache.get_with(&settings, false, start, installed);

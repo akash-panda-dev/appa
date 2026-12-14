@@ -242,7 +242,7 @@ has no body.
 | 429 | `queue-full` | A processing run is already under way; retry after it ends. |
 | 429 | `stream-backlog-full` | 120 s not yet transcribed; slow down or wait. |
 | 503 | `engine-unavailable` | Hex's dictation engine isn't running. |
-| 503 | `model-not-loaded` | Dictation holds no GGUF model (for example Apple Speech). |
+| 503 | `model-not-loaded` | Dictation holds no GGUF model. |
 | 503 | `shutting-down` | Hex is quitting. |
 | 504 | `stream-finish-timeout` | `finish` waited 120 s; the stream continues. |
 

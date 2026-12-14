@@ -15,7 +15,6 @@ use serde::{Deserialize, Serialize};
 pub(crate) use crate::audio::audio_output_disabled;
 
 mod audible;
-mod imessage;
 mod output;
 
 use output::{Opened, open_output};
@@ -53,6 +52,7 @@ pub enum Tapback {
 }
 
 impl Tapback {
+    #[cfg(test)]
     pub const ALL: [Self; 6] = [
         Self::Heart,
         Self::ThumbsUp,
@@ -1610,7 +1610,7 @@ mod tests {
                 .expect("onboarding cue present");
             assert!(buf.total_duration().unwrap() <= Duration::from_millis(400));
         }
-        // The slow-motion and comic-hit cues, and the Messages sounds, ring
+        // The slow-motion and comic-hit cues, and the chat sounds, ring
         // longer, but not for long.
         let tapbacks = Tapback::ALL.map(OnboardingTone::Tapback);
         for cue in [

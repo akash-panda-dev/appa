@@ -399,7 +399,7 @@ pub struct LabsSettings {
     /// lists the last five saved terms (macOS; Labs › Vocabulary menu).
     pub vocabulary_menu: bool,
     /// A model that takes no vocabulary (Cohere Transcribe 2, GigaAM,
-    /// SenseVoice, Apple Speech, CTC heads) writes each vocabulary term in
+    /// SenseVoice, CTC heads) writes each vocabulary term in
     /// place of its listed "sounds like" spellings after a whole-clip run, as
     /// Whisper and Qwen3-ASR runs do (issue 3676; Labs › Misheard as for
     /// every model). Also read from the key this lab first shipped under.

@@ -40,15 +40,15 @@ Output and History:
 ## Speech models
 
 Hex downloads one model the first time it runs and transcribes with it on your
-machine from then on. On an English system that's Parakeet Unified English: it
-writes while you talk, so the text is ready when you let go. Other languages
-start with the model recommended for them. That model also serves meetings and
-`hex transcribe`.
+machine from then on. In English and the 13 other languages it speaks that's
+Cohere Transcribe 2 (Apache-2.0), the most accurate open model on the Open ASR
+leaderboard, with auto-detect and word timing. Other languages start with the
+model recommended for them. That model also serves meetings and
+`hex transcribe`. Every model Hex offers has openly licensed weights.
 
 Settings' picker offers more, among others:
 
 - Parakeet v3: 25 European languages, and it hears which one you speak
-- Cohere Transcribe 2: the fewest wrong words, in 14 languages, with auto-detect and word timing
 - Whisper large-v3-turbo: almost any language, and it reads your vocabulary
 - Qwen3-ASR 0.6B: Chinese and 29 more, and it reads your vocabulary
 - Nemotron 3.5 ASR: writes while you talk, in 27 languages

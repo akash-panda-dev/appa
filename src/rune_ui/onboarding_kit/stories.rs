@@ -22,7 +22,7 @@ use rune::{TextEdit, Tx};
 #[cfg(test)]
 use super::super::controls::Paint;
 use super::dictated::Dictated;
-use super::fixture::{ANSWER_TRY, Download, EXAMPLE_REPLIES, Language, Speech, Take, downloaded};
+use super::fixture::{ANSWER_TRY, Download, EXAMPLE_REPLIES, Language, Take, downloaded};
 #[cfg(test)]
 use super::flows;
 use super::hex_meter::BUILD_SECS;
@@ -112,7 +112,6 @@ impl Step {
 
 pub(crate) struct Onboard {
     pub(crate) flow: Flow,
-    pub(crate) speech: Speech,
     pub(crate) wants: Language,
     pub(crate) caps: Vec<String>,
     shortcut_index: usize,
@@ -246,7 +245,6 @@ impl Onboard {
         };
         Self {
             flow,
-            speech: Speech::Apple,
             wants: Language::English,
             caps: crate::app_settings::AppSettings::default()
                 .dictation_hotkey
@@ -653,11 +651,11 @@ impl Onboard {
     }
 
     pub(crate) fn can_hear(&self) -> bool {
-        self.speech == Speech::Apple || self.downloaded()
+        self.downloaded()
     }
 
     pub(crate) fn streams(&self) -> bool {
-        self.speech == Speech::Apple || self.language.is_some_and(Language::streams)
+        self.language.is_some_and(Language::streams)
     }
 
     pub(crate) fn example(&self, index: usize) -> (&'static str, bool) {
@@ -1225,9 +1223,8 @@ mod tests {
     use super::super::fixture::ANSWER_JAY;
     use super::*;
 
-    fn run(flow: Flow, speech: Speech) -> Onboard {
+    fn run(flow: Flow) -> Onboard {
         let mut s = Onboard::new(flow);
-        s.speech = speech;
         s.examples_from = Some(0.0);
         s
     }
@@ -1235,7 +1232,7 @@ mod tests {
     #[test]
     fn a_run_resumed_at_setup_asks_only_for_what_is_missing() {
         let resumed = |mic: bool, granted: bool| {
-            let mut s = run(Flow::FirstRun, Speech::AfterDownload);
+            let mut s = run(Flow::FirstRun);
             s.mic_granted = mic;
             s.granted = granted;
             s.resume_setup();
@@ -1252,28 +1249,19 @@ mod tests {
     }
 
     #[test]
-    fn apple_speech_hears_before_the_download_finishes() {
-        let mut s = run(Flow::Pill, Speech::Apple);
-        s.pick(Language::English);
-        assert!(s.can_hear());
-        assert!(!s.downloaded());
-    }
-
-    #[test]
-    fn without_apple_speech_nothing_hears_until_the_model_lands() {
-        let mut s = run(Flow::Pill, Speech::AfterDownload);
+    fn nothing_hears_until_the_model_lands() {
+        let mut s = run(Flow::Pill);
         s.pick(Language::English);
         assert!(!s.can_hear());
         let mut tx = Tx::default();
         poll(&mut s, DOWNLOAD_SECS + 0.1, &mut tx);
         assert!(s.downloaded());
         assert!(s.can_hear());
-        assert!(s.streams());
     }
 
     #[test]
     fn the_multilingual_model_shows_the_reply_on_release() {
-        let mut s = run(Flow::Shout, Speech::AfterDownload);
+        let mut s = run(Flow::Shout);
         s.pick(Language::Other);
         assert!(!s.streams());
         park(&mut s, 0.0);
@@ -1290,7 +1278,7 @@ mod tests {
 
     #[test]
     fn examples_type_one_after_the_other() {
-        let mut s = run(Flow::Pill, Speech::Apple);
+        let mut s = run(Flow::Pill);
         s.now = EXAMPLE_START + WORD_SECS * 2.5;
         assert_eq!(s.example(0), ("Yes, call", false));
         assert_eq!(s.example(1).0, "");
@@ -1389,12 +1377,12 @@ mod tests {
         );
         // From `⌥` going down to the microphone, polled every 0.05 s: the
         // demo, then the end of the scene held for a beat.
+        // English's default model transcribes the whole clip on release, so
+        // the reply lands later than a streaming model's would.
         let with_hex = now - shortcut.unwrap();
-        assert!(
-            with_hex <= super::super::triumph::MAX_SECS + ENDING_HOLD + 0.1,
-            "{with_hex:.1} s"
-        );
         let demo = versus::hex_done_secs(&s);
+        assert!(!s.streams());
+        assert!(with_hex <= demo + ENDING_HOLD + 0.1, "{with_hex:.1} s");
         assert!(with_hex >= demo + ENDING_HOLD - 0.1, "{with_hex:.1} s");
         let fired = |tone: Tone| s.sfx.fired_cues().iter().any(|&(_, t, _)| t == tone);
         assert!(fired(Tone::Onboarding(OnboardingTone::ShortcutDown)));
@@ -1409,7 +1397,6 @@ mod tests {
     #[test]
     fn the_first_run_asks_for_the_microphone_then_plays_then_asks_for_accessibility() {
         let mut s = Onboard::new(Flow::FirstRun);
-        s.speech = Speech::AfterDownload;
         s.scripted_try = true;
         s.begin_live(0.0);
         let mut tx = Tx::default();
@@ -1441,7 +1428,6 @@ mod tests {
     #[test]
     fn the_autoplaying_story_plays_the_game_and_reaches_ready_by_itself() {
         let mut s = Onboard::new(Flow::FirstRun);
-        s.speech = Speech::AfterDownload;
         s.rehearsal = Some(Rehearsal::new(true));
         s.autoplay = true;
         s.manual_override = true;
@@ -1477,7 +1463,6 @@ mod tests {
     #[test]
     fn the_slow_download_story_plays_a_sketch_then_the_game() {
         let mut s = Onboard::new(Flow::FirstRun);
-        s.speech = Speech::AfterDownload;
         s.rehearsal = Some(Rehearsal::new(true));
         s.autoplay = true;
         s.download_secs = SKETCH_DOWNLOAD_SECS;
@@ -1593,7 +1578,6 @@ mod tests {
     fn reduced_motion_does_not_suppress_onboarding_sounds() {
         let simulate = |reduced: bool| -> Vec<(f64, crate::feedback::Tone, u8)> {
             let mut s = Onboard::new(Flow::FirstRun);
-            s.speech = Speech::AfterDownload;
             s.scripted_try = true;
             s.reduced.set(reduced);
             s.begin_live(0.0);

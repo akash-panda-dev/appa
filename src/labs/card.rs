@@ -472,7 +472,7 @@ impl Feature {
                 "Compare a dictation with the transcript it started from, and copy an old dictation rewritten by one of your modes"
             }
             Self::VocabularySpellings => {
-                "Models that take no vocabulary, like Cohere Transcribe 2, GigaAM and Apple Speech, write your terms in place of their Misheard as spellings"
+                "Models that take no vocabulary, like Cohere Transcribe 2 and GigaAM, write your terms in place of their Misheard as spellings"
             }
             Self::SoundAlikeVocabulary => {
                 "Spell names and split words from your Vocabulary your way when a transcript writes them another way that sounds the same"

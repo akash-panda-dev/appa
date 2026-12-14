@@ -370,21 +370,16 @@ mod tests {
 
         // An English-only active model never displaces Mandarin's three columns.
         let mut mandarin = self::entries("zh");
+        let unpinned = ids(&columns(&mandarin, None));
+        assert_eq!(unpinned.len(), COLUMNS);
         mandarin
             .iter_mut()
-            .find(|entry| entry.def.id == TranscriptionModelId::ParakeetUnifiedEnglish)
+            .find(|entry| entry.def.id == TranscriptionModelId::ParakeetV2)
             .unwrap()
             .state = State::InUse;
         assert_eq!(
-            ids(&columns(
-                &mandarin,
-                Some(TranscriptionModelId::ParakeetUnifiedEnglish)
-            )),
-            [
-                TranscriptionModelId::Qwen3Asr06B,
-                TranscriptionModelId::Qwen3Asr17B,
-                TranscriptionModelId::WhisperLargeV3Turbo,
-            ]
+            ids(&columns(&mandarin, Some(TranscriptionModelId::ParakeetV2))),
+            unpinned
         );
     }
 

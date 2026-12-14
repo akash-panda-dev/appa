@@ -2247,6 +2247,9 @@ fn graduated_meeting_settings_and_import_follow_each_os() {
 #[test]
 fn the_overflow_menu_copies_the_summary_and_asks_for_new_notes() {
     let mut rt = runtime("meetings-actions", true, PANE_SIZE);
+    // Regenerating needs a notes writer: Summaries set to OpenCode.
+    rt.state.settings.meetings.summaries = crate::app_settings::MeetingSummaries::OpenCode;
+    refresh(&mut rt);
     let copy = menu_item(&rt, "meeting-actions", "Copy summary");
     tap(&mut rt, &copy);
     assert!(
@@ -2270,6 +2273,7 @@ fn the_overflow_menu_copies_the_summary_and_asks_for_new_notes() {
 #[test]
 fn regenerating_a_summary_shows_progress_above_the_old_summary() {
     let mut rt = runtime("meetings-actions", true, PANE_SIZE);
+    rt.state.settings.meetings.summaries = crate::app_settings::MeetingSummaries::OpenCode;
     let meeting = rt
         .state
         .meetings

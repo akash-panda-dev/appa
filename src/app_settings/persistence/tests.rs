@@ -172,35 +172,51 @@ fn a_retired_playground_switch_loads_cleanly_without_backup() {
     }
 }
 
-/// SenseVoice Small was removed from the catalog for its upstream licence. A
-/// settings file that still chooses it costs only the speech model: the rest
-/// loads, launch is not refused, and the file stays as its owner left it.
+/// SenseVoice Small and Parakeet Unified English were removed from the
+/// catalog for their upstream licences, and Apple Speech for being a closed
+/// recognizer. A settings file that
+/// still chooses one costs only the speech model: the rest loads, launch is
+/// not refused, and the file stays as its owner left it.
 #[test]
 fn a_removed_catalog_model_falls_back_without_blocking_launch() {
-    let raw = br#"{
-        "sound_effects": false,
-        "meetings": {"enabled": true},
-        "transcription": {"model": "sense_voice_small", "language": "zh"}
-    }"#;
-    let file = SettingsFile::new(raw);
-    let (settings, issue) = AppSettings::load_checked_from(&file.path).unwrap();
-    assert!(
-        issue.is_none(),
-        "a removed model is not unreadable settings"
-    );
-    assert_eq!(
-        settings.transcription,
-        TranscriptionSelection::default(),
-        "the removed model falls back to the default selection"
-    );
-    assert!(!settings.sound_effects);
-    assert!(settings.meetings.enabled);
-    assert_eq!(
-        fs::read(&file.path).unwrap(),
-        raw,
-        "a stale model never rewrites the file"
-    );
-    assert!(file.backups().is_empty());
+    for (model, language) in [
+        ("sense_voice_small", "zh"),
+        ("apple_speech", "de"),
+        ("parakeet_unified_en", "en"),
+    ] {
+        let raw = format!(
+            r#"{{
+            "sound_effects": false,
+            "migrations": ["streaming-english-model"],
+            "meetings": {{"enabled": true}},
+            "transcription": {{"model": "{model}", "language": "{language}"}}
+        }}"#
+        );
+        let file = SettingsFile::new(raw.as_bytes());
+        let (settings, issue) = AppSettings::load_checked_from(&file.path).unwrap();
+        assert!(
+            issue.is_none(),
+            "a removed model ({model}) is not unreadable settings"
+        );
+        // The default model, Cohere Transcribe 2, speaks each of these
+        // languages, so the saved language stays.
+        assert_eq!(
+            settings.transcription,
+            TranscriptionSelection {
+                model: TranscriptionSelection::default().model,
+                language: language.into(),
+            },
+            "{model} falls back to the default model"
+        );
+        assert!(!settings.sound_effects);
+        assert!(settings.meetings.enabled);
+        assert_eq!(
+            fs::read(&file.path).unwrap(),
+            raw.as_bytes(),
+            "a stale model never rewrites the file"
+        );
+        assert!(file.backups().is_empty());
+    }
 }
 
 #[test]
@@ -934,7 +950,7 @@ fn a_save_that_moves_the_dictation_shortcut_clears_a_saved_shortcut_sharing_it()
 fn invalid_transcription_language_keeps_unrelated_settings() {
     let file = SettingsFile::new(
         &serde_json::to_vec(&json!({
-            "transcription": {"model": "parakeet_unified_en", "language": "not-a-language"},
+            "transcription": {"model": "parakeet_v3", "language": "not-a-language"},
             "sound_effect_volume": 0.37
         }))
         .unwrap(),

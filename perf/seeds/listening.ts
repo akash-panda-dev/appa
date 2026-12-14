@@ -6,7 +6,7 @@ import { copyFileSync, existsSync, linkSync, mkdirSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-const MODELS = ["parakeet-unified-en-0.6b-Q8_0.gguf", "silero-vad-v6.2-F32.gguf"]
+const MODELS = ["cohere-transcribe-2.0-Q8_0.gguf", "silero-vad-v6.2-F32.gguf"]
 
 function installedModels(): string | null {
   if (process.env.HEX_SEED_MODELS && existsSync(join(process.env.HEX_SEED_MODELS, MODELS[0]))) return process.env.HEX_SEED_MODELS

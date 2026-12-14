@@ -3,7 +3,7 @@ set -euo pipefail
 
 if [[ ${1:-} != --inside ]]; then
   if [[ $# != 3 || $(id -u) == 0 ]]; then
-    echo "Usage: $0 /path/to/hex /path/to/model.gguf /path/to/jfk.wav (non-root)" >&2
+    echo "Usage: $0 /path/to/hex /path/to/nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf /path/to/jfk.wav (non-root)" >&2
     exit 1
   fi
   for command in cc pkg-config pulseaudio pactl paplay xdotool xvfb-run timeout; do
@@ -53,8 +53,9 @@ unset WAYLAND_DISPLAY VK_ICD_FILENAMES
 mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR" "$HEX_APPLICATION_SUPPORT_DIR"
 mkdir "$HEX_APPLICATION_SUPPORT_DIR/models"
 # This GTK target uses Ctrl-V. Omitting the preference from an existing settings
-# file deliberately selects the legacy terminal Ctrl-Shift-V behavior.
-printf '{"sound_effects":false,"paste_with_shift":false,"migrations":["streaming-english-model"]}\n' > "$HEX_APPLICATION_SUPPORT_DIR/settings.json"
+# file deliberately selects the legacy terminal Ctrl-Shift-V behavior. The
+# model is the streaming Nemotron 3.5 ASR, so the forced live stream below runs.
+printf '{"sound_effects":false,"paste_with_shift":false,"transcription":{"model":"nemotron_3_5_asr","language":"en"}}\n' > "$HEX_APPLICATION_SUPPORT_DIR/settings.json"
 ln -s "$model" "$HEX_APPLICATION_SUPPORT_DIR/models/$(basename "$model")"
 printf 'pcm.!default { type pulse server "%s" }\n' "$PULSE_SERVER" > "$HOME/.asoundrc"
 pulseaudio -n --daemonize=no --use-pid-file=no --exit-idle-time=-1 \

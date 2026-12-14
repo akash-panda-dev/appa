@@ -262,7 +262,7 @@ impl LinuxDesktopHost {
         let Ok(model) = crate::transcription::models::validate(&selection) else {
             return false;
         };
-        if !crate::transcription::models::needs_check(&model, &selection.language) {
+        if !crate::transcription::models::needs_check(&model) {
             return false;
         }
         if self.prepare_transcription(selection, true, false).is_err() {

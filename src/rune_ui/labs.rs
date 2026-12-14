@@ -1355,7 +1355,7 @@ mod tests {
             assert!(note.contains(*name), "{note:?} names {name}");
         }
         assert_eq!(
-            live_text_note_for(TranscriptionModelId::ParakeetUnifiedEnglish, "en", false),
+            live_text_note_for(TranscriptionModelId::Nemotron35Asr, "en", false),
             None
         );
     }
@@ -1383,8 +1383,8 @@ mod tests {
     /// card says which setting to change.
     #[test]
     fn live_text_says_when_the_cpu_engine_stops_the_words() {
-        let note = live_text_note_for(TranscriptionModelId::ParakeetUnifiedEnglish, "en", true)
-            .expect("a note");
+        let note =
+            live_text_note_for(TranscriptionModelId::Nemotron35Asr, "en", true).expect("a note");
         assert!(note.contains(tr("Speech engine")), "{note:?}");
         assert!(note.to_lowercase().contains("gpu"), "{note:?}");
     }

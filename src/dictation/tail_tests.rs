@@ -1,6 +1,6 @@
 //! Opt-in end-of-capture harness: plays recorded speech through the real
 //! capture timeline, releases the shortcut at precise offsets around the last
-//! word, and compares clip boundaries and Unified English transcripts.
+//! word, and compares clip boundaries and transcripts.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -88,17 +88,13 @@ fn capture(audio: &[f32], rate: u32, release: usize) -> DictationClip {
 }
 
 fn run(model: &mut Parakeet, mut samples: Vec<f32>) -> String {
-    // Mirror Transcriber's Unified English preparation.
+    // Mirror Transcriber's preparation.
     pad_for_parakeet(&mut samples);
-    samples.resize(
-        samples.len() + crate::transcription::UNIFIED_ENGLISH_TRAILING_SILENCE_SAMPLES,
-        0.0,
-    );
     model.transcribe(&samples).unwrap()
 }
 
 #[test]
-#[ignore = "requires HEX_TAIL_MODEL (Unified English GGUF) and HEX_TAIL_WAVS (comma-separated)"]
+#[ignore = "requires HEX_TAIL_MODEL (an English GGUF) and HEX_TAIL_WAVS (comma-separated)"]
 fn release_boundary_harness() {
     let mut model = Parakeet::load_from(
         &PathBuf::from(std::env::var("HEX_TAIL_MODEL").unwrap()),

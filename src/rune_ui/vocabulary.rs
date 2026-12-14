@@ -1137,7 +1137,6 @@ mod tests {
             TranscriptionModelId::CohereTranscribe2,
             TranscriptionModelId::CohereTranscribe2Nano,
             TranscriptionModelId::GigaAmV3,
-            TranscriptionModelId::AppleSpeech,
         ] {
             ui.settings.transcription.model = model;
             ui.settings.labs.vocabulary_spellings = false;

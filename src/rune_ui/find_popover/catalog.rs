@@ -444,13 +444,6 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
         {
             add(
                 a,
-                "capture-transcriber",
-                section,
-                tr("Transcriber"),
-                tr("Dictation model"),
-            );
-            add(
-                a,
                 "capture-show-in-recordings",
                 section,
                 tr("Show Hex in screen recordings"),

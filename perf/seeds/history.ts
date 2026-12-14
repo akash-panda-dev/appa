@@ -41,7 +41,7 @@ export function historySeed(): string {
       audio_ms: 4_200,
       inference_ms: 180,
       total_ms: 640,
-      model: "Parakeet Unified English",
+      model: "Cohere Transcribe 2",
     }
   })
   writeFileSync(file, JSON.stringify({ version: 1, next_id: HISTORY_ENTRIES + 1, entries }))

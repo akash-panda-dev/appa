@@ -570,15 +570,12 @@ pub(super) fn clear(ui: &mut Ui) {
 }
 
 /// The models Transcribe again can use: every available one that is
-/// installed for the language it would run in.
-fn installed_models(ui: &Ui) -> Vec<(TranscriptionModelId, std::borrow::Cow<'static, str>)> {
+/// installed.
+fn installed_models() -> Vec<(TranscriptionModelId, std::borrow::Cow<'static, str>)> {
     crate::transcription::models::all_models()
         .into_iter()
         .filter(|model| model.available())
-        .filter(|model| {
-            let selection = ui.settings.transcription_for_model(model.id);
-            crate::transcription::models::is_installed(model, &selection.language)
-        })
+        .filter(|model| crate::transcription::models::is_installed(model))
         .map(|model| (model.id, model.name.clone()))
         .collect()
 }
@@ -1181,7 +1178,7 @@ fn again_section(ui: &Ui, p: Paint, id: u64, layer: &mut Vec<El>) -> El {
             if ui.open == Some(Menu::HistoryAgain) {
                 ui.open = None;
             } else {
-                ui.history.models = installed_models(ui);
+                ui.history.models = installed_models();
                 ui.open = Some(Menu::HistoryAgain);
             }
         })

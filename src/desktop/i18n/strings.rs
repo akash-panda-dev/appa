@@ -252,11 +252,8 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     #[cfg(hex_capture)]
     ("Could not update Annotate:", ["Nie udało się zaktualizować Adnotacji:", "无法更新 Annotate：", "Annotate を更新できませんでした:", "Annotate konnte nicht aktualisiert werden:", "No se pudo actualizar Annotate:", "Не вдалося оновити Annotate:"]),
     #[cfg(hex_capture)]
-    ("Dictation model", ["Model dyktowania", "听写模型", "音声入力モデル", "Diktiermodell", "Modelo de dictado", "Модель диктування"]),
     #[cfg(hex_capture)]
-    ("Uses Hex's dictation model", ["Używa modelu dyktowania Hex", "使用 Hex 的听写模型", "Hex の音声入力モデルを使用", "Verwendet Hex' Diktiermodell", "Usa el modelo de dictado de Hex", "Використовує модель диктування Hex"]),
     #[cfg(hex_capture)]
-    ("Apple's speech recognizer", ["Rozpoznawanie mowy Apple", "Apple 语音识别", "Apple の音声認識", "Apples Spracherkennung", "Reconocimiento de voz de Apple", "Розпізнавання мовлення Apple"]),
     #[cfg(hex_capture)]
     ("Video for 7 days", ["Wideo przez 7 dni", "视频保留 7 天", "ビデオは 7 日間", "Video 7 Tage", "Vídeo durante 7 días", "Відео 7 днів"]),
     #[cfg(hex_capture)]
@@ -294,7 +291,6 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Screen Recording", ["Nagrywanie ekranu", "屏幕录制", "画面収録", "Bildschirmaufnahme", "Grabación de pantalla", "Запис екрана"]),
     ("Lets Annotate record your screen", ["Pozwala Adnotacjom nagrywać ekran", "允许 Annotate 录制你的屏幕", "Annotate に画面の録画を許可します", "Erlaubt Annotate, deinen Bildschirm aufzunehmen", "Permite que Annotate grabe tu pantalla", "Дозволяє Annotate записувати ваш екран"]),
     #[cfg(hex_capture)]
-    ("Transcriber", ["Transkrypcja", "转写引擎", "文字起こし", "Transkription", "Transcriptor", "Транскрибатор"]),
     ("Annotations folder", ["Folder adnotacji", "批注文件夹", "注釈フォルダ", "Annotationsordner", "Carpeta de anotaciones", "Папка анотацій"]),
     #[cfg(hex_capture)]
     ("Keep", ["Przechowuj", "保留", "保持期間", "Behalten", "Conservar", "Зберігати"]),
@@ -872,7 +868,6 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("{} s", ["{} s", "{} 秒", "{} 秒", "{} s", "{} s", "{} с"]),
     ("{}s", ["{} s", "{} 秒", "{} 秒", "{} s", "{} s", "{} с"]),
     ("1 in {}", ["1 na {}", "{} 个中 1 个", "{} 個に 1 個", "1 von {}", "1 de cada {}", "1 з {}"]),
-    ("Managed by macOS", ["Zarządzany przez macOS", "由 macOS 管理", "macOS が管理", "Von macOS verwaltet", "Gestionado por macOS", "Керує macOS"]),
     ("Downloaded", ["Pobrano", "已下载", "ダウンロード済み", "Heruntergeladen", "Descargado", "Завантажено"]),
     ("Download {}", ["Pobierz {}", "下载 {}", "{} をダウンロード", "{} herunterladen", "Descargar {}", "Завантажити {}"]),
     ("of {}", ["z {}", "共 {}", "/ {}", "von {}", "de {}", "з {}"]),
@@ -886,10 +881,9 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("{count} more that don't speak {language}", ["Nie obsługują języka {language}: {count}", "另有 {count} 个不支持{language}", "{language}非対応のモデル {count} 個", "{count} weitere ohne {language}", "{count} más que no hablan {language}", "Без підтримки {language}: {count}"]),
     ("Choosing it switches the language to {language}", ["Wybranie go przełączy język na: {language}", "选择后语言将切换为{language}", "選ぶと言語が{language}に切り替わります", "Bei Auswahl wechselt die Sprache zu {language}", "Al elegirlo, el idioma cambia a {language}", "Вибір змінить мову на {language}"]),
     ("It hears the language from the audio, not from your setting", ["Rozpoznaje język z dźwięku, a nie z ustawień", "它从音频中识别语言，而不是依据你的设置", "設定ではなく音声から言語を聞き分けます", "Es erkennt die Sprache am Ton, nicht an deiner Einstellung", "Detecta el idioma por el audio, no por tu ajuste", "Вона визначає мову за звуком, а не за налаштуванням"]),
-    ("Writes while you talk, so the text is ready when you let go", ["Pisze, gdy mówisz, więc tekst jest gotowy, gdy puścisz", "边说边写，松开时文字已就绪", "話しながら書き起こすので、離した時には完成しています", "Schreibt mit, während du sprichst, also ist der Text beim Loslassen fertig", "Escribe mientras hablas, así el texto está listo al soltar", "Пише, поки ви говорите, тож текст готовий, щойно відпустите"]),
     ("The 14-language Cohere model before Cohere 2.0. A big download", ["14-językowy model Cohere sprzed Cohere 2.0. Duży plik", "Cohere 2.0 之前的 14 语言 Cohere 模型。下载较大", "Cohere 2.0 以前の 14 言語対応 Cohere モデル。ダウンロードは大きめ", "Das 14-Sprachen-Cohere-Modell vor Cohere 2.0. Ein großer Download", "El modelo Cohere de 14 idiomas anterior a Cohere 2.0. Una descarga grande", "14-мовна модель Cohere до Cohere 2.0. Велике завантаження"]),
     ("Almost any language, and it reads your vocabulary", ["Prawie każdy język i czyta twoje słownictwo", "几乎支持所有语言，并读取你的词汇表", "ほぼすべての言語に対応し、語彙も読み取ります", "Fast jede Sprache, und es liest dein Vokabular", "Casi cualquier idioma, y lee tu vocabulario", "Майже будь-яка мова, і читає ваш словник"]),
-    ("The English model before Parakeet Unified", ["Angielski model sprzed Parakeet Unified", "Parakeet Unified 之前的英语模型", "Parakeet Unified 以前の英語モデル", "Das englische Modell vor Parakeet Unified", "El modelo de inglés anterior a Parakeet Unified", "Англійська модель до Parakeet Unified"]),
+    ("NVIDIA's English-only Parakeet", ["Angielski model Parakeet od NVIDII", "NVIDIA 的纯英语 Parakeet 模型", "NVIDIA の英語専用 Parakeet", "NVIDIAs Parakeet nur für Englisch", "El Parakeet de NVIDIA solo para inglés", "Parakeet від NVIDIA лише для англійської"]),
     ("25 European languages, and it hears which one you speak", ["25 języków europejskich i sam rozpoznaje, którym mówisz", "25 种欧洲语言，并能听出你说的是哪种", "ヨーロッパの 25 言語に対応し、話している言語を聞き分けます", "25 europäische Sprachen, und es hört, welche du sprichst", "25 idiomas europeos, y reconoce cuál hablas", "25 європейських мов, і сама чує, якою ви говорите"]),
     ("A Parakeet v3 fine-tune, a bit more accurate in 20 of its 25 languages", ["Dostrojona wersja Parakeet v3, nieco dokładniejsza w 20 z 25 języków", "Parakeet v3 的微调版，在 25 种语言中的 20 种里略为准确", "Parakeet v3 の微調整版。25 言語のうち 20 言語でわずかに精度が高い", "Eine Parakeet-v3-Feinabstimmung, in 20 seiner 25 Sprachen etwas genauer", "Un ajuste fino de Parakeet v3, algo más preciso en 20 de sus 25 idiomas", "Донавчена версія Parakeet v3, трохи точніша в 20 із 25 мов"]),
     ("A Parakeet v3 retrain with fewer wrong words in its 25 languages", ["Przetrenowana wersja Parakeet v3 z mniejszą liczbą błędnych słów w 25 językach", "Parakeet v3 的再训练版，在 25 种语言中错词更少", "Parakeet v3 を再学習したモデル。25 言語で誤りが少なくなりました", "Ein neu trainiertes Parakeet v3 mit weniger falschen Wörtern in seinen 25 Sprachen", "Un Parakeet v3 reentrenado, con menos palabras erróneas en sus 25 idiomas", "Перенавчена версія Parakeet v3 з меншою кількістю хибних слів у 25 мовах"]),
@@ -904,7 +898,6 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("English, with the ums and uhs taken out", ["Angielski, bez „yyy” i „eee”", "英语，去掉嗯、呃等口头语", "英語。「えー」「あー」などを取り除きます", "Englisch, ohne Ähs und Ähms", "Inglés, sin los eh y los mm", "Англійська, без «е-е» та «м-м»"]),
     ("Writes while you talk, in 27 languages", ["Pisze, gdy mówisz, w 27 językach", "边说边写，支持 27 种语言", "話しながら書き起こし、27 言語に対応", "Schreibt mit, während du sprichst, in 27 Sprachen", "Escribe mientras hablas, en 27 idiomas", "Пише, поки ви говорите, 27 мов"]),
     ("Russian, with punctuation. A small download", ["Rosyjski, z interpunkcją. Mały plik", "俄语，带标点。下载较小", "ロシア語、句読点付き。ダウンロードは小さめ", "Russisch, mit Satzzeichen. Ein kleiner Download", "Ruso, con puntuación. Una descarga pequeña", "Російська, з розділовими знаками. Мале завантаження"]),
-    ("Apple's speech recognition, kept up to date by macOS", ["Rozpoznawanie mowy Apple, aktualizowane przez macOS", "Apple 的语音识别，由 macOS 保持更新", "Apple の音声認識。macOS が最新に保ちます", "Apples Spracherkennung, von macOS aktuell gehalten", "El reconocimiento de voz de Apple, actualizado por macOS", "Розпізнавання мовлення Apple, яке оновлює macOS"]),
     ("Start using Hex", ["Zacznij używać Hex", "开始使用 Hex", "Hex を使い始める", "Hex verwenden", "Empezar a usar Hex", "Почати користуватися Hex"]),
     ("Transcribing…", ["Transkrybowanie…", "正在转写…", "文字起こし中…", "Transkribiert …", "Transcribiendo…", "Розпізнавання мовлення…"]),
     // Fun / Hex Microphone (experimental)

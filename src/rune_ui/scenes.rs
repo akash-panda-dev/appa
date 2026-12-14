@@ -373,7 +373,7 @@ pub(super) const SCENES: &[Scene] = &[
     ("language-fallback", |ui| {
         *ui = portal_fixture();
         ui.picker.fallback = Some(picker::LanguageFallback {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::ParakeetV2,
             from: "ja".into(),
         });
     }),
@@ -529,7 +529,7 @@ pub(super) const SCENES: &[Scene] = &[
         ui.settings.keyboard_model_switching.mappings = [
             (
                 "com.apple.keylayout.ABC",
-                TranscriptionModelId::ParakeetUnifiedEnglish,
+                TranscriptionModelId::ParakeetV2,
                 "en",
             ),
             (
@@ -564,7 +564,7 @@ pub(super) const SCENES: &[Scene] = &[
         )
         .collect();
         ui.picker.installed = Some(vec![
-            TranscriptionModelId::ParakeetUnifiedEnglish,
+            TranscriptionModelId::ParakeetV2,
             TranscriptionModelId::ParakeetV3,
         ]);
     }),
@@ -1362,7 +1362,7 @@ pub(super) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
             key: Some(HotkeyKey::named("f12")),
         },
         transcription: crate::transcription::models::TranscriptionSelection {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::CohereTranscribe2,
             language: "en".into(),
         },
         paste_with_shift: true,
@@ -1371,7 +1371,7 @@ pub(super) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
     let mut ui = Ui::with(settings, Service::Fixture(Vec::new()));
     ui.platform.wayland = true;
     ui.models = models::Models::fixture();
-    ui.picker.installed = Some(vec![TranscriptionModelId::ParakeetUnifiedEnglish]);
+    ui.picker.installed = Some(vec![TranscriptionModelId::CohereTranscribe2]);
     ui.view = Some(ServiceView {
         listener: DesktopListenerSnapshot {
             running: true,

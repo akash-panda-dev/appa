@@ -2856,10 +2856,10 @@ mod tests {
 
         let (engine, commands) = TranscriptionEngine::for_test_with_selection(
             TranscriptionSelection {
-                model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                model: TranscriptionModelId::CohereTranscribe2,
                 language: "en".into(),
             },
-            true,
+            false,
         );
         let engine = engine.with_prewarm();
         let start = capture_time();
@@ -2882,17 +2882,17 @@ mod tests {
     }
 
     #[test]
-    fn unified_english_without_live_text_uses_pause_chunks_only_for_long_captures() {
+    fn whole_clip_english_uses_pause_chunks_only_for_long_captures() {
         use crate::transcription::engine::Command;
         use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
         use crate::transcription::pause_segmenter::tests::utterance;
 
         let (engine, commands) = TranscriptionEngine::for_test_with_selection(
             TranscriptionSelection {
-                model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                model: TranscriptionModelId::CohereTranscribe2,
                 language: "en".into(),
             },
-            true,
+            false,
         );
         let start = capture_time();
 
@@ -2957,7 +2957,7 @@ mod tests {
         crate::dictation::screen_vocabulary::set_live_for_test(&[]);
         let (engine, commands) = TranscriptionEngine::for_test_with_selection(
             TranscriptionSelection {
-                model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                model: TranscriptionModelId::Nemotron35Asr,
                 language: "en".into(),
             },
             true,

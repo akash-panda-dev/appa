@@ -4,7 +4,7 @@
 //!
 //! ```sh
 //! HEX_MEETING_DIR=<meeting directory> HEX_MEETING_CACHE=<scratch directory> \
-//!   HEX_MEETING_MODEL=<Unified English GGUF> HEX_MEETING_LABELS=<labels> \
+//!   HEX_MEETING_MODEL=<an English GGUF> HEX_MEETING_LABELS=<labels> \
 //!   cargo test meeting_echo_replay -- --ignored --nocapture
 //! ```
 //!

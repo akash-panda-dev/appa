@@ -25,7 +25,7 @@ pub(super) struct OnboardingSounds {
     chat_sent: SamplesBuffer,
     chat_read: SamplesBuffer,
     chat_rewind: SamplesBuffer,
-    chat_tapbacks: [SamplesBuffer; 6],
+    chat_tapback: SamplesBuffer,
     heartbeat: SamplesBuffer,
     heartbeat_slow: SamplesBuffer,
     slow_down: SamplesBuffer,
@@ -40,7 +40,6 @@ pub(super) struct OnboardingSounds {
 
 impl OnboardingSounds {
     pub(super) fn load() -> Result<Self> {
-        let tapback = decode_wav(bundled_sound!("onboarding", "chat_tapback"))?;
         let presses = [
             decode_wav(bundled_sound!("onboarding", "clack_1"))?,
             decode_wav(bundled_sound!("onboarding", "clack_2"))?,
@@ -97,18 +96,11 @@ impl OnboardingSounds {
                 decode_wav(bundled_sound!("onboarding", "build_2"))?,
                 decode_wav(bundled_sound!("onboarding", "build_3"))?,
             ],
-            chat_incoming: imessage::or_bundled(
-                imessage::RECEIVED,
-                &decode_wav(bundled_sound!("onboarding", "chat_incoming"))?,
-            ),
-            chat_sent: imessage::or_bundled(
-                imessage::SENT,
-                &decode_wav(bundled_sound!("onboarding", "chat_sent"))?,
-            ),
+            chat_incoming: decode_wav(bundled_sound!("onboarding", "chat_incoming"))?,
+            chat_sent: decode_wav(bundled_sound!("onboarding", "chat_sent"))?,
             chat_read: decode_wav(bundled_sound!("onboarding", "chat_read"))?,
             chat_rewind: decode_wav(bundled_sound!("onboarding", "chat_rewind"))?,
-            chat_tapbacks: Tapback::ALL
-                .map(|kind| imessage::or_bundled(imessage::tapback(kind), &tapback)),
+            chat_tapback: decode_wav(bundled_sound!("onboarding", "chat_tapback"))?,
             heartbeat: decode_wav(bundled_sound!("onboarding", "heartbeat"))?,
             heartbeat_slow: decode_wav(bundled_sound!("onboarding", "heartbeat_slow"))?,
             slow_down: decode_wav(bundled_sound!("onboarding", "slow_down"))?,
@@ -166,7 +158,7 @@ impl OnboardingSounds {
             OnboardingTone::Sent => &self.chat_sent,
             OnboardingTone::Read => &self.chat_read,
             OnboardingTone::Rewind => &self.chat_rewind,
-            OnboardingTone::Tapback(kind) => &self.chat_tapbacks[kind as usize],
+            OnboardingTone::Tapback(_) => &self.chat_tapback,
             OnboardingTone::Heartbeat => &self.heartbeat,
             OnboardingTone::HeartbeatSlow => &self.heartbeat_slow,
             OnboardingTone::SlowDown => &self.slow_down,

@@ -47,7 +47,7 @@ use serde::Serialize;
 use super::{AudioTimeline, FinishJob, SharedOutcomes};
 #[cfg(target_os = "macos")]
 use super::{
-    CaptureAudio, CaptureEnd, ChosenTranscriber, End, Sealed, Stage, TargetKind, Written,
+    CaptureAudio, CaptureEnd, DictationTranscriber, End, Sealed, Stage, TargetKind, Written,
     hex_engine_config, lock, new_bundle_dir, remove_bundle, routing,
 };
 use crate::audio::CaptureInstant;
@@ -1112,7 +1112,7 @@ impl SealedReplay {
         };
 
         let engine_cfg = hex_engine_config();
-        let transcriber = ChosenTranscriber;
+        let transcriber = DictationTranscriber;
         let (dir, bundle, summary) = scrawl_capture::pipeline::finalize_capture_bundle_for_config(
             &self.bundle,
             target,

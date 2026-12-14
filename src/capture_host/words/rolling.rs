@@ -12,11 +12,13 @@ use scrawl_capture::model::TranscriptData;
 use scrawl_capture::transcribe::Transcriber;
 use transcribe_cpp::CancelToken;
 
-use super::{ChosenTranscriber, HeardPiece, TranscribedPieces, heard_words, words_from_transcript};
+use super::{
+    DictationTranscriber, HeardPiece, TranscribedPieces, heard_words, words_from_transcript,
+};
 use crate::capture_host::{DICTATION_ENGINE, SAMPLE_RATE};
 use crate::transcription::engine::{TranscriptionEngine, dictation_transcribing};
 use crate::transcription::gguf_session::{quiet_cut, with_job_cancel};
-use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
+use crate::transcription::models::TranscriptionSelection;
 use crate::transcription::pieces::PIECE_SAMPLES;
 
 /// Quiet cuts are 10–15 s apart, preserving phrase context instead of
@@ -45,14 +47,7 @@ pub(in crate::capture_host) struct Rolling {
 
 impl Rolling {
     pub(in crate::capture_host) fn start(cancel: CancelToken) -> Option<Self> {
-        if !uses_hex() {
-            return None;
-        }
         let (_, selection) = crate::app_settings::transcription_selection();
-        // Even when "Hex's model" is selected, Apple Speech stays single-shot.
-        if selection.model == TranscriptionModelId::AppleSpeech {
-            return None;
-        }
         let engine = DICTATION_ENGINE
             .lock()
             .unwrap_or_else(|error| error.into_inner())
@@ -241,7 +236,7 @@ impl Transcriber for Finished {
         // Rolling uses WAV-clock times including leading silence. This entry
         // point expects sample-relative times, so keep its existing behavior.
         self.0.lock().unwrap_or_else(|e| e.into_inner()).take();
-        ChosenTranscriber.transcribe(audio)
+        DictationTranscriber.transcribe(audio)
     }
 
     fn transcribe_wav(
@@ -250,23 +245,9 @@ impl Transcriber for Finished {
         duration_ms: u64,
     ) -> anyhow::Result<Option<TranscriptData>> {
         self.complete(
-            |rolling| {
-                uses_hex() && crate::app_settings::transcription_selection().1 == rolling.selection
-            },
-            || ChosenTranscriber.transcribe_wav(path, duration_ms),
+            |rolling| crate::app_settings::transcription_selection().1 == rolling.selection,
+            || DictationTranscriber.transcribe_wav(path, duration_ms),
         )
-    }
-}
-
-fn uses_hex() -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        crate::app_settings::capture_settings().transcriber
-            == crate::app_settings::CaptureTranscriber::Parakeet
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        true
     }
 }
 

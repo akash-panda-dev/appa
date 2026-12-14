@@ -22,7 +22,7 @@ import * as Hex from "@kitlangton/hex"
 
 const transcriber = await Hex.create({
   command: ["/path/to/hex-service", "service", "--embedded"],
-  model: "parakeet_unified_en",
+  model: "cohere_transcribe_2",
   language: "en",
   onProgress: console.log,
 })
@@ -82,7 +82,7 @@ import * as Hex from "@kitlangton/hex/effect"
 const program = Effect.scoped(Effect.gen(function* () {
   const transcriber = yield* Hex.create({
     command: ["/path/to/hex-service", "service", "--embedded"],
-    model: "parakeet_unified_en",
+    model: "cohere_transcribe_2",
     language: "en",
     onProgress: console.log,
   })
@@ -113,13 +113,13 @@ const host = await Hex.create({
 })
 try {
   const models = await host.client.models.list()
-  await host.client.models.prepare("parakeet_unified_en", {
+  await host.client.models.prepare("cohere_transcribe_2", {
     language: "en",
     onProgress: console.log,
   })
   const result = await host.client.transcribe({
     audio: { data: wav, contentType: "audio/wav" },
-    model: "parakeet_unified_en",
+    model: "cohere_transcribe_2",
     language: "en",
   })
 } finally {
@@ -145,7 +145,7 @@ With Labs › Timestamps in API transcripts on, the same call takes
 ```typescript
 const result = await client.transcribe({
   audio: { data: wav, contentType: "audio/wav" },
-  model: "parakeet_unified_en",
+  model: "cohere_transcribe_2",
   timestamps: "word",
 })
 for (const word of result.words ?? []) {
@@ -163,8 +163,7 @@ once, on its first request, so restart it after turning the lab on; `connect()`
 reads the running app's value live.
 
 Use `models.list()` to discover available models rather than treating the exported
-`MODEL_IDS` as an availability list. `apple_speech` remains in the public type but
-is currently unavailable in the native catalog. The optional `language` argument
+`MODEL_IDS` as an availability list. The optional `language` argument
 to `models.list()` affects readiness metadata, not language filtering; inspect
 each model's `languages` and `supportsLanguageDetection` fields. `source` says
 where the file comes from: `download`, `hex`, `imported`, or

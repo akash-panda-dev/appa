@@ -21,7 +21,7 @@ Hex is a local, observable native-Rust voice appliance (`anomaly.hex`) for macOS
 ## Repo Map
 
 - **Audio & dictation:** `src/{audio,dictation,suppression,recognition,paste,feedback}/`, `src/keyboard*.rs`, `src/continuation.rs`.
-- **Transcription & streams:** `src/{transcription,parakeet}/`, `src/apple_speech.*` ([`docs/streams.md`](docs/streams.md)).
+- **Transcription & streams:** `src/{transcription,parakeet}/` ([`docs/streams.md`](docs/streams.md)).
 - **Meetings:** `src/meeting/`, `src/calendar*`, `src/microphone_activity/`.
 - **Annotate:** `src/capture_host/`, `crates/{capture,capture-core,router}/` (`cfg(hex_capture)`; [`docs/hex-annotation.md`](docs/hex-annotation.md)).
 - **Desktop hosts & HUD:** `src/{rune_ui,rune_hud,macos_rune,windows,linux,desktop}/`, `src/rune_hud.wgsl` ([`docs/linux.md`](docs/linux.md), [`docs/windows.md`](docs/windows.md), [`docs/nix.md`](docs/nix.md)).

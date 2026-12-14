@@ -224,9 +224,7 @@ impl Pump {
                     Err(error) => return Some(error.into()),
                 };
                 let definition = crate::transcription::models::definition(selection.model);
-                if !crate::transcription::readiness::readiness(&definition, &selection.language)
-                    .installed
-                {
+                if !crate::transcription::readiness::readiness(&definition).installed {
                     return Some(ControlReply::error(
                         "not-installed",
                         format!(
@@ -258,9 +256,7 @@ impl Pump {
                     return Some(error.into());
                 }
                 let definition = crate::transcription::models::definition(selection.model);
-                if crate::transcription::readiness::readiness(&definition, &selection.language)
-                    .installed
-                {
+                if crate::transcription::readiness::readiness(&definition).installed {
                     return start_model_use(runtime, selection, reply);
                 }
                 Some(reply_with(
@@ -857,7 +853,7 @@ fn wait_for_model(
     };
     let ready = || {
         crate::transcription::models::validate(&selection)
-            .is_ok_and(|model| crate::transcription::models::is_ready(&model, &selection.language))
+            .is_ok_and(|model| crate::transcription::models::is_ready(&model))
     };
     if ready() && load().is_ok_and(|settings| matches(&settings)) {
         return Ok(ControlReply::unchanged(format!(
@@ -983,7 +979,7 @@ fn status(
                 .map(|model| model.as_str().into()),
             downloaded_bytes: published.preparation.downloaded_bytes,
             error: published.preparation.error.clone(),
-            // The shared engine reports no device for Metal or Apple Speech.
+            // The shared engine reports no device for Metal.
             backend: crate::transcription::engine::TranscriptionEngine::shared()
                 .and_then(|engine| engine.held_backend()),
             ..ModelReport::saved(&settings.transcription)

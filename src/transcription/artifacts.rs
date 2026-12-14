@@ -26,16 +26,6 @@ pub(super) const PARAKEET_V2_ARTIFACT: GgufArtifact = GgufArtifact {
     architecture: "parakeet",
     variant: Cow::Borrowed("tdt-0.6b-v2"),
 };
-pub(super) const PARAKEET_UNIFIED_ENGLISH_ARTIFACT: GgufArtifact = GgufArtifact {
-    filename: Cow::Borrowed("parakeet-unified-en-0.6b-Q8_0.gguf"),
-    stored_as: None,
-    revision: "7e948f21b7bdbac698d3318db9d350f1096f3b6c",
-    repository: "handy-computer/parakeet-unified-en-0.6b-gguf",
-    bytes: 731_357_568,
-    sha256: Cow::Borrowed("4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795"),
-    architecture: "parakeet",
-    variant: Cow::Borrowed("unified-en-0.6b"),
-};
 pub(super) const PARAKEET_V3_ARTIFACT: GgufArtifact = GgufArtifact {
     filename: Cow::Borrowed("parakeet-tdt-0.6b-v3-Q8_0.gguf"),
     stored_as: None,

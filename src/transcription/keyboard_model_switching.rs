@@ -275,10 +275,9 @@ mod tests {
         assert_eq!(switcher.take_due(now), None);
         assert!(switcher.source_changed(Some("Spanish".into()), now));
         assert_eq!(switcher.take_due(now + DEBOUNCE), Some(spanish()));
-        settings.mappings.insert(
-            "ABC".into(),
-            choice(TranscriptionModelId::ParakeetUnifiedEnglish, "en"),
-        );
+        settings
+            .mappings
+            .insert("ABC".into(), choice(TranscriptionModelId::ParakeetV2, "en"));
         assert!(!switcher.configure(settings.clone(), now));
         assert_eq!(switcher.take_due(now), None);
         let whisper = choice(TranscriptionModelId::WhisperLargeV3Turbo, "es");
@@ -336,7 +335,7 @@ mod tests {
             languages: vec!["ru".into(), "en-US".into()],
         };
         let v3 = definition(TranscriptionModelId::ParakeetV3);
-        let english = definition(TranscriptionModelId::ParakeetUnifiedEnglish);
+        let english = definition(TranscriptionModelId::ParakeetV2);
         assert_eq!(source.language_for(&v3, "en"), "ru");
         assert_eq!(source.language_for(&english, "en"), "en");
         let unknown = InputSource {

@@ -120,7 +120,7 @@ pub(crate) fn planned(settings: &AppSettings) -> Result<Option<Plan>, SwitchErro
         return Err(SwitchError::NoOther);
     };
     // The same rule the picker and the keyboard-language rows apply: no
-    // Apple Speech, no language the model doesn't support.
+    // language the model doesn't support.
     choice
         .validate()
         .map_err(|error| SwitchError::Invalid(format!("{error:#}")))?;
@@ -146,8 +146,8 @@ pub(crate) fn planned(settings: &AppSettings) -> Result<Option<Plan>, SwitchErro
         model: current.model,
         language: current.language,
     };
-    // The model that runs now becomes the way back. Apple Speech can't be
-    // saved as the other choice, so the next press would be one-way: refuse
+    // The model that runs now becomes the way back. A model that can't be
+    // saved as the other choice would make the next press one-way: refuse
     // before anything is prepared.
     other.validate().map_err(|_| {
         SwitchError::CurrentNotSwappable(models::definition(current.model).name.to_string())
@@ -161,7 +161,7 @@ pub(crate) fn planned(settings: &AppSettings) -> Result<Option<Plan>, SwitchErro
 pub(crate) fn installed(plan: &Plan) -> Result<(), SwitchError> {
     let definition =
         models::validate(&plan.to).map_err(|error| SwitchError::Invalid(format!("{error:#}")))?;
-    if !crate::transcription::readiness::readiness(&definition, &plan.to.language).installed {
+    if !crate::transcription::readiness::readiness(&definition).installed {
         return Err(SwitchError::NotInstalled(definition.name.to_string()));
     }
     Ok(())
@@ -218,41 +218,18 @@ mod tests {
         assert_eq!(planned(&settings), Ok(None));
     }
 
-    /// Apple Speech and a language the model lacks are refused before any
-    /// preparation, and a lab that's off reports that instead.
+    /// A language the model lacks is refused before any preparation, and a
+    /// lab that's off reports that instead.
     #[test]
     fn an_invalid_choice_and_a_lab_that_is_off_are_refused() {
         let mut settings = AppSettings::default();
-        enabled(
-            &mut settings,
-            other(TranscriptionModelId::ParakeetUnifiedEnglish, "ja"),
-        );
-        assert!(matches!(planned(&settings), Err(SwitchError::Invalid(_))));
-        settings.model_switch_other = Some(other(TranscriptionModelId::AppleSpeech, "en"));
+        enabled(&mut settings, other(TranscriptionModelId::ParakeetV2, "ja"));
         assert!(matches!(planned(&settings), Err(SwitchError::Invalid(_))));
         settings.labs.model_switch_shortcut = false;
         assert_eq!(planned(&settings), Err(SwitchError::LabOff));
         settings.labs.model_switch_shortcut = true;
         settings.model_switch_other = None;
         assert_eq!(planned(&settings), Err(SwitchError::NoOther));
-    }
-
-    /// Apple Speech can't be the saved other choice, so swapping away from it
-    /// is refused rather than being one-way.
-    #[test]
-    fn a_current_model_that_could_not_be_the_other_choice_refuses_the_switch() {
-        let mut settings = AppSettings {
-            transcription: TranscriptionSelection {
-                model: TranscriptionModelId::AppleSpeech,
-                language: "en".into(),
-            },
-            ..AppSettings::default()
-        };
-        enabled(&mut settings, other(TranscriptionModelId::ParakeetV3, "es"));
-        assert_eq!(
-            planned(&settings),
-            Err(SwitchError::CurrentNotSwappable("Apple Speech".into()))
-        );
     }
 
     /// A missing import that runs as a fallback can't be the way back: the

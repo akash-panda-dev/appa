@@ -13,7 +13,7 @@ pub(super) fn model_infos(path: &str) -> std::result::Result<Vec<ModelInfo>, &'s
     if !crate::transcription::models::is_known_language(&language) {
         return Err("unsupported-language");
     }
-    Ok(crate::transcription::readiness::catalog_models(&language)
+    Ok(crate::transcription::readiness::catalog_models()
         .into_iter()
         .map(|model| ModelInfo {
             id: model.id_str,
@@ -48,14 +48,12 @@ pub(super) fn stream_model_prepare(
     let preparer: ModelPreparer = Box::new({
         let model = model.clone();
         move |canceled, downloaded, stage| {
-            if model.runtime.is_gguf() {
-                crate::transcription::models::download_with_stage_progress(
-                    &model,
-                    &canceled,
-                    &downloaded,
-                    &stage,
-                )?;
-            }
+            crate::transcription::models::download_with_stage_progress(
+                &model,
+                &canceled,
+                &downloaded,
+                &stage,
+            )?;
             if canceled.load(Ordering::Acquire) {
                 bail!("model preparation canceled");
             }
@@ -82,15 +80,9 @@ pub(super) fn stream_model_prepare_with(
     }
     let canceled = Arc::new(AtomicBool::new(false));
     let downloaded = Arc::new(AtomicU64::new(0));
-    let initial_stage = if matches!(
-        &model.runtime,
-        crate::transcription::models::ModelRuntime::AppleSpeech
-    ) {
-        crate::transcription::models::ModelPreparationStage::Loading as u8
-    } else {
-        crate::transcription::models::ModelPreparationStage::Downloading as u8
-    };
-    let stage = Arc::new(AtomicU8::new(initial_stage));
+    let stage = Arc::new(AtomicU8::new(
+        crate::transcription::models::ModelPreparationStage::Downloading as u8,
+    ));
     let (result_sender, result_receiver) = mpsc::sync_channel(1);
     let guard = PrepareGuard(preparing);
     let worker = thread::spawn({

@@ -425,8 +425,8 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.vocabulary_spellings",
         Kind::Bool,
-        "Labs: models that take no vocabulary (Cohere Transcribe 2, GigaAM, SenseVoice, \
-         Apple Speech) write each vocabulary term in place of its \
+        "Labs: models that take no vocabulary (Cohere Transcribe 2, GigaAM, SenseVoice) \
+         write each vocabulary term in place of its \
          \"misheard as\" spellings after a whole-clip run; off, they ignore the vocabulary",
     ),
     key(
@@ -1284,11 +1284,6 @@ pub(super) const CAPTURE_KEYS: &[Key] = &[
         "capture.replay_hotkey",
         Kind::Shortcut(HotkeySlot::CaptureReplay),
         "Labs: shortcut to export the last 15 s from Annotate's rolling replay buffer, or hold to narrate over it (macOS 27+, with labs.annotate_replay); none turns it off",
-    ),
-    key(
-        "capture.transcriber",
-        Kind::Choice(&["parakeet", "apple"]),
-        "What transcribes a capture's narration: Hex's loaded model or Apple's",
     ),
     optional(
         "capture.folder",

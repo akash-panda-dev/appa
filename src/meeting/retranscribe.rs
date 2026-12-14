@@ -231,7 +231,7 @@ pub fn start(id: &str, language: Option<String>) -> Result<(), Refusal> {
         selection.language.clone_from(language);
     }
     let model = crate::transcription::models::validate(&selection).map_err(|_| Refusal::Model)?;
-    if !crate::transcription::models::is_installed(&model, &selection.language) {
+    if !crate::transcription::models::is_installed(&model) {
         return Err(Refusal::Model);
     }
     if super::recording() {

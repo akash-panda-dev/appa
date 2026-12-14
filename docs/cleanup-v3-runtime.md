@@ -14,8 +14,8 @@ download. A changed bundle takes effect on the next model load (restart Hex or
 turn cleanup off and on to release an already-warm model). The same worker owns either model, retains idle
 unloading and per-request deadlines, and keeps the entire raw transcript if
 any line fails. Live requests carry the current transcription model's ASR
-family and dictation style; Parakeet models use `parakeet`, Apple Speech uses
-`apple`, and other recognizers use the conservative punctuated `qwen3` policy.
+family and dictation style; Parakeet models use `parakeet`, and other
+recognizers use the conservative punctuated `qwen3` policy.
 
 ## Export two inputs and five named outputs
 

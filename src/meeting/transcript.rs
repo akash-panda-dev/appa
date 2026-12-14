@@ -203,7 +203,7 @@ impl TrackTranscript {
             self.publish_sentences(next_seam, chunk.tail == 0);
             return;
         }
-        // A model without word timings (Apple Speech, Qwen3-ASR, Cohere) took over mid-track.
+        // A model without word timings (Qwen3-ASR, Cohere) took over mid-track.
         self.finish();
         let segments = transcript.segments;
         // Untimed models report either zero-length bounds (Cohere) or a single
@@ -692,7 +692,7 @@ impl ChunkModel {
             self.owned = None;
             return result;
         }
-        // In the app, follow dictation's current choice, such as Apple Speech.
+        // In the app, follow dictation's current choice.
         let mut selection = if engine.is_some() {
             crate::app_settings::transcription_selection().1
         } else {
@@ -806,15 +806,10 @@ impl ChunkModel {
     }
 }
 
-/// The engine's model when meetings can share it. Apple Speech runs outside
-/// this process, so a meeting keeps its own rather than queue dictation
-/// behind it.
+/// The engine's model when meetings can share it: the warm one, if any.
 #[cfg(target_os = "macos")]
 fn engine_model(model: &mut crate::transcription::engine::Model) -> Option<&mut Transcriber> {
-    match model.active() {
-        Some(transcriber @ Transcriber::Gguf(_)) => Some(transcriber),
-        _ => None,
-    }
+    model.active()
 }
 
 #[cfg(not(target_os = "macos"))]

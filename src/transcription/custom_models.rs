@@ -466,9 +466,9 @@ pub fn imported() -> Vec<Imported> {
         .iter()
         .map(|entry| Imported {
             definition: ModelRef::Custom(Arc::clone(&entry.definition)),
-            architecture: match &entry.definition.runtime {
-                ModelRuntime::Gguf(artifact) => artifact.architecture,
-                ModelRuntime::AppleSpeech => "",
+            architecture: {
+                let ModelRuntime::Gguf(artifact) = &entry.definition.runtime;
+                artifact.architecture
             },
             sha256: entry.manifest.sha256.clone(),
             source: entry.manifest.source.clone(),
@@ -546,7 +546,7 @@ pub fn fallback() -> TranscriptionSelection {
     let recommended = super::models::recommended_selection(&language);
     let installed = |selection: &TranscriptionSelection| {
         let model = super::models::definition(selection.model);
-        model.available() && super::models::is_installed(&model, &selection.language)
+        model.available() && super::models::is_installed(&model)
     };
     if installed(&recommended) {
         return recommended;
@@ -1173,9 +1173,7 @@ mod tests {
         assert_eq!(definition.languages.as_ref(), ["en", "de"].as_slice());
         assert!(!definition.accepts_language_hint && !definition.streams);
         assert!(is_registered(id));
-        let ModelRuntime::Gguf(artifact) = &definition.runtime else {
-            unreachable!("imports are GGUF files")
-        };
+        let ModelRuntime::Gguf(artifact) = &definition.runtime;
         assert_eq!(artifact.bytes, fs::metadata(&source).unwrap().len());
         assert_eq!(
             artifact.sha256.as_ref(),
@@ -1666,7 +1664,8 @@ mod tests {
         // Someone whose in-app download fails can add the catalog's own file
         // instead (#3859), so no catalog family is refused as foreign.
         for model in super::super::models::MODELS {
-            if let ModelRuntime::Gguf(artifact) = &model.runtime {
+            {
+                let ModelRuntime::Gguf(artifact) = &model.runtime;
                 let known = ARCHITECTURES
                     .iter()
                     .any(|(name, _)| *name == artifact.architecture);
