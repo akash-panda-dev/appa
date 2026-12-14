@@ -585,29 +585,6 @@ fn undo_takes_back_the_last_mark_then_the_crop() {
 }
 
 #[test]
-fn the_send_list_searches_titles_first() {
-    let dest = |name: &str, folder: &str, session: &str| Dest {
-        session: session.into(),
-        name: name.into(),
-        folder: Some(folder.into()),
-    };
-    let dests = vec![
-        dest("Fix the picker", "hex", "ses_a"),
-        dest("Hex editor", "rune", "ses_b"),
-        dest("Seer cards", "seer", "ses_c"),
-    ];
-    let names = |query| -> Vec<String> {
-        matching(&dests, query)
-            .into_iter()
-            .map(|d| d.name.clone())
-            .collect()
-    };
-    assert_eq!(names("hex"), ["Hex editor", "Fix the picker"]);
-    assert_eq!(names("ses_c"), ["Seer cards"]);
-    assert_eq!(names("").len(), 3);
-}
-
-#[test]
 fn an_export_without_marks_is_the_crop_of_the_shot() {
     let shot = shot([64, 48], 2.0);
     let export = Export {
@@ -747,50 +724,19 @@ fn words_land_only_while_a_dictation_is_transcribed() {
 }
 
 #[test]
-fn escape_cancels_the_words_and_their_send_but_keeps_the_panel() {
+fn escape_cancels_the_words_but_keeps_the_panel() {
     let mut editor = Editor::still(shot([800, 600], 2.0), [1470.0, 956.0]);
     let mut tx = Tx::default();
     editor.listen(Listen::Recording, &mut tx);
-    let dest = Dest {
-        session: "ses_a".into(),
-        name: "Hex editor".into(),
-        folder: None,
-    };
-    editor.deliver(Out::Send(dest.clone()), &mut tx);
-    assert_eq!(editor.waiting, Some(dest), "the send waits for the words");
 
     assert!(on_key(&mut editor, &key(Key::Escape), &mut tx));
     assert!(editor.on, "the panel stays");
     assert_eq!(editor.listen, Listen::Idle);
-    assert_eq!(editor.waiting, None, "and never sends");
     editor.heard(Some("late".into()), &mut tx);
     assert!(editor.words.is_empty(), "cancelled words never land");
 
     on_key(&mut editor, &key(Key::Escape), &mut tx);
     assert!(!editor.on, "the next Escape closes it");
-}
-
-#[test]
-fn a_waiting_send_goes_once_the_words_land() {
-    // No shot, so the send that goes stops before exporting anything.
-    let mut editor = Editor {
-        on: true,
-        ..Editor::default()
-    };
-    let mut tx = Tx::default();
-    editor.listen(Listen::Transcribing, &mut tx);
-    editor.deliver(
-        Out::Send(Dest {
-            session: "ses_a".into(),
-            name: "Hex editor".into(),
-            folder: None,
-        }),
-        &mut tx,
-    );
-    assert!(editor.waiting.is_some());
-    editor.heard(Some("Ship it.".into()), &mut tx);
-    assert_eq!(editor.waiting, None);
-    assert_eq!(editor.words, "Ship it.");
 }
 
 #[test]
@@ -822,8 +768,7 @@ fn key(key: Key) -> KeyEvent {
 }
 
 /// The editor over a 960 × 640 display: a 1440 × 900 shot at 2× with an
-/// arrow, a box, text, and a crop, then with the Send to… list open, then
-/// with words said over it while a dictation still records, then a tiny
+/// arrow, a box, text, and a crop, then with words said over it while a dictation still records, then a tiny
 /// 60 × 30 crop grown to twice its points, against
 /// `tests/golden/screenshot-editor-*.png`. `HEX_UPDATE_GOLDENS=1` rewrites
 /// them and `HEX_GOLDEN_RENDERS` also writes them there. Without a GPU
@@ -838,13 +783,12 @@ fn editor_goldens() {
     const SCREEN: [f32; 2] = [960.0, 640.0];
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
     let mut misses = Vec::new();
-    for (name, send, words, trim) in [
-        ("marks", false, false, false),
-        ("send", true, false, false),
-        ("words", false, true, false),
-        ("trim", false, false, true),
-        ("failed", false, false, false),
-        ("small", false, false, false),
+    for (name, words, trim) in [
+        ("marks", false, false),
+        ("words", true, false),
+        ("trim", false, true),
+        ("failed", false, false),
+        ("small", false, false),
     ] {
         for dark in [false, true] {
             let theme = if dark { "dark" } else { "light" };
@@ -894,24 +838,6 @@ fn editor_goldens() {
             if words {
                 editor.words = WORDS.into();
                 editor.listen = Listen::Recording;
-            }
-            if send {
-                editor.send = Some(SendList {
-                    query: "hex".into(),
-                    sessions: Sessions::Ready(vec![
-                        Dest {
-                            session: "ses_a".into(),
-                            name: "Hex editor".into(),
-                            folder: Some("hex".into()),
-                        },
-                        Dest {
-                            session: "ses_b".into(),
-                            name: "Fix the picker crosshair".into(),
-                            folder: Some("hex".into()),
-                        },
-                    ]),
-                    selected: 0,
-                });
             }
             let mut rt = crate::rune_ui::offscreen::runtime(
                 editor,
