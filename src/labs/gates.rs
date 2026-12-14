@@ -163,14 +163,6 @@ pub fn keep_on_clipboard() -> bool {
     feature_on(Feature::KeepOnClipboard)
 }
 
-/// When dictating into the OpenCode desktop app, paste the dictation's audio
-/// alongside the words without saving anything to disk (macOS; read as a
-/// capture is submitted and again as its paste commits).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn paste_dictation_audio() -> bool {
-    feature_on(Feature::PasteDictationAudio)
-}
-
 /// A dictation goes to the clipboard and is never pasted (macOS and
 /// Windows; read as each dictation's output commits).
 #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
@@ -235,17 +227,16 @@ pub fn clean_up() -> bool {
 }
 
 /// Labs › Neutral voice: a dictation in a mode that opts in is rewritten into
-/// plain, neutral wording on this Mac, instead of the OpenCode rewrite and
-/// the cleanup (read as each dictation's processing starts, and for the HUD's
-/// processing stage).
+/// plain, neutral wording on this Mac, instead of the cleanup (read as each
+/// dictation's processing starts, and for the HUD's processing stage).
 pub fn neutral_voice() -> bool {
     feature_on(Feature::NeutralVoice)
 }
 
 /// Labs › Rewrite as a prompt: a dictation in a mode that opts in is
 /// restructured into a short prompt for a coding agent on this Mac, instead
-/// of the OpenCode rewrite and the cleanup (read as each dictation's
-/// processing starts, and for the HUD's processing stage).
+/// of the cleanup (read as each dictation's processing starts, and for the
+/// HUD's processing stage).
 pub fn prompt_rewrite() -> bool {
     feature_on(Feature::PromptRewrite)
 }

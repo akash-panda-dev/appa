@@ -160,10 +160,6 @@ pub struct LabsSettings {
     pub airpods_stereo: bool,
     /// A pasted dictation stays on the clipboard, not the previous one (macOS and Windows, issue 200).
     pub keep_on_clipboard: bool,
-    /// When dictating into the OpenCode desktop app, paste the dictation's
-    /// audio alongside the words without saving anything to disk (macOS;
-    /// Labs › Paste dictation audio).
-    pub paste_dictation_audio: bool,
     /// A dictation is put on the clipboard and never pasted (macOS and Windows, issue 629).
     pub copy_only: bool,
     /// A dictation pastes into the app its capture started in, bringing it
@@ -186,12 +182,10 @@ pub struct LabsSettings {
     pub italian_cleanup: bool,
     pub clean_up_with_apple_intelligence: bool,
     /// A dictation in a mode that opts in is rewritten into plain, neutral
-    /// wording on this Mac instead of the OpenCode rewrite and the cleanup
-    /// (macOS).
+    /// wording on this Mac instead of the cleanup (macOS).
     pub neutral_voice: bool,
     /// A dictation in a mode that opts in is restructured into a short prompt
-    /// for a coding agent on this Mac instead of the OpenCode rewrite and the
-    /// cleanup (macOS).
+    /// for a coding agent on this Mac instead of the cleanup (macOS).
     pub prompt_rewrite: bool,
     /// `second_dictation_hotkey` dictates like the dictation shortcut (issue 627).
     pub second_dictation_shortcut: bool,
@@ -483,7 +477,7 @@ pub struct LabsSettings {
     /// recording, which the release still finishes (macOS and Windows).
     pub hold_through_keys: bool,
     /// The Modes editor joins the sidebar: every mode's apps, corrections,
-    /// OpenCode rewrite, and transformations.
+    /// and transformations.
     pub modes_editor: bool,
     /// Settings › Labs' groups opened or closed by hand, by `labs::Group`
     /// id; a group not here is open while it holds a lab that's on.
@@ -625,7 +619,6 @@ impl Default for LabsSettings {
             airpods_direct_capture: false,
             airpods_stereo: false,
             keep_on_clipboard: false,
-            paste_dictation_audio: false,
             copy_only: false,
             return_to_app: false,
             horizon_typing: false,

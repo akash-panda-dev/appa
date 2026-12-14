@@ -42,9 +42,6 @@ impl Feature {
             Self::KeepOnClipboard => {
                 "Leave the dictation on the clipboard after pasting instead of restoring what was there"
             }
-            Self::PasteDictationAudio => {
-                "When you dictate into the OpenCode desktop app, paste the dictation's audio alongside the words. OpenCode uses the audio when its model can listen, and the words otherwise; nothing is saved to disk (macOS)"
-            }
             Self::CopyOnly => "Put the dictation on the clipboard instead of pasting it",
             Self::ReturnToApp => {
                 "If another app comes to the front while you dictate, switch back to the app you started in before pasting"
@@ -217,7 +214,7 @@ impl Feature {
                 "If a shortcut is made only of Option, Command, Shift, Control, or Globe, with no letter or number key, pressing another key or clicking after the first second no longer ends the dictation; let go to finish. Before that first second a chord still ends it, and a shortcut with a key is unchanged"
             }
             Self::ModesEditor => {
-                "Edit each mode's apps and websites, corrections, OpenCode rewrite (on or off, and its model), and transformations in a Modes pane; Output stays the read-only view"
+                "Edit each mode's apps and websites, corrections, and transformations in a Modes pane; Output stays the read-only view"
             }
             Self::VocabularyFiles => {
                 "Import terms from a CSV file into the vocabulary sheet, merging them into the list, and export the list as a CSV file"
@@ -229,7 +226,7 @@ impl Feature {
                 "Adds hex annotate zoom, inspect, and frames so coding agents can read a capture closely"
             }
             Self::AnnotateShortcutPastes => {
-                "While a finished capture's capsule shows Paste (no suggestion, no sessions, or OpenCode not running) and no list is open, the Annotate shortcut pastes the capture into the app in front as clicking Paste does; the next press records, and a capsule with a suggestion still opens the search (macOS)"
+                "While a finished capture's capsule shows Paste and no list is open, the Annotate shortcut pastes the capture into the app in front as clicking Paste does; the next press records (macOS)"
             }
             Self::Signature => {
                 "Each normal dictation pastes with your signature on its own line at the end, and Paste Last and History keep the same text; not added to raw, printed, or API output"
@@ -277,7 +274,7 @@ impl Feature {
                 "Add Start Dictation to the menu bar, which reads Stop Dictation while a dictation records. It does what the dictation shortcut and hex dictation toggle do, into the app that was in front, with the same sounds and indicator (macOS)"
             }
             Self::LiquidGlassHud => {
-                "Give the dictation HUD and Hex's other floating panels (the meeting capsules, Annotate's capsule and session list, the Paste Last picker, and the screenshot card) one smoked Liquid Glass shell with a hairline edge. The HUD appears at once when recording starts, and a hover control locks a held dictation hands-free and finishes it once locked; processing stays stock (macOS)"
+                "Give the dictation HUD and Hex's other floating panels (the meeting capsules, Annotate's capsule, the Paste Last picker, and the screenshot card) one smoked Liquid Glass shell with a hairline edge. The HUD appears at once when recording starts, and a hover control locks a held dictation hands-free and finishes it once locked; processing stays stock (macOS)"
             }
             Self::MeetingShortcut => {
                 "Start a meeting recording when idle, or stop and transcribe the active one, with a keyboard shortcut (meetings.hotkey)"

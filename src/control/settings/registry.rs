@@ -517,11 +517,6 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: leave the dictation on the clipboard after pasting instead of restoring what was there",
     ),
     key(
-        "labs.paste_dictation_audio",
-        Kind::Bool,
-        "Labs: paste the dictation's audio alongside the words when dictating into the OpenCode desktop app, without saving anything to disk (macOS)",
-    ),
-    key(
         "labs.copy_only",
         Kind::Bool,
         "Labs: put the dictation on the clipboard instead of pasting it (macOS and Windows)",
@@ -649,8 +644,7 @@ pub(super) const KEYS: &[Key] = &[
         "labs.modes_editor",
         Kind::Bool,
         "Labs: a Modes pane in the main sidebar edits each mode's apps and websites, \
-         corrections, OpenCode rewrite (on or off, and its model), and transformations; \
-         Output stays the read-only view",
+         corrections, and transformations; Output stays the read-only view",
     ),
     key(
         "labs.benchmark_details",
