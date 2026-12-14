@@ -11,7 +11,7 @@
 //! timeline through a bounded sink (no second stream) and hands it to
 //! `SealedCapture::finish` ([`AudioIn::External`]), and its words come from
 //! the dictation engine's loaded model as foreground work. The engine runs
-//! with [`SharedResources::none`]: no ingest server, delivery retries, or
+//! with [`SharedResources::none`]: no ingest server or
 //! global shortcuts. [`CaptureHost::start`] does nothing unless the
 //! experiment is on and the person turned captures on (`capture.enabled`).
 //!

@@ -136,8 +136,7 @@ the running desktop app's authenticated API (Labs › Process API transcripts,
 off by default; `true` and `1` are aliases). When present, the response keeps
 `transcript` and `durationMs` and adds `processed`: the same text a paste with
 no matching app or website mode would use, after global replacements, Global
-mode corrections, the optional OpenCode rewrite, and Global's selected
-transformations. Processing is best-effort and deadline-bounded like a paste,
+mode corrections, and Global's selected transformations. Processing is best-effort and deadline-bounded like a paste,
 so a failed stage keeps its input and the request still succeeds. It never
 pastes, records History, updates the last dictation, or touches the clipboard.
 Any other value, or a repeated parameter, answers `400 invalid-request`.
@@ -408,7 +407,6 @@ cold model because model residency is transient.
 - No service-owned microphone capture, levels, hotkeys, paste, or clipboard.
 - No partial transcripts.
 - No compressed audio codecs.
-- No OpenCode rewrite profiles.
 - No non-localhost access.
 - No ordinary browser bootstrap.
 - No cross-host warm-runtime sharing or service election.

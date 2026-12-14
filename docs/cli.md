@@ -82,9 +82,7 @@ hex
 ├── annotate (alias capture)       Annotate
 │   ├── start|stop|cancel|replay|status  record a capture, end or discard it, save the last 15 s, or report
 │   ├── list [--limit N]           the newest captures in the captures folder
-│   ├── show <capture>             one capture's words, files, and where it went
-│   ├── send <capture> [--to <session>] [--always]  send it to an OpenCode session
-│   ├── route <capture> [--ask-jev]  what routing sees and decides; sends nothing
+│   ├── show <capture>             one capture's words and files
 │   └── inspect|zoom|frames        Labs: read a capture for a coding agent (off by default)
 ├── screenshot [--pick]           Labs (macOS): shoot the display under the pointer and print the PNG's path; --pick opens the ⌘⇧4 picker
 ├── labs [on|off <feature>]       list Labs features or turn one on/off; edits settings.json
@@ -350,7 +348,7 @@ goes to the running Hex. `capture stop` replies at once with the bundle
 path while the words and files are written in the background; `capture replay`
 (macOS 27+, Dev Lab `annotate-replay` on) exports the rolling 15 s
 `SCClipBufferingOutput` display buffer to `<bundle>/recording.mp4` and replies
-with the bundle path while keyframes, clipboard copy, and routing finish on the
+with the bundle path while keyframes and clipboard copy finish on the
 same queue (`unsupported` outside macOS 27+, `feature-off` while
 `labs.annotate_replay` is off); `capture status`
 lists bundles still writing and the last outcome (`last`: `bundle`, `stage`
@@ -362,18 +360,8 @@ are still writing is refused with `busy`. Every action is idempotent.
 
 `<capture>` is a bundle name (`<id>.hexannotation` or `<id>.scrawl`, the extension
 optional), a path, or `latest` (newest readable completed package, not a paste receipt).
-`show` reads [both formats](hex-annotation.md) in place. `send` on legacy originals
-is refused rather than modifying them. `list`, `show`, and `route` read the captures
-folder without needing the listener; `send` needs Annotate on and a listening
-Hex. `send` with `--to` takes a session ID; for the newest capture it also
-takes a name its route lists, and it acts as the capsule's pick, so the
-capsule's Undo follows it. Without `--to` it goes where the capture's route
-(its rule, or its first guess) or its last send says. `--always`, for the
-newest capture only, also saves a rule sending its site or app there, as the
-capsule's ⇧⏎ does. Its reply says what became of it (`Sent to …`,
-`Queued for …` when OpenCode didn't answer, which Hex retries). `route` is
-what routing sees and decides (`--explain` is accepted); `--ask-jev` asks Jev
-again, one network call. An unknown capture is refused with `not-found`.
+`show` reads [both formats](hex-annotation.md) in place. `list` and `show` read the
+captures folder without needing the listener. An unknown capture is refused with `not-found`.
 
 `inspect`, `zoom`, and `frames` are Labs › Agent tools for captures
 (`labs.annotate_agent_tools`, off by default; `hex labs on
@@ -619,7 +607,6 @@ history-clear | check-for-updates | launch-at-login {enabled?}
 vocabulary-list | vocabulary-add {term, sounds_like} | vocabulary-remove {term}
 scrawl-capture {action}                          action: start | stop | cancel | status; Annotate
 scrawl-capture-list {limit?} | scrawl-capture-show {capture}
-scrawl-capture-send {capture, to?, always?} | scrawl-capture-route {capture, ask_jev}
 ```
 
 Optional fields may be left out. `hex start` and `hex logs` are local and have
@@ -887,10 +874,7 @@ support this lab.
   `capture.enabled`, `capture.hotkey` (default `option+shift+s`),
   `capture.replay_hotkey` (reopen the last capture's capsule),
   `capture.transcriber`, `capture.folder`, `capture.media_days`,
-  `capture.bundle_days`, `capture.routing`,
-  `capture.routing.agent_host` (`hex settings set capture.routing.agent_host <ssh-host>`
-  when OpenCode runs on another computer over SSH; `HEX_AGENT_HOST` overrides
-  at runtime), `capture.routing.agent_opencode` (`HEX_AGENT_OPENCODE`), and
+  `capture.bundle_days`, and
   `capture.show_overlays_in_recordings` (default off; on lets screen
   recordings, Hex's captures included, show its overlays). Capture shortcuts
   require a non-modifier key and must not collide with active dictation or

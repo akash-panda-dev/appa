@@ -264,7 +264,7 @@ hex app
 ├── named event already held -> signal it (the running app shows its window) -> exit
 └── becomes the app                                   // windows::rune::open
     ├── the local API's POST /control -> control::host::answer
-    ├── runtime thread: WindowsDesktopHost (listener, model preparation, OpenCode, transformations, updater), publishes every 250 ms
+    ├── runtime thread: WindowsDesktopHost (listener, model preparation, transformations, updater), publishes every 250 ms
     ├── main thread: rune::App's winit loop and the window; rune::Tray runs on its own thread
     ├── --hidden -> windowless start; close -> hide (keep_running)
     ├── tray Show or a relaunch -> AppHandle::open (shows and focuses)
@@ -398,19 +398,7 @@ The Windows window uses the shared design system
 ([design-system.md](design-system.md)): the same Rune panes as macOS and
 Linux under the native title bar. Mode processing and transformations run
 through the same `dictation/processor` and `personal_commands` modules as
-macOS. Annotate's sends reach the running OpenCode service the same way as on
-macOS: its registration file and loopback HTTP, never a CLI. An OpenCode
-service running inside WSL2 is
-found only with Labs › OpenCode in WSL on: WSL2 forwards its loopback URL, and
-the lab adds
-the default distribution's registration and a Linux workspace path for
-`x-opencode-directory`. With the lab on, a WSL service that answers is used
-ahead of a Windows one; the Windows service is used when WSL answers nothing.
-Annotate's capture sends use the same service: the summary header and the
-prompt's "Recorded at" line both name the capture folder as a Linux `/mnt/…`
-path. Annotate's Copy and Paste keep the Windows path in the header and add
-an "Open the folder at /mnt/…" line under it while that service answers.
-Off, Hex reads only the Windows registration and an OpenCode in WSL isn't found.
+macOS.
 Remaining panes should be added only with their complete Windows behavior;
 empty look-alike screens do not count as parity.
 

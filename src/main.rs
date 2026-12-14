@@ -558,23 +558,6 @@ mod tests {
                 parse(&["hex", "capture", "stop", "--json"]),
                 Ok(Some(Command::Control(ControlCli::Annotate { command: crate::control::cli::CaptureCommand::Stop { output } }))) if output.json
             ));
-            assert!(matches!(
-                parse(&["hex", "capture", "send", "latest", "--to", "ses_1"]),
-                Ok(Some(Command::Control(ControlCli::Annotate {
-                    command: crate::control::cli::CaptureCommand::Send { capture, to: Some(to), .. }
-                }))) if capture == "latest" && to == "ses_1"
-            ));
-            assert!(matches!(
-                parse(&["hex", "capture", "send", "latest", "--always"]),
-                Ok(Some(Command::Control(ControlCli::Annotate {
-                    command: crate::control::cli::CaptureCommand::Send {
-                        to: None,
-                        always: true,
-                        ..
-                    }
-                })))
-            ));
-            assert!(parse(&["hex", "capture", "route", "latest", "--explain"]).is_ok());
         }
         assert!(matches!(
             parse(&["hex", "status", "--json"]),

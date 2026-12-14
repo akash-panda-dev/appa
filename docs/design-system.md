@@ -131,7 +131,7 @@ field's icon (the kit field's own inset).
 | `METRICS.detail_pad` | 24 | From the split rule to the detail text; the far side follows the page edge |
 | `METRICS.fact_label_w` | 120 | Fact label column width |
 | `METRICS.copy_w` | 280 | Centred empty-state and option copy width |
-| `ModalWidth::{Narrow, Medium, Wide}` | 460 / 560 / 640 | Sounds, Stats / Calls, Auto-send rules / Shortcut mode, Vocabulary |
+| `ModalWidth::{Narrow, Medium, Wide}` | 460 / 560 / 640 | Sounds, Stats / Calls / Shortcut mode, Vocabulary |
 | `MODAL.{top, bottom, gap, margin}` | 20 / 16 / 16 / 24 | Modal vertical rhythm and window clearance |
 | `CAPSULE.radius` / `window_inset` | 14 / 4 | Capsule shell radius and transparent window margin |
 | `CAPSULE.{chip, row, button}_inset` | 4 / 6 / 8 | Concentric inner insets (radii 10 / 8 / 6) |
