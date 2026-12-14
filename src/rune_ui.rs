@@ -103,9 +103,8 @@ use sidebar::{BuildKind, Pane, pane_header, pane_header_rule, sidebar};
 
 /// How long typing pauses before a text field's edit is saved.
 const DRAFT_DELAY: Duration = Duration::from_millis(250);
-/// How often timed state (draft saves, "Saved" badges, the OpenCode retry,
-/// the setup beat, permission polling) is checked while something in the window
-/// is active.
+/// How often timed state (draft saves, "Saved" badges, the setup beat,
+/// permission polling) is checked while something in the window is active.
 const WINDOW_TICK: Duration = Duration::from_millis(250);
 /// Fallback tick when the Settings window is visible on screen at rest (no
 /// active capture, model preparation, pending drafts, or live-polling pane).
@@ -1263,7 +1262,7 @@ fn setup(ui: &mut Ui, waker: Waker) {
 }
 
 /// Runs before every frame: adopts service updates, follows shortcut
-/// capture, model preparation, the OpenCode catalog, history, and setup, and
+/// capture, model preparation, history, and setup, and
 /// saves paused text edits. True when anything shown changed.
 fn poll(ui: &mut Ui, clock: f64, tx: &mut Tx) -> bool {
     let on_screen = ui.is_on_screen();

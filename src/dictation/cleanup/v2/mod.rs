@@ -245,7 +245,7 @@ fn clean_with_lines(
     let observation = |fallback| ProcessingObservation {
         profile: PROFILE.into(),
         latency_ms,
-        // The tagger runs on this Mac; no OpenCode model is asked.
+        // The tagger runs on this Mac; no remote model is asked.
         model: None,
         fallback,
     };

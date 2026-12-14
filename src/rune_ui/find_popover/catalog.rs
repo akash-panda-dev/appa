@@ -418,13 +418,6 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
                 tr("Hold while recording to draw"),
             );
         }
-        add(
-            a,
-            "auto-send",
-            section,
-            tr("Auto-send rules"),
-            tr("Send matching annotations automatically"),
-        );
         add(a, "capture-retention", section, tr("Keep"), tr("Retention"));
         add(
             a,

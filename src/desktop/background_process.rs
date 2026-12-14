@@ -1,4 +1,4 @@
-//! Child processes Hex starts for its own work: the OpenCode CLI, curl, and
+//! Child processes Hex starts for its own work, such as curl and
 //! PowerShell. The native app detaches from its console, so on Windows each
 //! console program would otherwise open a terminal window of its own, and
 //! closing it would kill the child.

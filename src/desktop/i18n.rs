@@ -35,7 +35,6 @@ mod horizon_typing;
 mod hud_height;
 mod hungarian;
 mod labs;
-mod last_session;
 mod meet_app;
 mod meeting_audio_source;
 mod meeting_events;
@@ -51,7 +50,6 @@ mod model_switch;
 pub(crate) mod numbers;
 mod onboarding;
 mod only_my_languages;
-mod paste_dictation_audio;
 mod paste_inspector;
 mod portuguese;
 mod rise_and_fall;
@@ -342,7 +340,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(middle_mouse::TRANSLATIONS)
         .chain(shortcut_paste::TRANSLATIONS)
         .chain(paste_inspector::TRANSLATIONS)
-        .chain(last_session::TRANSLATIONS)
         .chain(speaker_names::TRANSLATIONS)
         .chain(style::TRANSLATIONS)
         .chain(signature::TRANSLATIONS)
@@ -369,7 +366,6 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(rise_and_fall::TRANSLATIONS)
         .chain(window_refresh::TRANSLATIONS)
         .chain(horizon_typing::TRANSLATIONS)
-        .chain(paste_dictation_audio::TRANSLATIONS)
         .chain(vocabulary_spellings::TRANSLATIONS)
         .chain(sound_alike_vocabulary::TRANSLATIONS)
         .chain(only_my_languages::TRANSLATIONS)
