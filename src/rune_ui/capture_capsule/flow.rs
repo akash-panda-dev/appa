@@ -103,7 +103,9 @@ pub(crate) enum Input {
     /// A capture's stage, from `capture_host`'s engine events.
     Stage(Stage),
     /// The finished annotation this capsule represents.
-    Written { bundle: std::path::PathBuf },
+    Written {
+        bundle: std::path::PathBuf,
+    },
     /// Something failed, and why, when the host knows.
     Failed(Failure, Option<String>),
     /// An iPhone was cabled (true) or unplugged.

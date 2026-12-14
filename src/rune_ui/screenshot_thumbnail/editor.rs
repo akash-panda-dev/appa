@@ -1285,7 +1285,7 @@ fn open_from(path: PathBuf, words: String, from: Option<From>) {
                 s.file = Some(path);
                 s.words = words;
                 s.listen = Listen::Idle;
-                        s.generation = GENERATION.fetch_add(1, Ordering::Relaxed);
+                s.generation = GENERATION.fetch_add(1, Ordering::Relaxed);
                 *OPEN.lock().unwrap_or_else(|e| e.into_inner()) =
                     Some((s.generation, s.file.clone().unwrap()));
                 pin_display(&handle, None);

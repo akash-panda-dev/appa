@@ -1313,5 +1313,4 @@ mod tests {
         ui.meetings.stop_pending = true;
         assert!(!follows_live_transcript(&ui, live));
     }
-
 }

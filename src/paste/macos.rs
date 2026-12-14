@@ -272,12 +272,8 @@ impl Paster {
     /// or copy-only mode, and it never activates another app.
     #[cfg(hex_capture)]
     pub(super) fn insert_recent_text(&mut self, text: &str, target: &recent::Target) -> Result<()> {
-        self.insert_text(
-            text,
-            PasteMode::Continue,
-            Some(&|| target.unchanged()),
-        )
-        .map(drop)
+        self.insert_text(text, PasteMode::Continue, Some(&|| target.unchanged()))
+            .map(drop)
     }
 
     fn insert_text(
@@ -322,9 +318,7 @@ impl Paster {
                 self.type_into_frontmost(&text, joinable, typing, focused)?
             }
             Some(_) => return Err(eyre!("paste target changed")),
-            None => {
-                self.paste_through_clipboard(&text, joinable, bundle_id.as_deref(), focused)?
-            }
+            None => self.paste_through_clipboard(&text, joinable, bundle_id.as_deref(), focused)?,
         }
         self.continuation.record(revision, joinable, text.clone());
         Ok(text)

@@ -1025,10 +1025,7 @@ pub fn build_bundle_from_parts(
             for (rel, bytes) in &prep.frame_pngs {
                 crate::bundle::write_private(&bundle_dir.join(rel), bytes)?;
             }
-            crate::bundle::write_private(
-                &bundle_dir.join("summary.md"),
-                summary.as_bytes(),
-            )?;
+            crate::bundle::write_private(&bundle_dir.join("summary.md"), summary.as_bytes())?;
             capture::publish_manifest(bundle_dir, &bundle)?;
         }
         BundleOutput::Rendered {

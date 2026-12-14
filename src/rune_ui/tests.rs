@@ -800,7 +800,10 @@ fn a_draft_keeps_only_its_own_editor() {
     assert!(ui.save_drafts(start + DRAFT_DELAY));
     assert_eq!(ui.settings.vocabulary[0].term, "OpenCode");
     assert_eq!(
-        ui.settings.dictation_processing.default_mode.transformations,
+        ui.settings
+            .dictation_processing
+            .default_mode
+            .transformations,
         ["lowercase"]
     );
 }

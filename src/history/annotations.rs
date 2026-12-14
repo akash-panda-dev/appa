@@ -369,7 +369,7 @@ mod tests {
             !listed[0].expired,
             "a bundle that never had a movie hasn't lost one"
         );
-        assert!(older.matches(&["blue".into(), "hex".into()]));
+        assert!(older.matches(&["blue".into(), "brave".into()]));
         assert!(older.matches(&["annotation".into()]));
         assert!(!older.matches(&["red".into()]));
         assert_ne!(listed[0].id, listed[1].id);

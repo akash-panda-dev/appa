@@ -12,10 +12,7 @@ use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant
 use super::clip::{Clip, Grip, duration_label, position_label, size_label};
 use super::layers;
 use super::marks::{self, Mark, Tool};
-use super::{
-    Editor, Layout, Listen, Out, PAD, Pressed, Shot, clamp_panel,
-    zoom,
-};
+use super::{Editor, Layout, Listen, Out, PAD, Pressed, Shot, clamp_panel, zoom};
 use crate::app_settings::ExportSize;
 use crate::desktop::i18n::tr;
 use crate::rune_ui::capture_capsule::ink::{ink_red, layer};
@@ -148,8 +145,7 @@ pub(crate) fn view(s: &Editor, cx: &mut Cx<Editor>) -> El {
             .child(transport_el(p, clip, layout))
             .child(strip_el(p, clip, layout));
     }
-    let panel =
-        layers::panel_drop_target(panel.child(words_el(p, s, layout)), s.clip.is_none());
+    let panel = layers::panel_drop_target(panel.child(words_el(p, s, layout)), s.clip.is_none());
     root.child(panel).children(zoom::flying(p, s))
 }
 
@@ -708,4 +704,3 @@ fn icon(tool: Tool) -> &'static rune::Icon {
         Tool::Crop => &CROP_TOOL,
     }
 }
-

@@ -203,11 +203,8 @@ impl ProcessTapSource {
         self.close();
         let callbacks = Arc::new(AtomicU64::new(0));
         let format_error = Arc::new(AtomicBool::new(false));
-        let (tap, rate, consumer) = Tap::start(
-            &recorded,
-            Arc::clone(&callbacks),
-            Arc::clone(&format_error),
-        )?;
+        let (tap, rate, consumer) =
+            Tap::start(&recorded, Arc::clone(&callbacks), Arc::clone(&format_error))?;
         let now = Instant::now();
         self.resample = Some(To16k::new(rate)?);
         self.tap = Some(tap);
@@ -268,11 +265,8 @@ impl ProcessTapSource {
             .then(default_output_uid)
             .flatten();
         let target_device = self.target_device_id();
-        let (tap, rate, mut consumer) = Tap::start(
-            &recorded,
-            Arc::clone(&callbacks),
-            Arc::clone(&format_error),
-        )?;
+        let (tap, rate, mut consumer) =
+            Tap::start(&recorded, Arc::clone(&callbacks), Arc::clone(&format_error))?;
         let resample = To16k::new(rate)?;
         self.flush(sink);
         self.tap = None;

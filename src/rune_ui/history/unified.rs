@@ -359,11 +359,9 @@ impl Entry<'_> {
             Self::File(e) => {
                 let fields = match e {
                     Listed::Saved(e) => format!("{} {} {}", e.words, e.name(), e.kind.label()),
-                    Listed::Annotated(a) => format!(
-                        "{} {} annotation",
-                        a.words,
-                        a.app.as_deref().unwrap_or("")
-                    ),
+                    Listed::Annotated(a) => {
+                        format!("{} {} annotation", a.words, a.app.as_deref().unwrap_or(""))
+                    }
                 };
                 let fields = fields.to_lowercase();
                 terms.iter().all(|s| fields.contains(s))

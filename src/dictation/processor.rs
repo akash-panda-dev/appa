@@ -811,9 +811,8 @@ mod tests {
         };
         let said = "Um, so call ravi on Thursday.";
         let run = |text: &str, language: &str, source: Source, labs: DictationLabs| {
-            profiles.process_cancellable_inner(
-                text, language, &context, &cancelled, source, true, labs,
-            )
+            profiles
+                .process_cancellable_inner(text, language, &context, &cancelled, source, true, labs)
         };
         crate::dictation::cleanup::stand_in_v2(Some(Ok(&["um", "so"])));
 

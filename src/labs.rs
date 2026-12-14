@@ -266,11 +266,10 @@ fn linger_seconds(settings: &LabsSettings) -> u64 {
 fn store_stop_phrase_text(phrase: &str) {
     *STOP_PHRASE_TEXT
         .write()
-        .unwrap_or_else(|error| error.into_inner()) =
-        crate::dictation::phrase::accepted_phrase_or(
-            phrase,
-            crate::dictation::stop_phrase::DEFAULT_PHRASE,
-        );
+        .unwrap_or_else(|error| error.into_inner()) = crate::dictation::phrase::accepted_phrase_or(
+        phrase,
+        crate::dictation::stop_phrase::DEFAULT_PHRASE,
+    );
 }
 
 /// Records the signature each normal dictation gets; invalid text reads as
@@ -292,11 +291,10 @@ fn store_signature_text(signature: &str) {
 fn store_clipboard_phrase_text(phrase: &str) {
     *CLIPBOARD_PHRASE_TEXT
         .write()
-        .unwrap_or_else(|error| error.into_inner()) =
-        crate::dictation::phrase::accepted_phrase_or(
-            phrase,
-            crate::dictation::clipboard_phrase::DEFAULT_PHRASE,
-        );
+        .unwrap_or_else(|error| error.into_inner()) = crate::dictation::phrase::accepted_phrase_or(
+        phrase,
+        crate::dictation::clipboard_phrase::DEFAULT_PHRASE,
+    );
 }
 
 /// Records the style each normal dictation is written as. An unknown value

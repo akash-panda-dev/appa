@@ -489,4 +489,3 @@ fn liquid_glass_hud_lab_switch_is_off_by_default_and_flips_through_accessibility
     assert!(rt.state.settings.labs.liquid_glass_hud);
     assert!(states(&node(&rt, "lab-liquid-glass-hud")).contains(&"checked"));
 }
-

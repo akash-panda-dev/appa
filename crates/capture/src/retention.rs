@@ -199,9 +199,7 @@ fn plan_packages(captures: &Path, policy: &Policy, now: SystemTime) -> Vec<Actio
     bundles.sort();
     let mut actions = Vec::new();
     for dir in bundles {
-        if dir.join(PINNED).exists()
-            || is_claimed(&dir)
-        {
+        if dir.join(PINNED).exists() || is_claimed(&dir) {
             continue;
         }
         // Neither the directory's age nor a partial/future manifest gives Hex ownership.

@@ -614,10 +614,7 @@ mod tests {
         );
         let mut failed = settled("a", Stage::Done);
         failed.last.as_mut().unwrap().copy_error = Some("clipboard busy".into());
-        assert_eq!(
-            follow.next(&failed),
-            [Input::CopyFailed, written("a")]
-        );
+        assert_eq!(follow.next(&failed), [Input::CopyFailed, written("a")]);
         // Once the retry clears copy_error on the same bundle, Follow emits Copied.
         assert_eq!(follow.next(&settled("a", Stage::Done)), [Input::Copied]);
         assert_eq!(follow.next(&settled("a", Stage::Done)), []);
@@ -653,10 +650,7 @@ mod tests {
             follow.next(&finishing("a", Stage::Transcribing, false)),
             [Input::Stage(Stage::Transcribing)]
         );
-        assert_eq!(
-            follow.next(&settled("a", Stage::Done)),
-            [written("a")]
-        );
+        assert_eq!(follow.next(&settled("a", Stage::Done)), [written("a")]);
         assert_eq!(follow.next(&settled("a", Stage::Done)), []);
     }
 
@@ -749,16 +743,10 @@ mod tests {
         uncopied.last.as_mut().unwrap().copy_error = Some("pasteboard refused".into());
         let mut follow = Follow::default();
         follow.next(&recording("a"));
-        assert_eq!(
-            follow.next(&uncopied),
-            [Input::CopyFailed, written("a")]
-        );
+        assert_eq!(follow.next(&uncopied), [Input::CopyFailed, written("a")]);
         let mut follow = Follow::default();
         follow.next(&recording("a"));
-        assert_eq!(
-            follow.next(&settled("a", Stage::Done)),
-            [written("a")]
-        );
+        assert_eq!(follow.next(&settled("a", Stage::Done)), [written("a")]);
     }
 
     #[test]
@@ -880,10 +868,7 @@ mod tests {
         let mut c_failed = finishing("b", Stage::Writing, false);
         c_failed.last = settled("c", Stage::Failed).last;
         assert_eq!(follow.next(&c_failed), []);
-        assert_eq!(
-            follow.next(&settled("b", Stage::Done)),
-            [written("b")]
-        );
+        assert_eq!(follow.next(&settled("b", Stage::Done)), [written("b")]);
     }
 
     /// A start that fails before any snapshot shows it is the newest thing

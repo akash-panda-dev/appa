@@ -85,9 +85,7 @@ struct MacOutputAdapter<'a, F> {
     history_ms: Option<u128>,
 }
 
-impl<F: FnMut(&str, PasteMode) -> Result<String>> OutputAdapter
-    for MacOutputAdapter<'_, F>
-{
+impl<F: FnMut(&str, PasteMode) -> Result<String>> OutputAdapter for MacOutputAdapter<'_, F> {
     fn clipboard_text(&mut self) -> Option<String> {
         crate::dictation::clipboard_phrase::system_text()
     }

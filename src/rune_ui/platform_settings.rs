@@ -10,8 +10,7 @@ use rune::{El, Icon, row, text};
 
 use super::controls::{
     ButtonKind, CardRow, Choice, DESCRIPTION, Paint, SELECT_WIDTH, SelectAction, card,
-    folder_label, icon_row, icon_toggle_row, nested, note, section, select_sized,
-    setting_row,
+    folder_label, icon_row, icon_toggle_row, nested, note, section, select_sized, setting_row,
 };
 use super::lists::{PermissionControl, permission_control};
 use super::paste_access::PasteAccess;

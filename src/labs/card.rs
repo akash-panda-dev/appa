@@ -326,9 +326,7 @@ impl Feature {
             Self::HoldThroughKeys => {
                 "If a shortcut is made only of Option, Command, Shift, Control, or Globe, with no letter or number key, pressing another key or clicking after the first second no longer ends the dictation. Let go to finish."
             }
-            Self::ModesEditor => {
-                "Edit each mode's apps and corrections in a Modes pane"
-            }
+            Self::ModesEditor => "Edit each mode's apps and corrections in a Modes pane",
             Self::DropTranscribe => {
                 "Drop a WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or MKV file on the Hex window to save its transcript as a text file next to it"
             }

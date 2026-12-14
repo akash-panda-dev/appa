@@ -160,8 +160,14 @@ mod tests {
 
     #[test]
     fn an_invalid_phrase_falls_back_to_the_default() {
-        assert_eq!(accepted_phrase_or(" stop now please ", "x y"), "stop now please");
-        assert_eq!(accepted_phrase_or("nope", "stop recording"), "stop recording");
+        assert_eq!(
+            accepted_phrase_or(" stop now please ", "x y"),
+            "stop now please"
+        );
+        assert_eq!(
+            accepted_phrase_or("nope", "stop recording"),
+            "stop recording"
+        );
         assert_eq!(accepted_phrase_or("", "stop recording"), "stop recording");
     }
 }

@@ -13,8 +13,7 @@ use crate::desktop::i18n::tr;
 const PHRASE_WIDTH: f32 = 150.0;
 
 pub(super) fn body(ui: &Ui, p: Paint) -> El {
-    let problem =
-        crate::dictation::phrase::phrase_problem(ui.lab_store.stop_phrase.text.trim());
+    let problem = crate::dictation::phrase::phrase_problem(ui.lab_store.stop_phrase.text.trim());
     let field = TextInput::new(&ui.lab_store.stop_phrase)
         .placeholder(crate::dictation::stop_phrase::DEFAULT_PHRASE)
         .width(Some(PHRASE_WIDTH))

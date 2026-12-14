@@ -29,8 +29,10 @@ pub enum CapsuleKey {
 pub(super) fn takes(keys: CapsuleKeys, key: &CapsuleKey) -> bool {
     matches!(
         (keys, key),
-        (CapsuleKeys::Picker, CapsuleKey::Shortcut | CapsuleKey::Escape)
-            | (CapsuleKeys::Shortcut, CapsuleKey::Shortcut)
+        (
+            CapsuleKeys::Picker,
+            CapsuleKey::Shortcut | CapsuleKey::Escape
+        ) | (CapsuleKeys::Shortcut, CapsuleKey::Shortcut)
     )
 }
 

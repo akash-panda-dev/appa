@@ -92,7 +92,10 @@ fn pill_notice(shown: &Recording) -> Option<Notice> {
 /// Markdown wasn't saved.
 pub(super) fn ready_summary(manifest: &MeetingManifest) -> Option<(String, bool)> {
     if meeting::notes_in_progress(&manifest.id) {
-        return Some((super::super::notes_writer::running_label().to_owned(), false));
+        return Some((
+            super::super::notes_writer::running_label().to_owned(),
+            false,
+        ));
     }
     if let Some(summary) = manifest
         .notes
@@ -1301,10 +1304,7 @@ pub(super) fn rest_window(shown: Option<&Recording>) -> (f32, f32) {
 pub(super) fn open_window(shown: Option<&Recording>, foot: f32) -> (f32, f32) {
     (
         RECORDING_WINDOW.0,
-        open_height_without_notice()
-            + foot
-            + 2. * CAPSULE_INSET
-            + shown.map_or(0., notice_height),
+        open_height_without_notice() + foot + 2. * CAPSULE_INSET + shown.map_or(0., notice_height),
     )
 }
 

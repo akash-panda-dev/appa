@@ -735,7 +735,7 @@ impl MeetingCapsules {
                     stage: Default::default(),
                     surface: Default::default(),
                     live: Live::default(),
-                            waveform: None,
+                    waveform: None,
                     deadlines: Default::default(),
                     commands: commands.clone(),
                     hide: None,

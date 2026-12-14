@@ -1500,5 +1500,4 @@ mod tests {
         assert!(!reorder_transformation(&mut transformations, "missing", 1));
         assert_eq!(transformations, ["one", "two"]);
     }
-
 }

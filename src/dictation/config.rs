@@ -219,19 +219,15 @@ mod tests {
         };
 
         assert!(!uses_browser(&DictationProcessingSettings::default()));
-        assert!(!uses_browser(
-            &with(DictationMode {
-                applications: vec!["Slack".into()],
-                transformations: vec!["lowercase".into()],
-                ..DictationMode::default()
-            })
-        ));
-        assert!(uses_browser(
-            &with(DictationMode {
-                browser_hosts: vec!["x.com".into()],
-                ..DictationMode::default()
-            })
-        ));
+        assert!(!uses_browser(&with(DictationMode {
+            applications: vec!["Slack".into()],
+            transformations: vec!["lowercase".into()],
+            ..DictationMode::default()
+        })));
+        assert!(uses_browser(&with(DictationMode {
+            browser_hosts: vec!["x.com".into()],
+            ..DictationMode::default()
+        })));
         let script = with(DictationMode {
             applications: vec!["Slack".into()],
             transformations: vec!["my-script".into()],

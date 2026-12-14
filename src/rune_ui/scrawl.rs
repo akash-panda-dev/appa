@@ -13,8 +13,7 @@ use scrawl_capture::retention::{Policy, Preset};
 
 use super::controls::{
     ButtonKind, CardRow, Choice, Paint, card, folder_label, folding, icon_row, icon_toggle_row,
-    nested, note, page, section, segmented, segmented_tx, select, setting_row,
-    step_row,
+    nested, note, page, section, segmented, segmented_tx, select, setting_row, step_row,
 };
 use super::general::keys_button;
 use super::icons::{CLOCK, FOLDER, KEYBOARD, WAVE};

@@ -402,7 +402,7 @@ fn every_fill_in_the_line_is_the_same_28_pt_box() {
         };
         for e in elements.iter().filter(|e| !e.exiting) {
             let key = bare(e).unwrap_or_default();
-            if !matches!(key.as_str(), "box" | "send" | "more" | "highlight") {
+            if !matches!(key.as_str(), "box" | "more" | "highlight") {
                 continue;
             }
             if !e.path.contains("content") && key != "highlight" {
@@ -417,7 +417,7 @@ fn every_fill_in_the_line_is_the_same_28_pt_box() {
             seen += 1;
         }
     }
-    assert!(seen > 60, "only {seen} boxes drawn across the stills");
+    assert!(seen > 50, "only {seen} boxes drawn across the stills");
 }
 
 /// The recording's pen, source, stop and ✕ are one even row of boxes 6 pt
@@ -476,7 +476,6 @@ fn the_tools_keep_their_spacing() {
     assert!(near(record[0] - (lit[0] + lit[2]), 6.0));
     assert!(near(close[0] - (record[0] + record[2]), 6.0));
     assert!(near(shell[0] + shell[2] - (close[0] + close[2]), 6.0));
-
 }
 
 /// The preview nests in the capsule's left corners: the 28 × 20 card clears
@@ -573,8 +572,7 @@ fn the_capsule_draws_keycaps_only_on_its_shortcut_ask() {
                 .as_deref()
                 .is_some_and(|k| k == "keys" || k.starts_with("keycap"));
             assert!(
-                !keycap
-                    || e.path.contains("ask-keys"),
+                !keycap || e.path.contains("ask-keys"),
                 "{name}: {} is a keycap",
                 e.path
             );

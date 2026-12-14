@@ -128,9 +128,7 @@ pub use own_windows::{
 #[cfg(test)]
 use own_windows::{on_pill, panel_origin};
 
-pub use library::{
-list as list_captures, show as show_capture,
-};
+pub use library::{list as list_captures, show as show_capture};
 #[cfg(target_os = "macos")]
 pub use permissions::report_screenshots as report_screenshot_permission;
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
@@ -2355,11 +2353,11 @@ impl CaptureShortcut {
     }
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
+pub use capsule_keys::wants_escape;
 pub use capsule_keys::{
     CapsuleKey, CapsuleKeyGrab, CapsuleKeys, capsule_key, pastes_on_shortcut, picking, take_keys,
 };
-#[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
-pub use capsule_keys::wants_escape;
 
 // The key grab and its state live in `capsule_keys`.
 

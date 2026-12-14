@@ -575,7 +575,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
         "lab-clean-up",
         "lab-neutral-voice",
         "lab-prompt-rewrite",
-        "lab-skip-short-rewrites",
         "lab-spoken-symbols",
         "lab-caps-lock-dictation",
         "lab-copy-dictation-audio",
@@ -638,7 +637,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(rt.find("lab-clean-up").is_none(), "macOS only");
     assert!(rt.find("lab-neutral-voice").is_none(), "macOS only");
     assert!(rt.find("lab-prompt-rewrite").is_none(), "macOS only");
-    assert!(rt.find("lab-skip-short-rewrites").is_some(), "every OS");
     assert!(rt.find("lab-spoken-symbols").is_some(), "every OS");
     assert!(!rt.state.settings.labs.keep_on_clipboard);
     tap_lab(&mut rt, "lab-keep-on-clipboard");

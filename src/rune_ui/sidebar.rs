@@ -432,10 +432,7 @@ fn footer(ui: &Ui, p: Paint) -> El {
         .children(sidebar_update::control(ui, p))
         .children(sidebar_update::notes(ui, p))
         .children(sidebar_update::blocked(ui, p));
-    col()
-        .key("footer")
-        .mt(12.0)
-        .child(about)
+    col().key("footer").mt(12.0).child(about)
 }
 
 /// The manual update check: a faint refresh glyph as tall as the footer's

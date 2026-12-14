@@ -6,9 +6,7 @@ use std::path::{Path, PathBuf};
 use scrawl_capture::bundle::{MANIFEST, manifest_name, read_manifest, resolve_bundle_dir_in};
 use scrawl_capture::model::{CaptureMode, ScrawlBundle};
 
-use crate::control::{
-    ControlError, ControlReply, ScrawlCaptureDetail, ScrawlCaptureSummary,
-};
+use crate::control::{ControlError, ControlReply, ScrawlCaptureDetail, ScrawlCaptureSummary};
 
 /// How many captures `hex capture list` shows unless told.
 const LIST: usize = 20;
