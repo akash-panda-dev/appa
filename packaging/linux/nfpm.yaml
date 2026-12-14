@@ -15,7 +15,7 @@ section: utils
 priority: optional
 maintainer: Anomaly <hex@anoma.ly>
 vendor: Anomaly
-homepage: https://anoma.ly/hex
+homepage: https://github.com/akash-panda-dev/appa
 license: MIT
 description: |-
   Hex voice dictation: hold a key, speak, and it types.

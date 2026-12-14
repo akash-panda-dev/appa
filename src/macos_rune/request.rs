@@ -9,7 +9,7 @@ use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection}
 /// the shared panes send the same requests on every platform.
 #[derive(Clone, Debug)]
 pub(crate) enum Request {
-    /// Update actions go to the updater from the window (`rune_ui::host`).
+    /// A window action; the runtime handles none of them on macOS.
     Desktop(#[allow(dead_code)] DesktopAction),
     /// Handled in the window (`rune_ui::host`): an AppKit event monitor.
     CaptureShortcutFor(#[allow(dead_code)] ShortcutTarget),

@@ -155,11 +155,6 @@ pub enum ControlCli {
         #[command(subcommand)]
         command: OnboardingCommand,
     },
-    /// Check for a Hex update now; Hex shows what it finds.
-    CheckForUpdates {
-        #[command(flatten)]
-        output: Output,
-    },
     /// Show Launch at Login, or turn it on or off.
     LaunchAtLogin {
         #[arg(value_enum)]
@@ -527,7 +522,6 @@ pub fn run(command: ControlCli, top_level: impl FnOnce() -> clap::Command) -> u8
         ControlCli::Onboarding {
             command: OnboardingCommand::Reset { output },
         } => send(ControlCommand::OnboardingReset, output),
-        ControlCli::CheckForUpdates { output } => send(ControlCommand::CheckForUpdates, output),
         ControlCli::LaunchAtLogin { state, output } => send(
             ControlCommand::LaunchAtLogin {
                 enabled: state.map(|state| matches!(state, Toggle::On)),

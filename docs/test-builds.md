@@ -1,6 +1,6 @@
 # Test Builds
 
-Every push to `dev` runs the [Test builds](https://github.com/anomalyco/hex/actions/workflows/test-builds.yml)
+Every push to `dev` runs the [Test builds](https://github.com/akash-panda-dev/appa/actions/workflows/test-builds.yml)
 workflow (`.github/workflows/test-builds.yml`; run it by hand with **Run
 workflow**). Open the latest green run: its summary links each download.
 Artifacts are kept 14 days, and downloading one requires a GitHub login with
@@ -15,16 +15,15 @@ hex-test-<commit>-linux-x86_64        // hex-<version>-linux-x64 + .deb + .rpm
 hex-test-<commit>-linux-aarch64       // hex-<version>-linux-arm64 + .deb + .rpm
 ```
 
-None of these are code-signed, notarized, or published. They never update
-themselves, so the signed release cannot replace the build you are testing.
+None of these are code-signed, notarized, or published.
 GitHub wraps each artifact in a zip; unzip it first.
 
 ## macOS (Apple silicon, macOS 15 or later)
 
 The test app is **Hex Test.app** (bundle ID `anomaly.hex.test`),
-ad-hoc signed and never checks for updates. Its own name and bundle ID let it sit
-beside a released `Hex.app` without touching that app's permissions, login
-item, or updates. It also keeps its own data: settings, models, History, and
+ad-hoc signed. Its own name and bundle ID let it sit
+beside an installed `Hex.app` without touching that app's permissions or login
+item. It also keeps its own data: settings, models, History, and
 meetings live in `~/Library/Application Support/hex-test`, personal commands in
 `~/.config/hex-test`, and meeting Markdown in `~/Documents/Hex Test Meetings`,
 so it starts with onboarding and never reads or changes the installed Hex's
@@ -62,8 +61,7 @@ installers carry the signed engine and work with it on.
    the same or an older version in the usual per-user layout, and refuses to
    replace a newer one: uninstall that first from Apps & Features (settings are
    kept). Or skip the installer and run the bare `hex-<version>-windows-<arch>.exe` from any folder.
-3. The test build never self-updates. To return to the release, run the
-   release installer from <https://anoma.ly/hex>.
+3. To return to your own build, run its installer again.
 
 ## Linux (x86_64 or ARM64)
 

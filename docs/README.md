@@ -24,12 +24,9 @@ Start with the document for your task.
 - [`opencode-compatibility.md`](opencode-compatibility.md): OpenCode loopback service discovery (including Windows WSL) and HTTP generation contract.
 - [`specs/local-transcription-service.md`](specs/local-transcription-service.md): embedded local transcription service protocol and host lifecycle guarantees.
 - [`perf.md`](perf.md): strobe benchmark harness and isolated desktop benchmark cases.
-- [`downloads.md`](downloads.md): `src/net` TLS, proxy resolution, resumable downloads, and public download URLs.
-- [`releasing.md`](releasing.md): Release and Deploy workflows, security boundary (`.github/release/`), channels, and legacy feeds.
-- [`plans/release-service.md`](plans/release-service.md): Anomaly release service target names, `install.json` receipt, and updater client rules.
-- [`windows-signing.md`](windows-signing.md): Azure Artifact Signing and three-step Inno Setup engine signing for Smart App Control.
+- [`downloads.md`](downloads.md): `src/net` TLS, proxy resolution, resumable downloads, and every outbound network request.
 - [`test-builds.md`](test-builds.md): unsigned per-push `Hex Test` artifacts and isolated `hex-test` data root.
 
 ## Releases
 
-`releases/` contains versioned release notes (`docs/releases/<X.Y.Z>.md`) that build `/hex/changelog` and gate stable releases. Preserve published release notes as historical records.
+`releases/` contains versioned release notes (`docs/releases/<X.Y.Z>.md`) from upstream Hex. Preserve published release notes as historical records.

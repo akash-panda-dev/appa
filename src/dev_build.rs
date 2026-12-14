@@ -27,8 +27,7 @@ pub fn is_dev_build() -> bool {
 ///
 /// Nor is a release build of the dev branch: `cargo build --release` and
 /// `scripts/build-app.sh` report the crate version (3.4.0), and a manually
-/// stamped `0.0.0-dev-<N>` from `scripts/release-app.sh` is signed and
-/// notarized, so both count as shipped unless `HEX_LOCAL_BUILD=1` marks them.
+/// stamped `0.0.0-dev-<N>` release build is signed and notarized, so both count as shipped unless `HEX_LOCAL_BUILD=1` marks them.
 /// They are still `is_dev_build` builds.
 ///
 /// Narrower than `is_dev_build` (the dev channel is a dev build but not a
@@ -108,7 +107,7 @@ mod tests {
 
     #[test]
     fn production_builds_are_not_dev_builds_and_dev_local_test_are() {
-        // Stamped stable release (release.yml with channel=stable, or packaged tag):
+        // Stamped stable release (HEX_BUILD_CHANNEL=stable, or packaged tag):
         assert!(!is_dev_build_for(
             false,
             false,
@@ -241,7 +240,7 @@ mod tests {
             None,
             "0.0.0-dev-local-abc1234"
         ));
-        // A dev version stamped by hand (scripts/release-app.sh with
+        // A dev version stamped by hand (a release build with
         // HEX_VERSION and no HEX_BUILD_CHANNEL) is signed and notarized, so it
         // is not local, but it stays a dev build.
         assert!(!is_local_build_for(

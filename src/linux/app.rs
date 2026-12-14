@@ -1,5 +1,5 @@
 //! The one Linux Hex process: the dictation host (listener, shortcut
-//! registration, model preparation, updates, History writes, paste), the
+//! registration, model preparation, History writes, paste), the
 //! single-instance socket, and the window and HUD, opened on demand and
 //! closed without stopping anything.
 //!
@@ -42,14 +42,10 @@ use self::save::{gnome_shortcuts_key, save_listening, save_with, settings_modifi
 /// The host's refresh while it starts, stops, or prepares something.
 const REFRESH_INTERVAL: Duration = Duration::from_millis(20);
 /// How long the host waits with nothing in flight: requests and quits
-/// notify it, so only an outside settings edit or the updater waits for a
-/// tick.
+/// notify it, so only an outside settings edit waits for a tick.
 const IDLE_REFRESH_INTERVAL: Duration = Duration::from_millis(250);
 /// How often the host asks X11 for the active keyboard group.
 const INPUT_SOURCE_POLL: Duration = Duration::from_millis(250);
-/// Left by "Update" so the restarted process shows the window again; a
-/// crash restart finds none and stays in the background.
-const REOPEN_MARKER: &str = "reopen-window";
 
 type ListenerResult = std::result::Result<(), String>;
 type PreparationResult = std::result::Result<PreparedTranscription, String>;
@@ -163,7 +159,6 @@ struct LinuxDesktopHost {
     /// one is canceled by Disable; a model download is left running.
     checking: bool,
     transcription_error: Option<String>,
-    updater: crate::updater::Updater,
     output: crate::linux::dictation::DictationOutput,
     /// The local API's `/dictations` controls, for whichever listener runs.
     dictations: crate::dictation::service::DictationQueue,
@@ -486,12 +481,7 @@ pub(crate) fn run(
         )),
     );
     let enable_on_launch = launch.settings.enable_on_launch;
-    let mut host = LinuxDesktopHost::new(
-        event_path,
-        launch,
-        crate::updater::Updater::start(),
-        processing,
-    );
+    let mut host = LinuxDesktopHost::new(event_path, launch, processing);
     let dictations = crate::dictation::service::DictationQueue::from(dictations);
     host.dictations = dictations.clone();
     if enable_on_launch {
@@ -535,9 +525,7 @@ pub(crate) fn run(
             })?
     };
     host::register_exit_drain(host.clone(), worker, local_api, tray, shutdown);
-    let reopen = take_reopen_marker();
-    let first = activation.or(reopen.then(Activation::default));
-    run_window(&host, requests, first, shutdown);
+    run_window(&host, requests, activation, shutdown);
     crate::desktop::process_exit::finish_linux()
 }
 
@@ -611,33 +599,10 @@ fn window_failure_message(reason: &str) -> String {
     )
 }
 
-fn reopen_marker() -> Option<PathBuf> {
-    crate::app_paths::support_dir()
-        .ok()
-        .map(|directory| directory.join(REOPEN_MARKER))
-}
-
-/// True when "Update" restarted this process with its window open.
-fn take_reopen_marker() -> bool {
-    let Some(path) = reopen_marker() else {
-        return false;
-    };
-    let fresh = std::fs::metadata(&path)
-        .and_then(|metadata| metadata.modified())
-        .is_ok_and(|modified| {
-            modified
-                .elapsed()
-                .is_ok_and(|age| age < Duration::from_secs(60))
-        });
-    let _ = std::fs::remove_file(&path);
-    fresh
-}
-
 impl LinuxDesktopHost {
     fn new(
         event_path: PathBuf,
         launch: crate::app_settings::LaunchLoad,
-        updater: crate::updater::Updater,
         processing: crate::dictation::modes::ProcessingState,
     ) -> Self {
         let crate::app_settings::LaunchLoad { settings, note } = launch;
@@ -689,7 +654,6 @@ impl LinuxDesktopHost {
             swap_other: None,
             checking: false,
             transcription_error: None,
-            updater,
             output,
             dictations: crate::dictation::service::DictationQueue::default(),
             personal_commands: None,
@@ -916,15 +880,6 @@ impl LinuxDesktopHost {
             self.swap_model();
         }
         self.switch_with_keyboard();
-        // Restart to update asks systemd to restart Hex after the updater's
-        // final check; only a failure needs showing, and a restart that never
-        // happened must not reopen the window on the next launch.
-        if let Some(Err(error)) = self.updater.take_restart() {
-            if let Some(marker) = reopen_marker() {
-                let _ = std::fs::remove_file(marker);
-            }
-            self.error = Some(format!("Could not restart Hex: {error:#}"));
-        }
         // Settings may set up the transformations workspace at any time.
         if self.personal_commands_checked_at.elapsed() >= Duration::from_secs(2) {
             self.personal_commands_checked_at = Instant::now();
@@ -1350,7 +1305,6 @@ impl LinuxDesktopHost {
 
 impl Drop for LinuxDesktopHost {
     fn drop(&mut self) {
-        self.updater.stop();
         self.stop_for_quit();
         self.cancel_transcription_preparation();
     }
@@ -1366,7 +1320,6 @@ impl LinuxDesktopHost {
     }
 
     fn snapshot(&self) -> DesktopSnapshot {
-        let update_status = self.updater.status();
         DesktopSnapshot {
             activity: self.activity.clone(),
             listener: DesktopListenerSnapshot {
@@ -1424,8 +1377,6 @@ impl LinuxDesktopHost {
                 backend: crate::transcription::engine::TranscriptionEngine::shared()
                     .and_then(|engine| engine.held_backend()),
             },
-            update_status,
-            update_notes: self.updater.notes(),
         }
     }
 
@@ -1446,23 +1397,6 @@ impl LinuxDesktopHost {
                 self.error = None;
                 self.settings_error = None;
                 self.dismissed_failure_at = self.activity.last_failure.as_ref().map(|(at, _)| *at);
-            }
-            DesktopAction::CheckForUpdates
-            | DesktopAction::OpenUpdate
-            | DesktopAction::RestartIntoUpdate
-            | DesktopAction::ConfirmUpdateSwitch
-            | DesktopAction::WindowFocused => {
-                if let Err(error) = self.updater.act(&action) {
-                    self.error = Some(format!("Could not restart Hex: {error:#}"));
-                    return Err(error);
-                }
-                // Only an accepted restart relaunches with the window open;
-                // a refused one leaves the next launch as it was.
-                if matches!(action, DesktopAction::RestartIntoUpdate)
-                    && let Some(marker) = reopen_marker()
-                {
-                    let _ = std::fs::write(marker, b"");
-                }
             }
             DesktopAction::SetDictationShortcut(shortcut) => {
                 self.set_hotkey(ShortcutTarget::Dictation, shortcut)?;
@@ -1500,12 +1434,7 @@ mod tests {
 
     fn test_host(launch: crate::app_settings::LaunchLoad) -> LinuxDesktopHost {
         let processing = crate::dictation::modes::ProcessingState::from_settings(&launch.settings);
-        LinuxDesktopHost::new(
-            PathBuf::new(),
-            launch,
-            crate::updater::Updater::idle(),
-            processing,
-        )
+        LinuxDesktopHost::new(PathBuf::new(), launch, processing)
     }
 
     fn host_for_edit(running: bool) -> LinuxDesktopHost {

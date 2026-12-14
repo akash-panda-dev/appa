@@ -20,7 +20,7 @@ use super::lists::{PermissionControl, permission_control, slider};
 use super::platform::PlatformRequest;
 use super::settings::{self as s, Capture, Face};
 use super::{Menu, Pane, Request, ShortcutTarget, Ui};
-use crate::app_settings::{IndicatorPosition, RecordingAudioBehavior, UpdateChannel};
+use crate::app_settings::{IndicatorPosition, RecordingAudioBehavior};
 use crate::desktop::host::DesktopAction;
 use crate::desktop::i18n::{tr, tr_fill, tr_named};
 use crate::desktop::login_item::LoginItemStatus;
@@ -972,8 +972,8 @@ fn clipboard_note_shown(ui: &Ui) -> bool {
         && !crate::labs::Feature::GnomeClipboardRestore.on(&ui.settings)
 }
 
-/// Login and launch, the Dock icon, sounds, the
-/// interface language, and the update channel.
+/// Login and launch, the Dock icon, sounds, and the
+/// interface language.
 pub(super) fn application(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
     let settings = &ui.settings;
     let mut rows = launch_at_login_rows(ui, p);
@@ -1061,43 +1061,6 @@ pub(super) fn application(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow
         },
         layer,
     ));
-    if s::updates_itself(ui) {
-        let shown = settings
-            .updates
-            .channel
-            .unwrap_or_else(crate::updater::build_channel);
-        rows.push(pick_row(
-            ui,
-            p,
-            "update-channel",
-            &REFRESH,
-            tr("Update channel"),
-            UpdateChannel::ALL
-                .iter()
-                .map(|channel| tr(channel.label()))
-                .collect(),
-            UpdateChannel::ALL
-                .iter()
-                .position(|item| *item == shown)
-                .unwrap_or(0),
-            |ui, index| {
-                // Choosing the channel already in effect saves nothing, so an
-                // unset channel keeps following the build.
-                let channel = UpdateChannel::ALL[index];
-                let shown = ui
-                    .settings
-                    .updates
-                    .channel
-                    .unwrap_or_else(crate::updater::build_channel);
-                if channel != shown
-                    && ui.update(|settings| settings.updates.channel = Some(channel))
-                {
-                    ui.send(Request::Desktop(DesktopAction::CheckForUpdates));
-                }
-            },
-            layer,
-        ));
-    }
     rows
 }
 

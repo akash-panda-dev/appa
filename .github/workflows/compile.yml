@@ -1,10 +1,9 @@
 name: Compile
 
-# What a pull request runs, besides hex-agent-policy: a fast compile of the app
+# What a pull request runs: a fast compile of the app
 # on Linux, macOS, and Windows x64 (cargo clippy, warnings as errors). Pull
-# requests merge without waiting for it, and a breakage on dev goes to the CI
-# failure pipeline. The full suites (check-linux.yml, check-macos.yml,
-# check-windows.yml) run in Release's check and stable channels, and by hand.
+# requests merge without waiting for it. The full suites (check-linux.yml,
+# check-macos.yml, check-windows.yml) run by hand.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]

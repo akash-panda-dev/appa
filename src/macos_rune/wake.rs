@@ -17,8 +17,7 @@ use super::{PUMP, Request, WINDOW, refresh_keyboard_layout};
 /// channels drain every frame.
 const PUMP_INTERVAL: f64 = 0.016;
 /// The main-loop timer while non-animating UI work is active (open Settings
-/// window, open status menu, live meeting timer, pending meeting waiter, or an
-/// in-flight updater restart).
+/// window, open status menu, live meeting timer, or pending meeting waiter).
 const PUMP_ACTIVE_INTERVAL: f64 = 0.25;
 /// The main-loop timer when completely idle; event senders and runtime
 /// publications wake the pump immediately ([`wake_pump`]).

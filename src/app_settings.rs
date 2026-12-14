@@ -198,42 +198,6 @@ impl IndicatorPosition {
     pub const ALL: [Self; 3] = [Self::Top, Self::Bottom, Self::Hidden];
 }
 
-/// Which release-service channel a direct install updates from
-/// (`crate::updater`).
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum UpdateChannel {
-    Stable,
-    Dev,
-}
-
-impl UpdateChannel {
-    pub const ALL: [Self; 2] = [Self::Stable, Self::Dev];
-
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Stable => "stable",
-            Self::Dev => "dev",
-        }
-    }
-
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Stable => "Stable",
-            Self::Dev => "Dev",
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(default)]
-pub struct UpdateSettings {
-    /// `None` follows the build: the channel it was published on (stamped at
-    /// build time), else `dev` for a dev version, else its install's channel.
-    /// Another channel than the build's is a switch the user confirms.
-    pub channel: Option<UpdateChannel>,
-}
-
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RecordingAudioBehavior {
@@ -410,7 +374,6 @@ pub struct AppSettings {
     /// The interface language code; `None` follows the system language.
     pub ui_language: Option<String>,
     pub indicator_position: IndicatorPosition,
-    pub updates: UpdateSettings,
     /// The shared vocabulary (`crate::dictation::vocabulary`). Left out of the file
     /// while empty, so settings without one stay as they were.
     #[serde(
@@ -544,7 +507,6 @@ impl Default for AppSettings {
             mouse_shortcut_notice: false,
             ui_language: None,
             indicator_position: IndicatorPosition::default(),
-            updates: UpdateSettings::default(),
             vocabulary: Vec::new(),
             vocabulary_boost: crate::dictation::vocabulary::VocabularyBoost::default(),
             migrations: MIGRATIONS.iter().map(|id| id.to_string()).collect(),
@@ -795,18 +757,6 @@ impl AppSettings {
             .and_then(|data| serde_json::from_slice::<File>(&data).ok())
             .map(|file| file.labs)
             .unwrap_or_default()
-    }
-
-    /// The saved `updates.channel`, read without loading, normalizing, or
-    /// writing anything else, so the updater thread never races a save.
-    pub fn saved_update_channel() -> Option<UpdateChannel> {
-        #[derive(Deserialize)]
-        struct File {
-            #[serde(default)]
-            updates: UpdateSettings,
-        }
-        let data = fs::read(path().ok()?).ok()?;
-        serde_json::from_slice::<File>(&data).ok()?.updates.channel
     }
 
     /// The saved settings as `load` would see them, for a reader that must

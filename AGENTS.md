@@ -4,9 +4,7 @@
 ## Workflow
 
 - `dev` is canonical and ships the Rune desktop UI on macOS, Windows, and Linux (there is no `main`).
-- `dev` and `production` accept changes only through pull requests. `.github/`, `CODEOWNERS`, `src/updater*`, `app/update-requirement.txt`, `*.entitlements`, and release/signing scripts require Dax (`@thdxr`).
-- Branch from `dev`, open a PR to `dev`, and merge once it compiles locally without waiting on CI (`compile.yml` runs `cargo clippy --locked --bin hex -- -D warnings`; full suites run in Release's `check`/`stable` channels and manual `check-<os>.yml` dispatches).
-- Publish app releases from `dev` (`release.yml`). Fast-forward `production` from `dev` only to deploy the production site (`deploy.yml`); never commit directly to `production`.
+- Branch from `dev`, open a PR to `dev`, and merge once it compiles locally without waiting on CI (`compile.yml` runs `cargo clippy --locked --bin hex -- -D warnings`; full suites run in manual `check-<os>.yml` dispatches).
 - Any change to what the window draws must update goldens in the same PR (see [`docs/design-system.md`](docs/design-system.md) §Verification).
 - Bump Hex's Rune pin (`rune`, `rune-kit`, `rune-theme-opencode`, `rune-motion` in `Cargo.toml` and `Cargo.lock`) only in a dedicated PR or when a task needs a Rune fix: adapt to Rune's `CHANGELOG.md`, update `cargoGitDependencies."rune-0.0.1"` in `nix/package.nix`, keep `windows` at `0.62.2` for `gpu-allocator` in `Cargo.lock`, and run `scripts/check rune_ui`. Report Rune bugs upstream rather than working around them. Never run `cargo publish`.
 
@@ -25,7 +23,7 @@ Hex is a local, observable native-Rust voice appliance (`anomaly.hex`) for macOS
 - **Meetings:** `src/meeting/`, `src/calendar*`, `src/microphone_activity/`, `src/apple_intelligence.*`.
 - **Annotate:** `src/capture_host/`, `crates/{capture,capture-core,router}/` (`cfg(hex_capture)`; [`docs/hex-annotation.md`](docs/hex-annotation.md)).
 - **Desktop hosts & HUD:** `src/{rune_ui,rune_hud,macos_rune,windows,linux,desktop}/`, `src/rune_hud.wgsl` ([`docs/linux.md`](docs/linux.md), [`docs/windows.md`](docs/windows.md), [`docs/nix.md`](docs/nix.md)).
-- **Settings, CLI & network:** `src/{app_settings,control,local_api,personal_commands,net,updater}/`, `src/{app_paths,policy}.rs` ([`docs/cli.md`](docs/cli.md), [`docs/transcript-cli.md`](docs/transcript-cli.md), [`docs/downloads.md`](docs/downloads.md), [`docs/plans/release-service.md`](docs/plans/release-service.md)).
+- **Settings, CLI & network:** `src/{app_settings,control,local_api,personal_commands,net}/`, `src/{app_paths,policy}.rs` ([`docs/cli.md`](docs/cli.md), [`docs/transcript-cli.md`](docs/transcript-cli.md), [`docs/downloads.md`](docs/downloads.md)).
 - **Ecosystem:** `sdk/typescript/` (`@kitlangton/hex`), `perf/` ([`docs/perf.md`](docs/perf.md)).
 
 ## Cross-Cutting Invariants
@@ -37,7 +35,7 @@ Hex is a local, observable native-Rust voice appliance (`anomaly.hex`) for macOS
 - **Paths, network, OpenCode, and subprocesses:** Derive user/data/document directories through `app_paths` (and `scrawl_router::user_dirs` in Annotate crates), never `dirs` directly. Make all outbound HTTPS requests through `src/net`, never by shelling out to `curl`. Construct child processes through `desktop::background_process`. Never start, probe, or search for an OpenCode binary; connect only to an already running service registered in `opencode/service*.json` via `desktop/opencode_service` ([`docs/opencode-compatibility.md`](docs/opencode-compatibility.md)). User `hex.config.ts` scripts reach `fetch` or `node:child_process` only after exact content-hash approval (`personal_commands/trust`).
 - **Privacy & data liability:** Never persist captured audio by default (`HEX_RETAIN_DICTATION_AUDIO` and Labs › Keep recordings are explicit owner-only opt-ins). Event logs (`live.ndjson`, `process.log`, owner-only and trimmed under 10 MB) never record dictated text, full URLs, window titles, or transform payloads — `History` (7-day default retention, 10k entries / 16 MiB caps) is the only dictation text store. Meeting expiry and `hex meetings delete` move folders to the Trash (never `rm`; expiry never touches exported Markdown). Hugging Face cache scans (`found_models`) happen on demand, header-only and read-only. Keep private hostnames, devices, paths, accounts, and internal model names out of commits, PRs, fixtures, and screenshots.
 - **Wayland & Linux boundaries ([`docs/linux.md`](docs/linux.md)):** Keep one general Wayland path (portals + `wl-copy` + `wtype`/RemoteDesktop; no compositor-specific code, raw input devices, or `uinput`, and XWayland only for the input-free HUD or explicit `gnome-*` Labs while XWayland already runs). Bind all GlobalShortcuts in one session with one `BindShortcuts` call and never bind Escape on the portal.
-- **Release & updater security boundary ([`docs/releasing.md`](docs/releasing.md), [`docs/windows-signing.md`](docs/windows-signing.md)):** Build jobs run with zero secrets; sign/publish/deploy jobs sparse-checkout only `.github/release/`, pin actions by SHA, and verify `SHA256SUMS`. Never overwrite published artifacts, never escalate privileges in updaters, and **never delete `docs/releases/*.md`** (changelog + stable release gate, alongside `scripts/check-onboarding.sh`).
+- **No phone-home ([`docs/downloads.md`](docs/downloads.md)):** Hex has no updater, telemetry, or release service; the only outbound requests are the ones listed there. Never add an automatic request to a server, and **never delete `docs/releases/*.md`** (historical changelog).
 
 ## Development & Verification
 
@@ -49,9 +47,8 @@ scripts/check labs control::settings every_lab_card_string_has_every_language
 cargo run -- status --json             # query running Hex over /control (docs/cli.md)
 cargo run -- app -- --snap /tmp/hex-settings.png --scene mac-settings --theme dark
 ./scripts/test-app-identity.sh         # macOS bundle identity check
-./scripts/test-install-linux-release.sh  # Linux installer + signature check (x86_64/aarch64)
 ```
 
 - **Tests & headless UI:** Always run `scripts/check [filter]` rather than raw `cargo test` (`.config/nextest.toml` bounds hung tests). `--snap` renders fixture `SCENES` in `src/rune_ui/scenes.rs` without starting the runtime or touching user data (on GPU-less Linux, set `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`). Never play live audio or wake displays during automated tests; `HEX_AUDIO_FIXTURE=<wav>` feeds real-time fixture audio without opening a microphone. Use `termctrl` to check `hex dev dashboard` TUI changes.
 - **Benchmarks ([`docs/perf.md`](docs/perf.md)):** `strobe.json` and `perf/*.bench.ts` drive isolated release builds through AccessKit element keys; keep benchmarked keys stable and add a case alongside performance changes.
-- **TypeScript SDK (`sdk/typescript`, `@kitlangton/hex`):** User-facing SDK changes require a Changeset under `sdk/.changeset/`. From `sdk/`, run `bun install --frozen-lockfile`, then in `sdk/typescript/` run `bun run check && bun run test && bun run build && npm pack --dry-run`. Releases publish via `.github/workflows/release-typescript.yml` (`--latest=false`), never direct `npm publish`.
+- **TypeScript SDK (`sdk/typescript`, `@kitlangton/hex`):** User-facing SDK changes require a Changeset under `sdk/.changeset/`. From `sdk/`, run `bun install --frozen-lockfile`, then in `sdk/typescript/` run `bun run check && bun run test && bun run build && npm pack --dry-run`. Never run `npm publish`.

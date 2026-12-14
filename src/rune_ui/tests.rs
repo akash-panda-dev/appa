@@ -1,6 +1,7 @@
 use super::accessibility_tests::a11y_value;
 use super::settings::{desktop_shortcut, recorded_binding, validate};
 use super::*;
+use crate::desktop::host::DesktopAction;
 use crate::transcription::models::TranscriptionSelection;
 use rune::render::Gpu;
 use rune::text::TextSystem;
@@ -274,56 +275,6 @@ fn an_unconfirmed_portal_shortcut_is_not_called_refused() {
     assert!(rt.find("basics/refused").is_none());
 }
 
-/// #1120: a check the person asked for says how it went; the hourly check
-/// alone leaves the footer at the version and its refresh button.
-#[test]
-fn an_asked_update_check_says_how_it_went() {
-    fn status(rt: &mut Runtime<Ui>, status: DesktopUpdateStatus) {
-        rt.state
-            .view
-            .as_mut()
-            .expect("a service view")
-            .update_status = status;
-        rt.invalidate();
-        rt.frame(0.0);
-    }
-    let mut rt = runtime("portal", true, PANE_SIZE);
-    status(&mut rt, DesktopUpdateStatus::Current);
-    let check = element(&rt, "update-check");
-    assert_eq!(check.label.as_deref(), Some("Check for updates"));
-    assert!(
-        rt.find("update-status").is_none(),
-        "nothing asked, nothing said"
-    );
-    status(&mut rt, DesktopUpdateStatus::Checking);
-    assert!(
-        rt.find("update-status").is_none(),
-        "the hourly check is quiet"
-    );
-    status(&mut rt, DesktopUpdateStatus::Current);
-    tap(&mut rt, "update-check");
-    assert!(
-        sent(&rt)
-            .iter()
-            .any(|request| matches!(request, Request::Desktop(DesktopAction::CheckForUpdates)))
-    );
-    status(&mut rt, DesktopUpdateStatus::Checking);
-    assert_eq!(check.rect, element(&rt, "update-check").rect);
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Checking for updates…")
-    );
-    status(&mut rt, DesktopUpdateStatus::Current);
-    assert!(texts(&rt).iter().any(|text| text == "Hex is up to date"));
-    status(&mut rt, DesktopUpdateStatus::Failed);
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Couldn't check for updates")
-    );
-}
-
 #[test]
 fn a_refused_note_sits_with_the_shortcut_the_desktop_kept() {
     let mut rt = runtime("portal", true, GOLDEN_SIZE);
@@ -461,72 +412,6 @@ fn backspace_in_an_optional_recorder_turns_the_shortcut_off() {
             ..
         }
     ));
-}
-
-#[test]
-fn choosing_an_update_channel_saves_it_and_checks_now() {
-    let mut rt = runtime("portal", true, GOLDEN_SIZE);
-    assert_eq!(rt.state.settings.updates.channel, None);
-    let (other, index) = other_update_channel();
-    scroll_into_view(&mut rt, "update-channel", "general-scroll");
-    pick(&mut rt, "update-channel", index);
-    assert_eq!(rt.state.settings.updates.channel, Some(other));
-    assert_eq!(saved(&rt), 1);
-    assert!(matches!(
-        sent(&rt),
-        [Request::Desktop(DesktopAction::CheckForUpdates)]
-    ));
-    pick(&mut rt, "update-channel", index);
-    assert_eq!(
-        saved(&rt),
-        1,
-        "choosing the same channel again saves nothing"
-    );
-}
-
-/// The channel this build does not follow, and its option's index: the
-/// build's own channel depends on its version (a local build follows dev).
-fn other_update_channel() -> (crate::app_settings::UpdateChannel, usize) {
-    let build = crate::updater::build_channel();
-    let index = crate::app_settings::UpdateChannel::ALL
-        .iter()
-        .position(|channel| *channel != build)
-        .unwrap();
-    (crate::app_settings::UpdateChannel::ALL[index], index)
-}
-
-#[test]
-fn choosing_the_channel_in_effect_keeps_following_the_build() {
-    let mut rt = runtime("portal", true, GOLDEN_SIZE);
-    assert_eq!(rt.state.settings.updates.channel, None);
-    let build = crate::updater::build_channel();
-    let index = crate::app_settings::UpdateChannel::ALL
-        .iter()
-        .position(|channel| *channel == build)
-        .unwrap();
-    scroll_into_view(&mut rt, "update-channel", "general-scroll");
-    pick(&mut rt, "update-channel", index);
-    assert_eq!(rt.state.settings.updates.channel, None);
-    assert_eq!(saved(&rt), 0);
-    assert!(sent(&rt).is_empty());
-}
-
-#[test]
-fn installs_that_never_update_hide_the_update_channel() {
-    let mut rt = runtime("portal", true, GOLDEN_SIZE);
-    assert!(rt.find("update-channel").is_some());
-    if let Some(view) = &mut rt.state.view {
-        view.update_status = DesktopUpdateStatus::PackageManager;
-    }
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("update-channel").is_none());
-    if let Some(view) = &mut rt.state.view {
-        view.update_status = DesktopUpdateStatus::SourceBuild;
-    }
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("update-channel").is_none());
 }
 
 #[test]
@@ -1306,7 +1191,7 @@ fn a_settings_row_shows_no_hover_or_press_of_its_own() {
 #[test]
 fn hover_leaves_at_once() {
     let mut rt = runtime("mac-settings", true, PANE_SIZE);
-    for key in ["update-check", "dictation-hotkey", "microphone-control"] {
+    for key in ["dictation-hotkey", "microphone-control"] {
         let (x, y) = rt.find(key).unwrap_or_else(|| panic!("no element {key}"));
         rt.pointer_move(x, y);
         rt.frame(1.0 / 120.0);

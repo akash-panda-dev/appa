@@ -41,7 +41,7 @@ const RULE_STEPS: [&str; 8] = [
     "rule7-steps",
 ];
 /// The transformation API's docs, written for coding agents.
-const TRANSFORMS_DOCS: &str = "https://anoma.ly/hex/docs/transforms";
+const TRANSFORMS_DOCS: &str = "https://github.com/akash-panda-dev/appa/blob/dev/docs/transforms.md";
 /// A step's number sits in a disc this wide, on the row text's edge.
 /// An app rule's icon, as wide as a step's number.
 const APP_ICON: f32 = STEP_BADGE;

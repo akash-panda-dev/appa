@@ -3,8 +3,7 @@
 Administrators can turn Hex features off on managed Macs with a configuration
 profile.
 
-These keys are **macOS only**. Windows reads only `DisableUpdates` (a DWORD
-under `HKLM` or `HKCU\SOFTWARE\Policies\Anomaly\Hex`), and Linux reads none.
+These keys are **macOS only**; Windows and Linux read none.
 
 ## Keys
 
@@ -21,7 +20,6 @@ launch; a changed profile applies after Hex relaunches.
 | `DisableTransforms` | No transforms at all, built in or from `hex.config.ts`; the config is never loaded. |
 | `RestrictTransformsToLoopback` | Transforms stay on, but `fetch` reaches only this Mac and `node:child_process` (`exec`, `execFile`) is refused. Every host name, redirects included, must resolve to loopback addresses only (`127.0.0.0/8`, `::1`); the check runs on the resolved addresses Hex connects to, and the system proxy is bypassed. Use it with a local, authenticated model proxy. |
 | `DisableLabs` | Every Labs feature is off. |
-| `DisableUpdates` | Hex never checks for, downloads, or installs updates. |
 
 A locked feature reads as off everywhere: the window shows its setting off
 and disabled with "Managed by your organization", and `hex settings set`,

@@ -1,6 +1,6 @@
 //! The Linux and Windows host of `hex` control commands. Each OS supplies a
 //! [`Host`], its thin adapter to the running process (the listener's
-//! queue, the window, model preparation, the updater); [`answer`] carries
+//! queue, the window, model preparation); [`answer`] carries
 //! out every command the same way on both, with the rules the window and
 //! the macOS host apply. A command the OS can't carry out answers
 //! `unsupported` here, at runtime, instead of being left out of the CLI.
@@ -13,9 +13,7 @@ use super::{
     ModelReport, Pane, PermissionReport, PrintReply, StatusReport, WindowReport, settings,
 };
 use crate::app_settings::AppSettings;
-use crate::desktop::host::{
-    DesktopListenerSnapshot, DesktopTranscriptionSnapshot, DesktopUpdateStatus,
-};
+use crate::desktop::host::{DesktopListenerSnapshot, DesktopTranscriptionSnapshot};
 use crate::transcription::models::TranscriptionSelection;
 
 /// How long `model use` waits to confirm, inside the transport's deadline.
@@ -26,7 +24,6 @@ pub(crate) struct HostState {
     pub(crate) settings: AppSettings,
     pub(crate) listener: DesktopListenerSnapshot,
     pub(crate) transcription: DesktopTranscriptionSnapshot,
-    pub(crate) update: DesktopUpdateStatus,
     pub(crate) window_open: bool,
 }
 
@@ -70,7 +67,6 @@ pub(crate) trait Host {
     /// installed-only preparation as a picker choice.
     fn model_switch(&self) -> Result<(), ControlError>;
     fn cancel_model(&self);
-    fn check_for_updates(&self) -> Result<(), ControlError>;
     /// Launch at login, after setting it when `enabled` is given; `None`
     /// when this OS has no login item.
     fn launch_at_login(&self, enabled: Option<bool>) -> Option<Result<bool, String>>;
@@ -283,23 +279,6 @@ fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
         }
         ControlCommand::OnboardingReset => host.onboarding_reset(),
         ControlCommand::HistoryClear => reply(clear_history(host)),
-        ControlCommand::CheckForUpdates => reply(host.state().and_then(|state| {
-            match state.update {
-                DesktopUpdateStatus::Managed => Err(ControlError::new(
-                    "unsupported",
-                    "updates are managed by your organization",
-                )),
-                DesktopUpdateStatus::Unavailable
-                | DesktopUpdateStatus::SourceBuild
-                | DesktopUpdateStatus::PackageManager => Err(ControlError::new(
-                    "unavailable",
-                    "this Hex build doesn't update itself",
-                )),
-                _ => host
-                    .check_for_updates()
-                    .map(|()| ControlReply::done("Checking for updates; Hex shows what it finds")),
-            }
-        })),
         ControlCommand::LaunchAtLogin { enabled } => launch_at_login(host, enabled),
         ControlCommand::VocabularyList => reply(load().map(|settings| ControlReply::Vocabulary {
             entries: settings.vocabulary,
@@ -422,9 +401,6 @@ fn commit(
     for effect in change.effects {
         match effect {
             settings::Effect::DockIcon => {}
-            settings::Effect::CheckForUpdates => {
-                let _ = host.check_for_updates();
-            }
         }
     }
     Ok(ControlReply::done(change.message))
@@ -666,7 +642,6 @@ fn status(host: &dyn Host) -> Result<ControlReply, ControlError> {
             open: state.window_open,
             pane: None,
         },
-        update: super::update_label(&state.update).into(),
         labs: crate::labs::active_names(settings),
         capabilities: crate::rune_ui::capabilities(),
     })))
@@ -712,7 +687,6 @@ mod tests {
                     preparing: None,
                     backend: self.backend.clone(),
                 },
-                update: DesktopUpdateStatus::Current,
                 window_open: false,
             })
         }
@@ -768,9 +742,6 @@ mod tests {
             Ok(())
         }
         fn cancel_model(&self) {}
-        fn check_for_updates(&self) -> Result<(), ControlError> {
-            Ok(())
-        }
         fn launch_at_login(&self, _: Option<bool>) -> Option<Result<bool, String>> {
             None
         }

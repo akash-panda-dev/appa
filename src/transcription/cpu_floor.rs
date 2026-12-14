@@ -10,10 +10,10 @@
 //! `TRANSCRIBE_CMAKE_ARGS` (`build.rs` refuses `HEX_X86_BASELINE=ivybridge`
 //! unless `TRANSCRIBE_CMAKE_ARGS` carries the matching flags; docs/linux.md
 //! and docs/windows.md). Such a build is not an official release, is slower on
-//! newer CPUs, and never self-updates.
+//! newer CPUs.
 //!
-//! `--version` and `--help` stay available on any CPU: installers and the
-//! updater run `hex --version` to check what they install.
+//! `--version` and `--help` stay available on any CPU: installers run
+//! `hex --version` to check what they install.
 
 /// One build's CPU floor: the ggml features it requires and the message a
 /// processor below it shows.

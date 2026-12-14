@@ -72,7 +72,6 @@ mod settings;
 mod shortcut_mode;
 mod shortcut_rule;
 mod sidebar;
-mod sidebar_update;
 mod sound_sets;
 mod speech_model;
 pub(crate) mod vocabulary;
@@ -87,8 +86,7 @@ use rune::{
 
 use crate::app_settings::{AppSettings, HotkeyBinding, HotkeyKey, HotkeyModifiers, ModifierSide};
 use crate::desktop::host::{
-    DesktopAction, DesktopGrantedShortcut, DesktopListenerSnapshot, DesktopShortcuts,
-    DesktopTranscriptionSnapshot, DesktopUpdateStatus,
+    DesktopGrantedShortcut, DesktopListenerSnapshot, DesktopShortcuts, DesktopTranscriptionSnapshot,
 };
 use crate::desktop::i18n::{tr, tr_fill};
 use crate::transcription::models::TranscriptionModelId;
@@ -414,12 +412,6 @@ pub(crate) fn show_error(ui: &mut Ui, error: String) {
     ui.error = Some(error);
 }
 
-/// The menu bar asked for an update check: the footer says how it went.
-#[cfg(target_os = "macos")]
-pub(crate) fn update_check_asked(ui: &mut Ui) {
-    ui.update_asked = true;
-}
-
 /// `hex app -- --snap out.png --scene …`: a headless render of a fixture
 /// scene, or `live` for the running Hex's `hex status`.
 #[cfg(target_os = "linux")]
@@ -481,10 +473,6 @@ struct ServiceView {
     listener: DesktopListenerSnapshot,
     operation_error: Option<String>,
     transcription: DesktopTranscriptionSnapshot,
-    update_status: DesktopUpdateStatus,
-    update_notes: Option<crate::desktop::host::UpdateNotes>,
-    /// Why this Hex can't update itself, beside Download update (Windows).
-    update_blocked: Option<&'static str>,
     /// The service is recording or saving a shortcut.
     editing: bool,
 }
@@ -594,9 +582,6 @@ pub(crate) struct Ui {
     /// Settings saves and Quit Hex a fixture recorded.
     saved: usize,
     quit_requested: bool,
-    /// The person asked for an update check (the footer or the menu bar),
-    /// so the footer says how it went.
-    update_asked: bool,
 }
 
 /// Which of the window's text editors hold unsaved typing.
@@ -737,7 +722,6 @@ impl Ui {
             hud_saved: false,
             saved: 0,
             quit_requested: false,
-            update_asked: false,
             window: None,
             on_screen: true,
             tick_at: 0.0,
@@ -1627,7 +1611,6 @@ fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
 fn window_focused(ui: &mut Ui, focused: bool, tx: &mut Tx) {
     explainer::window_focused(ui, focused, tx);
     if focused {
-        ui.send(Request::Desktop(DesktopAction::WindowFocused));
         // An agent installed since, or a link made in a terminal, shows;
         // General and the onboarding finale also re-read Launch at login in
         // case the user changed approval in OS startup settings.

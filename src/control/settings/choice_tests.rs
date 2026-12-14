@@ -11,7 +11,7 @@ use crate::app_settings::{
     DictationStyle, ExportSize, HotkeyKey, HotkeySlot, IndicatorPosition,
     KEEP_MICROPHONE_OPEN_SECONDS, MaxResolution, MeetingIndicatorCorner, MeetingPolicy,
     MeetingRetention, MeetingSummaries, RecordingAudioBehavior, RecordingCodec, RecordingQuality,
-    SCREENSHOT_FRAME_RATES, TranscriptionDevice, UNLOAD_IDLE_MINUTES, UpdateChannel,
+    SCREENSHOT_FRAME_RATES, TranscriptionDevice, UNLOAD_IDLE_MINUTES,
 };
 
 fn test_rules() -> ShortcutRules {
@@ -142,7 +142,6 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "chinese_script" => serde_names(&ChineseScript::ALL),
             "transcription_device" => serde_names(&TranscriptionDevice::ALL),
             "indicator_position" => serde_names(&IndicatorPosition::ALL),
-            "updates.channel" => serde_names(&UpdateChannel::ALL),
             #[cfg(hex_capture)]
             "capture.transcriber" => serde_names(&crate::app_settings::CaptureTranscriber::ALL),
             other => panic!(

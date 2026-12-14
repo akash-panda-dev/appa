@@ -49,38 +49,25 @@ app and **Disabled** when it does nothing.
 
 x86_64 PCs need a 2013 or newer processor with AVX2 (Intel Haswell / AMD Excavator or later); on an older processor Hex shows a message and quits instead of starting.
 
-Download and run the installer for your PC:
-
-- x64: [`HexSetup.exe`](https://anoma.ly/hex/download/windows-x64-setup)
-- ARM64: [`HexSetup.exe`](https://anoma.ly/hex/download/windows-arm64-setup)
-
-[anoma.ly/hex](https://anoma.ly/hex/) picks the right one. The
+Hex has no published builds: build it from this repository (see
+[Requirements For Source Builds](#requirements-for-source-builds)). In Git
+Bash, `scripts/build-windows.sh` builds `hex.exe` and `hex.com` for x64 or
+ARM64, and `scripts/build-windows-installer.ps1` wraps them in a per-user
+Inno Setup installer (`packaging/windows/hex.iss`). The
 installer needs no administrator rights: it installs for the current user,
 adds Hex to the Start menu, to **Settings › Apps** for uninstalling, and
 `hex` to PATH for terminals, and opens Hex, whose first run downloads a speech
-model. Releases built once
-Anomaly's Azure Artifact Signing is configured are Authenticode-signed
-([windows-signing.md](windows-signing.md)). Until then, and while a new
-publisher builds SmartScreen reputation, SmartScreen may say it protected your
-PC; choose **More info**, then **Run anyway**.
+model. An unsigned installer may trigger SmartScreen; choose **More info**,
+then **Run anyway**.
 
 **x64** decodes on the GPU through Vulkan 1.2, which a current NVIDIA, AMD, or
 Intel graphics driver supplies (`vulkan-1.dll`). With a missing or older
 driver Hex still starts and decodes on the CPU, and Settings › Speech engine
 says so. **ARM64** decodes on the CPU. Both are
-self-contained: no Visual C++ Redistributable is required. Hex then keeps
-itself current through the signed update feed. Uninstalling removes every
+self-contained: no Visual C++ Redistributable is required. Install a newer
+build by running a newer installer. Uninstalling removes every
 installed version, the shortcut, and Launch at login, and keeps settings and
 history in `%APPDATA%\hex` and logs and models in `%LOCALAPPDATA%\hex`.
-
-The installer and the script below create the same managed layout, so either
-can replace the other. For a scripted install:
-
-```powershell
-powershell -ExecutionPolicy Bypass -Command "iwr https://anoma.ly/hex/files/install-windows.ps1 -OutFile install-windows.ps1; ./install-windows.ps1"
-```
-
-Uninstall a script install with `install-windows.ps1 -Uninstall`.
 
 The managed layout is `%APPDATA%\hex\versions\<version>\` holding `hex.exe`,
 the app, a GUI program so launching Hex opens no console window, and
@@ -99,7 +86,7 @@ terminal resolves `hex` to it before any `hex.exe` because PATHEXT lists
 detection on, Discord Desktop matches the running `hex.exe` to the verified game
 *HEX: Shards of Fate*. It then shows that game on your profile for as long as
 Hex runs. The reporter's local test suggests Discord matches on the executable
-name. Hex keeps the name `hex.exe` because the installer, updater, Start Menu
+name. Hex keeps the name `hex.exe` because the installer, Start Menu
 shortcut, and Launch at login all use the managed
 `%APPDATA%\hex\versions\<version>\hex.exe` path. The problem has been reported
 to Discord. Until Discord fixes its game list, open Discord's
@@ -143,9 +130,7 @@ cargo build --release
 
 A missing flag fails the build with the full value. After switching between this
 build and a normal one, run `cargo clean -p transcribe-cpp-sys` first, so ggml
-is configured from scratch. Such a build is not an official release, is slower
-on newer CPUs, and never self-updates: every official artifact targets
-x86-64-v3 and would not start on that PC.
+is configured from scratch. Such a build is slower on newer CPUs.
 
 Run the checked-in setup script from the repository root. It keeps an existing
 compatible Visual Studio installation and installs only missing prerequisites.
@@ -231,7 +216,7 @@ by default.
 The `hex` control commands ([docs/cli.md](cli.md)) drive the running tray app
 as they do on macOS: `status`, `start`, `quit`, `restart`, `dictation
 start|stop|cancel|toggle` (with `stop --print`), `paste-last`, `settings`,
-`model`, `window`, `vocabulary`, `history clear`, `check-for-updates`,
+`model`, `window`, `vocabulary`, `history clear`,
 `launch-at-login` (the Run key), `onboarding reset`, `logs`, and `commands
 init|check`, `annotate`, `meetings record|stop|copy-last`, `history`, and
 `mcp`. They reach it through its local API (`local-api.json` in
@@ -266,20 +251,19 @@ hex app
 ├── named event already held -> signal it (the running app shows its window) -> exit
 └── becomes the app                                   // windows::rune::open
     ├── the local API's POST /control -> control::host::answer
-    ├── runtime thread: WindowsDesktopHost (listener, model preparation, OpenCode, transformations, updater), publishes every 250 ms
+    ├── runtime thread: WindowsDesktopHost (listener, model preparation, OpenCode, transformations), publishes every 250 ms
     ├── main thread: rune::App's winit loop and the window; rune::Tray runs on its own thread
     ├── --hidden -> windowless start; close -> hide (keep_running)
     ├── tray Show or a relaunch -> AppHandle::open (shows and focuses)
-    └── tray Quit / Ctrl-C / restart into an update -> AppHandle::quit -> runtime stops the listener
+    └── tray Quit / Ctrl-C -> AppHandle::quit -> runtime stops the listener
 ```
 
 - Quit Hex in the window or the tray stops the listener and ends the app;
   closing the window only hides it.
 - The window uses the shared Rune panes (General, Modes,
   History, the transcription picker, first-run setup) with Windows rows:
-  Launch at login (the current-user Run key), no terminal-paste row. The
-  sidebar footer holds Check for updates, and Download update for unmanaged
-  installs. Shortcuts are recorded by
+  Launch at login (the current-user Run key), no terminal-paste row.
+  Shortcuts are recorded by
   polling the keyboard with the listener's hook suspended, because modifier-only chords never reach the window as key events.
 - Models are prepared in-process through `transcription/preparation`; the
   runtime saves the selection when it is ready and restarts the listener.
@@ -381,12 +365,11 @@ current-user startup registry, UI Automation, and Windows capture APIs.
 | Digital-silence recovery | Implemented; a dictation whose every sample is zero reopens the microphone, and that device's next opens try the other capture path (cpal's default format, or the direct WASAPI mix-format path) for the rest of the session (#3228) |
 | Interrupted dictation keep | Implemented; a shortcut dictation whose microphone stops mid-recording keeps the audio heard before the loss, transcribes it, saves it to History, and copies it instead of pasting, as on macOS. One with nothing worth keeping plays the error sound and shows the HUD's failed state (#3629) |
 | While-dictating audio control (mute other apps or pause media) | Implemented via WASAPI session volumes and GSMTC |
-| Signed automatic self-update for managed installs | Implemented for x64 and ARM64; the same ed25519 key and `https://anoma.ly/hex/files` origin as Linux, one feed per architecture, activating into a user-local versions directory. Checks 10 s after launch and every 6 h (or Check for updates); a staged update shows Restart to update in the tray menu and the window's sidebar footer, and the tray tooltip says an update is available. Source builds keep the GitHub release link (Download update); CI test builds never check |
 | Web-domain mode rules and browser context via UI Automation | Implemented; the page URL comes from the browser's UIA document element, bounded so a hung provider degrades to application-only context. Meeting detection reads the microphone-holding browser's own windows the same way (titles first, then document addresses, one read in flight within a 2 s deadline, never searching a page's content), so a Meet or Teams page is named by its site |
 | Meeting call detection and call site names | Implemented on the shared detector: Windows audio sessions and executables map to the macOS keys, and a browser's call page is read from its windows through UI Automation, with whole-window titles reduced to the page's (Edge's profile and other-tab count removed); not observed on a real Windows call |
 | Speaker names (Slack huddles, `meetings.speaker_names`) | Implemented, on by default when Meetings is enabled: while a meeting records a Slack desktop huddle, a helper thread searches Slack's windows (shown, minimized or hidden) through UI Automation for the huddle's tiles every half second, each window asked once through MSAA for its web tree, every look bounded to 400 ms and one look in flight; a late look is recorded as untrusted and names nothing. The tiles feed the shared Slack adapter and naming rules. With `meetings.speaker_names` off no reader starts and Slack is never asked for its tree; not yet observed on a real Windows huddle |
 | Google Meet speaker names (Labs, `labs.meet_app_speaker_names`) | Implemented, off by default: with Speaker names on, a recording whose call app is Chrome, Edge or Brave reads only the browser's windows titled `Google Meet` (the installed Google Meet app, never a browser tab), each nudged once through MSAA, and reads the whole small page from the window's `Chrome_RenderWidgetHostHWND` child every half second under the same 400 ms budget. Meet's tiles carry no DOM ids, so the shared Google Meet adapter goes by Meet's class names and layout, names people by the name their tile shows (two remote people with one name merge), tells the user's own tile by its place, and names nobody when the shape stops matching. Read against a contributor's capture of the 2-person layout; grid layout, screen sharing and a minimized window are not yet observed |
-| Managed installer with Start Menu integration and clean uninstall | Implemented as `.github/release/install-windows.ps1`; it creates the self-updating versions layout, and updates retarget the managed shortcut, Desktop shortcuts and taskbar pins pointed at an old `versions\<version>\hex.exe` (and an icon from that version), and the Launch-at-login entry |
+| Managed installer with Start Menu integration and clean uninstall | Implemented as `packaging/windows/hex.iss` (`scripts/build-windows-installer.ps1`) |
 | First-run onboarding | Implemented; a fresh install picks a dictation language, downloads its recommended model with live progress, and starts listening only once setup is recorded — the shared first-run story, with a Microphone page only while the privacy switch is off and the practice game on the real shortcut |
 | Activity pane with the live session and recent dictations | Implemented in developer builds; the shared read-only pane (phases and timing; the event log keeps no dictated text) |
 | Developer Meetings and live drafts | Missing |
@@ -426,15 +409,10 @@ clipboard only when no newer clipboard change supersedes it. A paste waits for
 Shift, Alt, and Windows to come up, at most 2 s unless a dictation shortcut is
 still held.
 `check-windows` builds and tests the optimized MSVC release for x64 and ARM64
-in Release's check and stable channels; pull requests only compile x64. The remaining code
+when run by hand; pull requests only compile x64. The remaining code
 parity slice is the developer-only Meetings surface after the physical matrix
 is green. Shared
 first-run onboarding, complete OpenCode mode rewriting controls, and the bounded
-TypeScript transformation host already ship. Windows releases are built for
-x64 and ARM64 by
-[`release.yml`](../.github/workflows/release.yml) with
-[`scripts/build-windows.sh`](../scripts/build-windows.sh), Authenticode-signed,
-and published to the Anomaly release service with the other platforms
-(`docs/releasing.md`); [`.github/release/install-windows.ps1`](../.github/release/install-windows.ps1)
-installs from its stable manifest. Users install
-with the command under [Install](#install).
+TypeScript transformation host already ship. Windows builds for x64 and ARM64
+come from [`scripts/build-windows.sh`](../scripts/build-windows.sh); see
+[Install](#install).

@@ -66,8 +66,6 @@ pub enum StatusItemAction {
     CopyChapter(usize),
     /// The recording row: the Meetings pane.
     OpenMeetings,
-    /// The update item: check, download, or restart into an update.
-    Update,
     Quit,
 }
 
@@ -164,7 +162,6 @@ objc2::define_class!(
             refresh_restore_capture();
             refresh_upcoming();
             update_pause();
-            update_software(&crate::macos_rune::update_status());
             refresh_annotate();
             dictate::refresh();
         }
@@ -183,8 +180,7 @@ objc2::define_class!(
 
         /// Restore Last Capture is dimmed while no closed card can come
         /// back, Copy Last Dictation Audio while no kept recording can be
-        /// copied, Restart to update while a meeting records (the updater
-        /// would refuse it), and an upcoming meeting without a call link is
+        /// copied, and an upcoming meeting without a call link is
         /// informational; every other item stays enabled.
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
@@ -194,10 +190,6 @@ objc2::define_class!(
                 Some(action) if action == sel!(copyLastDictationAudio:) => {
                     copy_last_dictation_audio_enabled()
                 }
-                Some(action) if action == sel!(checkForUpdates:) => update_enabled(
-                    crate::meeting::recording(),
-                    &crate::macos_rune::update_status(),
-                ),
                 Some(action) if action == sel!(openCalendarMeeting:) => {
                     let Ok(index) = usize::try_from(item.tag()) else {
                         return false.into();
@@ -300,14 +292,6 @@ objc2::define_class!(
             let _ = self.ivars().actions.try_send(StatusItemAction::OpenMeetings);
         }
 
-        #[unsafe(method(checkForUpdates:))]
-        fn check_for_updates(&self, _sender: &AnyObject) {
-            let _ = self
-                .ivars()
-                .actions
-                .try_send(StatusItemAction::Update);
-        }
-
         #[unsafe(method(quit:))]
         fn quit(&self, _sender: &AnyObject) {
             let _ = self.ivars().actions.try_send(StatusItemAction::Quit);
@@ -364,14 +348,13 @@ enum Row {
     Vocabulary,
     Separator,
     Settings,
-    Update,
     Quit,
 }
 
 /// How many upcoming meetings the menu lists at most.
 const UPCOMING_ROWS: usize = crate::calendar_menu::MAX_ROWS;
 
-const ROWS: [Row; 28] = [
+const ROWS: [Row; 27] = [
     Row::UpcomingHeader,
     Row::UpcomingSlot,
     Row::UpcomingSlot,
@@ -398,7 +381,6 @@ const ROWS: [Row; 28] = [
     Row::Vocabulary,
     Row::Separator,
     Row::Settings,
-    Row::Update,
     Row::Quit,
 ];
 
@@ -438,7 +420,6 @@ impl Row {
             Row::SpeechModel => label("Speech Model", tr("Speech model")),
             Row::Vocabulary => label("Vocabulary", tr("Vocabulary")),
             Row::Settings => label("Settings…", tr("Settings")),
-            Row::Update => update_title(&crate::desktop::host::DesktopUpdateStatus::Checking),
             Row::Quit => tr_fill("Quit {}", crate::app_paths::app_name()),
         })
     }
@@ -453,7 +434,6 @@ impl Row {
                 | Row::Dictate
                 | Row::PauseHex
                 | Row::Annotate
-                | Row::Update
         )
     }
 
@@ -472,7 +452,6 @@ impl Row {
             Row::CopyLastMeetingTranscript => sel!(copyLastMeetingTranscript:),
             Row::RestoreCapture => sel!(restoreCapture:),
             Row::Settings => sel!(openSettings:),
-            Row::Update => sel!(checkForUpdates:),
             Row::Quit => sel!(quit:),
             Row::UpcomingHeader
             | Row::UpcomingEmpty
@@ -585,13 +564,6 @@ fn manage_models() -> String {
     label("Manage Models…", tr("Manage models"))
 }
 
-fn managed_updates() -> String {
-    label(
-        crate::updater::MANAGED_LABEL,
-        tr("Updates managed by your organization"),
-    )
-}
-
 struct StatusItemController {
     item: Retained<NSStatusItem>,
     idle_symbol: Retained<NSImage>,
@@ -633,8 +605,6 @@ struct StatusItemController {
     /// (Labs › Vocabulary menu).
     vocabulary: Retained<NSMenuItem>,
     vocabulary_menu: Retained<NSMenu>,
-    update: Option<Retained<NSMenuItem>>,
-    update_title: RefCell<String>,
     _menu: Retained<NSMenu>,
     target: Retained<StatusItemTarget>,
     model_items: Vec<(TranscriptionModelId, Retained<NSMenuItem>)>,
@@ -717,18 +687,11 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
         (manage, Box::new(manage_models)),
     ];
 
-    let update_managed = crate::updater::managed_by_policy();
     let mut rows = Vec::with_capacity(ROWS.len());
     let mut upcoming_slots = Vec::with_capacity(UPCOMING_ROWS);
     for row in ROWS {
         let item = match (row, row.title()) {
             (_, None) => NSMenuItem::separatorItem(mtm),
-            // An item without an action is shown disabled.
-            (Row::Update, Some(_)) if update_managed => {
-                let item = plain_item(&managed_updates(), mtm);
-                fixed.push((item.clone(), Box::new(managed_updates)));
-                item
-            }
             (row, Some(title)) => match row.action() {
                 Some(action) => action_item(&target, &title, action, mtm),
                 None => {
@@ -826,8 +789,6 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
             restore_capture: row(Row::RestoreCapture),
             vocabulary: row(Row::Vocabulary),
             vocabulary_menu: vocabulary,
-            update: (!update_managed).then(|| row(Row::Update)),
-            update_title: RefCell::new(Row::Update.title().unwrap_or_default()),
             _menu: menu,
             target,
             model_items,
@@ -1312,17 +1273,6 @@ fn restore_capture_enabled() -> bool {
     false
 }
 
-fn update_title(status: &crate::desktop::host::DesktopUpdateStatus) -> String {
-    crate::updater::menu_title(status)
-}
-
-/// While a meeting records, the updater refuses Restart to update, so the
-/// item that would ask for it is dimmed instead. Every other update row
-/// (Check for updates, Download update, a channel switch) stays usable.
-fn update_enabled(recording: bool, status: &crate::desktop::host::DesktopUpdateStatus) -> bool {
-    crate::updater::offer_hold(status, recording).is_none()
-}
-
 fn apply_key_equivalent(item: &NSMenuItem, key: Option<&KeyEquivalent>) {
     let (equivalent, modifiers) = key
         .map(|key| (key.key.as_str(), key.modifiers))
@@ -1378,24 +1328,6 @@ pub fn update_paste_last(settings: &AppSettings) {
         if *c.paste_last_key.borrow() != key {
             apply_key_equivalent(&c.paste_last, key.as_ref());
             c.paste_last_key.replace(key);
-        }
-    });
-}
-
-/// Retitles the update item after the updater's status, so an update ready
-/// or available stays reachable from the menu bar.
-pub fn update_software(status: &crate::desktop::host::DesktopUpdateStatus) {
-    let title = update_title(status);
-    STATUS_ITEM.with(|controller| {
-        let controller = controller.borrow();
-        let Some(controller) = controller.as_ref() else {
-            return;
-        };
-        if let Some(item) = &controller.update
-            && *controller.update_title.borrow() != title
-        {
-            item.setTitle(&NSString::from_str(&title));
-            controller.update_title.replace(title);
         }
     });
 }
@@ -1612,7 +1544,6 @@ mod tests {
                 "Vocabulary".into(),
                 "—".into(),
                 "Settings…".into(),
-                "Check for Updates…".into(),
                 format!("Quit {}", crate::app_paths::app_name()),
             ]
         );
@@ -1695,7 +1626,6 @@ mod tests {
 
     #[test]
     fn the_menu_follows_the_interface_language() {
-        use crate::desktop::host::DesktopUpdateStatus;
         use crate::desktop::i18n;
         use crate::meeting::watcher::MeetingMenuState;
         let recording = MeetingMenuState::Recording {
@@ -1714,10 +1644,6 @@ mod tests {
             Some("Record Meeting")
         );
         assert_eq!(Row::Settings.title().as_deref(), Some("Settings…"));
-        assert_eq!(
-            update_title(&DesktopUpdateStatus::ReadyToRestart),
-            "Restart to Update"
-        );
 
         i18n::apply(Some("zh"));
         assert_eq!(Row::RecordMeeting.title().as_deref(), Some("录制会议"));
@@ -1728,22 +1654,7 @@ mod tests {
             meeting_menu(&recording, false).status.as_deref(),
             Some("录音中 · Team sync · 12:34")
         );
-        assert_eq!(
-            update_title(&DesktopUpdateStatus::ReadyToRestart),
-            "重启以更新"
-        );
-        assert_eq!(update_title(&DesktopUpdateStatus::Current), "检查更新…");
         i18n::apply(Some("en"));
-    }
-
-    #[test]
-    fn restart_to_update_is_dimmed_only_while_a_meeting_records() {
-        use crate::desktop::host::DesktopUpdateStatus;
-        assert!(!update_enabled(true, &DesktopUpdateStatus::ReadyToRestart));
-        assert!(update_enabled(false, &DesktopUpdateStatus::ReadyToRestart));
-        // Checking and downloading stay usable during a meeting.
-        assert!(update_enabled(true, &DesktopUpdateStatus::Current));
-        assert!(update_enabled(true, &DesktopUpdateStatus::Available));
     }
 
     #[test]

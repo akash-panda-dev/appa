@@ -11,13 +11,12 @@ use crate::app_settings::AppSettings;
 use crate::desktop::activity::{DesktopActivity, last_completed_at};
 use crate::desktop::events::{EventReader, VoiceState};
 use crate::desktop::host::{
-    DesktopListenerSnapshot, DesktopShortcuts, DesktopTranscriptionSnapshot, DesktopUpdateStatus,
-    ListenerStatus,
+    DesktopListenerSnapshot, DesktopShortcuts, DesktopTranscriptionSnapshot, ListenerStatus,
 };
 use crate::transcription::models::TranscriptionSelection;
 use crate::transcription::preparation::TranscriptionPreparation;
 
-use super::{Published, RUNTIME_TICK, Request, Shared, UPDATER, lock, update_status};
+use super::{Published, RUNTIME_TICK, Request, Shared, lock};
 
 /// Idle poll interval when the Settings window and status menu are closed and
 /// no dictation, preparation, or layout-switch debounce is active. Matches the
@@ -68,8 +67,6 @@ pub(super) fn run_runtime(
     let mut applied_history_retention = runtime.settings.history_retention;
     let initial = Arc::new(runtime.publish());
     let mut last_running = initial.listener.running;
-    let mut last_update_status = initial.update_status.clone();
-    let mut last_update_notes = initial.update_notes.clone();
     *lock(&shared.published) = Some(initial);
     for wake in lock(&shared.wakers).iter() {
         wake();
@@ -103,36 +100,16 @@ pub(super) fn run_runtime(
         let preparation_active = runtime.preparation.is_active();
         let running =
             runtime.recognition_start.is_none() && lock(&runtime.listener_failure).is_none();
-        let update = update_status();
         let ui_open = super::window_visible() || super::status_item::is_menu_open();
-        let check_notes = update != last_update_status
-            || matches!(update, DesktopUpdateStatus::ReadyToRestart)
-            || (ui_open && last_update_notes.is_some());
-        let notes = check_notes.then(|| UPDATER.get().and_then(crate::updater::Updater::notes));
-        let notes_changed = notes
-            .as_ref()
-            .is_some_and(|next| next != &last_update_notes);
         let model_menu_stale = ui_open
             && runtime
                 .model_menu_cache
                 .needs_refresh(&runtime.settings, preparation_active, now);
-        if !dirty
-            && !preparation_active
-            && running == last_running
-            && update == last_update_status
-            && !notes_changed
-            && !model_menu_stale
-        {
+        if !dirty && !preparation_active && running == last_running && !model_menu_stale {
             continue;
         }
-        let published = Arc::new(runtime.publish_with(
-            now,
-            update,
-            notes.unwrap_or_else(|| last_update_notes.clone()),
-        ));
+        let published = Arc::new(runtime.publish_with(now));
         last_running = published.listener.running;
-        last_update_status = published.update_status.clone();
-        last_update_notes = published.update_notes.clone();
         let new_retention = (published.settings.history_retention != applied_history_retention)
             .then_some(published.settings.history_retention);
         let changed = {
@@ -597,19 +574,10 @@ impl Runtime {
     }
 
     fn publish(&self) -> Published {
-        self.publish_with(
-            Instant::now(),
-            update_status(),
-            UPDATER.get().and_then(crate::updater::Updater::notes),
-        )
+        self.publish_with(Instant::now())
     }
 
-    fn publish_with(
-        &self,
-        now: Instant,
-        update_status: DesktopUpdateStatus,
-        update_notes: Option<crate::desktop::host::UpdateNotes>,
-    ) -> Published {
+    fn publish_with(&self, now: Instant) -> Published {
         let preparation = self.preparation.status();
         let failure = lock(&self.listener_failure).clone();
         let running = self.recognition_start.is_none() && failure.is_none();
@@ -640,8 +608,6 @@ impl Runtime {
                 preparing: preparation.model,
                 backend: None,
             },
-            update_status,
-            update_notes,
             settings: self.settings.clone(),
             model_menu: self.model_menu_cache.get_with(
                 &self.settings,

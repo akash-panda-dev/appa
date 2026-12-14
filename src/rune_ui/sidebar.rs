@@ -1,7 +1,5 @@
 //! The sidebar: every pane in navigation order, their items, Quit on Linux,
-//! and the footer with the version and the update check.
-
-use rune::spacer;
+//! and the footer with the version.
 
 use super::*;
 
@@ -271,13 +269,8 @@ fn pane_slot(ui: &Ui, p: Paint, pane: Pane) -> El {
     )
 }
 
-/// Below the navigation, separated by whitespace alone: the version at the
-/// left of its line with a small refresh button at the right edge, then the
-/// OpenCode credit anchored at the foot. A check the person asks for says
-/// how it went on a line under the version, so the version never moves;
-/// what the updater is doing on its own (downloading, managed, a package
-/// manager) takes the same line. An available update is the Update button
-/// in place of that line.
+/// Below the navigation, separated by whitespace alone: the version, then the
+/// OpenCode credit anchored at the foot.
 fn footer(ui: &Ui, p: Paint) -> El {
     let c = &p.k.c;
     let line = |key: &str, words: &str, color| {
@@ -297,110 +290,18 @@ fn footer(ui: &Ui, p: Paint) -> El {
             )
     };
     let build = ui.build_preview.unwrap_or_else(build_kind);
-    let status = ui.view.as_ref().map(|view| &view.update_status);
-    // The refresh button stands in for "Check for updates" while nothing
-    // else is happening; a check already running can't be asked for again.
-    let check = match status {
-        Some(DesktopUpdateStatus::Current | DesktopUpdateStatus::Failed) => {
-            Some(check_button(p, true))
-        }
-        Some(DesktopUpdateStatus::Checking) => Some(check_button(p, false)),
-        _ => None,
-    };
-    let status = match status {
-        None
-        | Some(
-            DesktopUpdateStatus::Unavailable
-            | DesktopUpdateStatus::Available
-            | DesktopUpdateStatus::ReadyToRestart
-            | DesktopUpdateStatus::SwitchAvailable { .. },
-        ) => None,
-        // Only a check the person asked for says how it went (#1120); the
-        // hourly check alone shows nothing.
-        Some(DesktopUpdateStatus::Current) if ui.update_asked => {
-            Some(line("update-status", tr("Hex is up to date"), c.text_muted))
-        }
-        Some(DesktopUpdateStatus::Failed) if ui.update_asked => Some(line(
-            "update-status",
-            tr("Couldn't check for updates"),
-            c.text_muted,
-        )),
-        Some(DesktopUpdateStatus::Checking) if ui.update_asked => Some(line(
-            "update-status",
-            tr("Checking for updates…"),
-            p.muted(),
-        )),
-        Some(
-            DesktopUpdateStatus::Current
-            | DesktopUpdateStatus::Failed
-            | DesktopUpdateStatus::Checking,
-        ) => None,
-        Some(DesktopUpdateStatus::Managed) => Some(line(
-            "update-status",
-            tr("Managed by your organization"),
-            p.muted(),
-        )),
-        Some(DesktopUpdateStatus::Downloading) => {
-            Some(line("update-status", tr("Downloading update"), p.muted()))
-        }
-        Some(DesktopUpdateStatus::SourceBuild) if matches!(build, BuildKind::Local { .. }) => None,
-        Some(DesktopUpdateStatus::SourceBuild) => Some(line(
-            "update-status",
-            tr("Updated from your source checkout"),
-            p.muted(),
-        )),
-        Some(DesktopUpdateStatus::PackageManager) => Some(line(
-            "update-status",
-            tr("Updated by your package manager"),
-            p.muted(),
-        )),
-        Some(DesktopUpdateStatus::PackageUpdate { command }) => Some(
-            text(command.clone())
-                .key("update-command")
-                .font(p.k.ty.small)
-                .color(p.muted())
-                .wrap()
-                .px(8.0)
-                .py(2.0),
-        ),
-    };
     let version = match build {
         BuildKind::Local { version, commit } => {
             let words = tr_fill("{} · Local build", &version_badge(version));
-            let detail = tr("Local build · updates off");
             let version = line("version", &words, c.text_muted)
                 .role("group")
-                .label(words)
-                .help(detail)
-                .help_above();
+                .label(words);
             match commit {
-                Some(sha) => version.help_row(sha),
+                Some(sha) => version.help(sha).help_above(),
                 None => version,
             }
         }
         _ => version_line(ui, p, line("version", &version_label(), p.muted())),
-    };
-    // The refresh button pins to the right edge of the item column, so the
-    // version reads flush-left and the check flush-right, both on the same
-    // line as the words beside them.
-    let version = match check {
-        Some(check) => {
-            let pair = row()
-                .key("version-and-check")
-                .h(FOOTER_LINE)
-                .center_y()
-                .child(version)
-                .child(spacer())
-                .child(check);
-            // Quit shares this line where the window draws it, so there the
-            // pair takes the room Quit leaves rather than the whole column.
-            if host::QUIT_IN_WINDOW {
-                pair.grow(1.0)
-            } else {
-                pair.w_full()
-            }
-        }
-        None => version,
     };
     let version = if host::QUIT_IN_WINDOW {
         // Long build labels and translations get a second line rather than
@@ -424,14 +325,7 @@ fn footer(ui: &Ui, p: Paint) -> El {
     } else {
         version
     };
-    let about = col()
-        .key("about")
-        .min_h(FOOTER_LINE * 2.0)
-        .child(version)
-        .children(status)
-        .children(sidebar_update::control(ui, p))
-        .children(sidebar_update::notes(ui, p))
-        .children(sidebar_update::blocked(ui, p));
+    let about = col().key("about").child(version);
     col()
         .key("footer")
         .mt(12.0)
@@ -440,44 +334,7 @@ fn footer(ui: &Ui, p: Paint) -> El {
         .children(built_with_opencode(p))
 }
 
-/// The manual update check: a faint refresh glyph as tall as the footer's
-/// lines, named and explained for whoever can't see it. While a check runs
-/// it stays put but can't be pressed.
-fn check_button(p: Paint, ready: bool) -> El {
-    let c = &p.k.c;
-    let button = row()
-        .key("update-check")
-        .size(FOOTER_LINE, FOOTER_LINE)
-        .center()
-        .radius(p.k.radius.sm)
-        .role("button")
-        .label(tr("Check for updates"))
-        .help(tr("Check for updates"))
-        .help_above()
-        .child(
-            icon(&super::icons::REFRESH, CHECK_ICON)
-                .key("icon")
-                .color(p.muted())
-                .a11y_hidden(),
-        );
-    if !ready {
-        return button.disabled(true);
-    }
-    button
-        .hover(c.hover)
-        .press(c.pressed)
-        .focusable(true)
-        .focus_ring(2.0, -2.0, c.border_focus)
-        .on_press(|ui: &mut Ui| {
-            ui.update_asked = true;
-            ui.send(Request::Desktop(DesktopAction::CheckForUpdates));
-        })
-}
-
-/// The refresh glyph: small enough to sit with the version's small text.
-const CHECK_ICON: f32 = 12.0;
-
-/// Between the version/update pair and the credit: twice the air inside a
+/// Between the version and the credit: twice the air inside a
 /// group, so each reads as its own without adding a divider line.
 const FOOTER_GROUP_GAP: f32 = 8.0;
 
@@ -531,40 +388,8 @@ fn built_with_opencode(p: Paint) -> Option<El> {
     )
 }
 
-/// The version itself links to what changed since this build.
-fn release_notes_url(ui: &Ui) -> Option<String> {
-    // A source or test build has no published notes for its code.
-    if ui.build_preview.unwrap_or_else(build_kind) != BuildKind::Release {
-        return None;
-    }
-    // Goldens pin the version, as the version label does.
-    let version = if cfg!(test) {
-        "0.0.0-dev-12"
-    } else {
-        crate::VERSION
-    };
-    crate::updater::notes::release_notes_url(version)
-}
-
-/// Published releases can link to their notes; test builds keep their badge.
+/// Test builds keep their badge.
 fn version_line(ui: &Ui, p: Paint, version: El) -> El {
-    if let Some(url) = release_notes_url(ui) {
-        return version
-            .key("release-notes")
-            .role("link")
-            .label(tr("Release notes"))
-            .focusable(true)
-            .focus_ring(2.0, -2.0, p.k.c.border_focus)
-            .hover(p.k.c.hover)
-            .press(p.k.c.pressed)
-            .on_press(move |ui: &mut Ui| {
-                if ui.live()
-                    && let Err(error) = crate::desktop::opencode_catalog::open_url(&url)
-                {
-                    ui.error = Some(format!("{error:#}"));
-                }
-            });
-    }
     if ui.build_preview.unwrap_or_else(build_kind) != BuildKind::Test {
         return version;
     }
@@ -622,7 +447,7 @@ fn build_kind() -> BuildKind {
     }
 }
 
-/// The footer's lines: as tall as each other, so a check moves nothing.
+/// The footer's lines: as tall as each other.
 pub(super) const FOOTER_LINE: f32 = 20.0;
 
 /// A test build names its commit too: dev moves past a release without

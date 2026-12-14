@@ -10,7 +10,7 @@
 #
 # The setup engine (the copy Setup extracts to %TEMP% at launch and the
 # installed uninstaller) is signed in two passes on separate runners, because
-# the compiler never holds signing credentials (docs/windows-signing.md):
+# the compiler never holds signing credentials:
 #
 #   -ExtractSignedEngine    compiles with SignedUninstaller=yes and keeps the
 #                           unsigned uninst-<version>-<hash>.e32 ISCC asks to

@@ -41,8 +41,7 @@ hex_version() {
 }
 
 # CFBundleVersion: the run number of a dev build (0.0.0-dev-N), else from
-# X.Y.Z (a prerelease shares its release's number). Hex's updater compares
-# neither; it follows the channel's current release.
+# X.Y.Z (a prerelease shares its release's number).
 hex_build_number() {
   if [ -n "${HEX_BUILD_NUMBER:-}" ]; then
     printf '%s\n' "$HEX_BUILD_NUMBER"

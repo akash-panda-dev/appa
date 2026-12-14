@@ -205,6 +205,8 @@ line_icon!(
         "M2 12h20",
     ]
 );
+// Annotate's replay shortcut row, which only macOS shows.
+#[cfg(target_os = "macos")]
 line_icon!(
     REFRESH,
     "hex-row-refresh",

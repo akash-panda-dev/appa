@@ -48,7 +48,6 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Terminal paste shortcut", ["Skrót wklejania w terminalu", "终端粘贴快捷键", "端末貼り付けショートカット", "Kürzel für Terminal-Einfügen", "Atajo de pegado en terminal", "Комбінація вставлення в термінал"]),
     ("Another dictation shortcut that always pastes with Ctrl+Shift+V", ["Kolejny skrót dyktowania, który zawsze wkleja przez Ctrl+Shift+V", "另一个听写快捷键，始终以 Ctrl+Shift+V 粘贴", "常に Ctrl+Shift+V で貼り付ける、もう1つの音声入力ショートカット", "Ein weiteres Diktierkürzel, das immer mit Strg+Umschalt+V einfügt", "Otro atajo de dictado que siempre pega con Ctrl+Mayús+V", "Ще одна комбінація для диктування, що завжди вставляє через Ctrl+Shift+V"]),
     ("Release notes link", ["Łącze do informacji o wydaniu", "发行说明链接", "リリースノートのリンク", "Link zu Versionshinweisen", "Enlace a las notas de la versión", "Посилання на примітки до випуску"]),
-    ("Release notes", ["Informacje o wydaniu", "发行说明", "リリースノート", "Versionshinweise", "Notas de la versión", "Примітки до випуску"]),
     ("OpenCode in WSL", ["OpenCode w WSL", "WSL 中的 OpenCode", "WSL の OpenCode", "OpenCode in WSL", "OpenCode en WSL", "OpenCode у WSL"]),
     ("Process API transcripts", ["Przetwarzaj transkrypcje API", "处理 API 转写", "API の文字起こしを処理", "API-Transkripte verarbeiten", "Procesar transcripciones de la API", "Обробляти транскрипти API"]),
     ("Timestamps in API transcripts", ["Znaczniki czasu w transkrypcjach API", "API 转写的时间戳", "API の文字起こしのタイムスタンプ", "Zeitstempel in API-Transkripten", "Marcas de tiempo en las transcripciones de la API", "Позначки часу в транскриптах API"]),

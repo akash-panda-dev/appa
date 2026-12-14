@@ -336,12 +336,6 @@ fn perform(host: &HostHandle, published: &Published, command: TrayCommand) {
             model,
             language: snapshot.settings.transcription_for_model(model).language,
         }),
-        TrayCommand::Update => {
-            match crate::desktop::tray_menu::update_action(&snapshot.desktop.update_status) {
-                Some(action) => host.request(HostRequest::Desktop(action)),
-                None => Ok(()),
-            }
-        }
         TrayCommand::ToggleListening => {
             host.request(HostRequest::Desktop(if snapshot.desktop.listener.running {
                 DesktopAction::StopListening
@@ -379,7 +373,6 @@ pub(crate) fn view(snapshot: &HostSnapshot, dictation_audio: Option<bool>) -> Tr
         ..TrayView::new(
             desktop.listener.running,
             desktop.activity.state,
-            &desktop.update_status,
             crate::desktop::tray_menu::model_menu_entries(
                 &snapshot.settings,
                 desktop.transcription.preparing.is_some(),

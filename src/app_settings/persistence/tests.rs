@@ -994,6 +994,15 @@ fn unknown_keys_are_ignored_without_repair() {
     assert!(settings.meetings.enabled);
 }
 
+/// Hex no longer has an updater; a saved update channel still loads.
+#[test]
+fn a_saved_update_channel_from_the_retired_updater_loads_without_repair() {
+    let (settings, repaired) =
+        decode(br#"{"updates":{"channel":"dev"},"meetings":{"enabled":true}}"#);
+    assert!(!repaired);
+    assert!(settings.meetings.enabled);
+}
+
 #[test]
 fn first_save_preserves_exact_original_once_even_after_reload() {
     let original =

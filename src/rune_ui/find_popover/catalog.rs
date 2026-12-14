@@ -267,15 +267,6 @@ pub(super) fn entries(ui: &Ui) -> Vec<Entry> {
         tr("Interface language"),
         "",
     );
-    if settings::updates_itself(ui) {
-        add(
-            g,
-            "update-channel",
-            Some(tr("Application")),
-            tr("Update channel"),
-            "",
-        );
-    }
     let history = Some(tr("History"));
     add(
         g,

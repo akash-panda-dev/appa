@@ -134,14 +134,6 @@ fn start_reply() -> ControlReply {
         .stderr(std::process::Stdio::null());
     #[cfg(target_os = "linux")]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
-    // A Windows `hex app` from a 2.3.1 install's layout starts the managed
-    // copy and exits instead of becoming Hex, so its exit is a start in
-    // progress. Asked before the spawn, because that is the launch it
-    // describes.
-    #[cfg(target_os = "windows")]
-    let legacy_handoff = crate::updater::legacy::will_take_over();
-    #[cfg(not(target_os = "windows"))]
-    let legacy_handoff = false;
     #[cfg(target_os = "windows")]
     keep_standard_handles_from_hex();
     #[cfg(target_os = "windows")]
@@ -158,8 +150,7 @@ fn start_reply() -> ControlReply {
     let mut exited = None;
     let mut give_up_at = started + Duration::from_secs(20);
     // A `hex app` that exits is not proof that Hex failed: on Linux it
-    // forwards to the systemd unit and exits once the forward is accepted,
-    // and on Windows a 2.3.1 install starts the managed copy and exits. So
+    // forwards to the systemd unit and exits once the forward is accepted. So
     // keep watching for a Hex to answer after the exit; only a launch that
     // can't become one gives up, and it gets a short grace first so the
     // successor of a Hex still finishing its drain is seen if it does arrive.
@@ -171,7 +162,7 @@ fn start_reply() -> ControlReply {
             && let Ok(Some(status)) = child.try_wait()
         {
             exited = Some(status);
-            if !forwards_to_hex(status, legacy_handoff) {
+            if !forwards_to_hex(status) {
                 // Keep watching for the short grace, but never past the
                 // ordinary wait.
                 give_up_at = (Instant::now() + START_GRACE).min(started + Duration::from_secs(20));
@@ -185,9 +176,7 @@ fn start_reply() -> ControlReply {
     match exited {
         // The Hex such a launch starts may only be starting; answer as the
         // ordinary wait does rather than calling the handoff a failure.
-        Some(status) if forwards_to_hex(status, legacy_handoff) => {
-            ControlReply::done(STILL_STARTING)
-        }
+        Some(status) if forwards_to_hex(status) => ControlReply::done(STILL_STARTING),
         // A successful launch that yielded found another Hex holding the
         // instance; a failed one never became Hex at all.
         Some(status) if status.success() => ControlReply::error(
@@ -256,13 +245,10 @@ fn spawn_outside_job(command: &mut std::process::Command) -> std::io::Result<std
 }
 
 /// Whether a `hex app` that exited successfully can still become the Hex the
-/// caller waited for: on Linux it forwards to the systemd unit (a 2.3.1
-/// install replaces that process instead, so it never returns), and on
-/// Windows a 2.3.1 install starts the managed copy in the background and
-/// exits.
+/// caller waited for: on Linux it forwards to the systemd unit.
 #[cfg(not(target_os = "macos"))]
-fn forwards_to_hex(status: std::process::ExitStatus, legacy_handoff: bool) -> bool {
-    status.success() && (cfg!(target_os = "linux") || legacy_handoff)
+fn forwards_to_hex(status: std::process::ExitStatus) -> bool {
+    status.success() && cfg!(target_os = "linux")
 }
 
 /// `open` arguments for `hex start`: the caller's `HEX_*` environment, then

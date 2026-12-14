@@ -1,7 +1,7 @@
 # Security
 
 Report vulnerabilities through
-[GitHub private vulnerability reporting](https://github.com/anomalyco/hex/security/advisories/new).
+[GitHub private vulnerability reporting](https://github.com/akash-panda-dev/appa/security/advisories/new).
 Do not include secrets, private transcripts, browsing history, or unredacted Hex
 diagnostic logs in a public issue.
 

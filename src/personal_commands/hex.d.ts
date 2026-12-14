@@ -220,7 +220,7 @@ declare var console: Console
 
 // Host APIs. `fetch` and `node:child_process` work only after the person
 // allows this exact config in Hex's Output pane; Hex asks again whenever a
-// file changes. Docs: https://anoma.ly/hex/docs/transforms
+// file changes. Docs: https://github.com/akash-panda-dev/appa/blob/dev/docs/transforms.md
 
 type HeadersInit = Headers | readonly (readonly [string, string])[] | Readonly<Record<string, string>>
 

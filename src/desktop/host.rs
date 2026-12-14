@@ -12,10 +12,6 @@ pub(crate) struct DesktopSnapshot {
     pub(crate) listener: DesktopListenerSnapshot,
     pub(crate) operation_error: Option<String>,
     pub(crate) transcription: DesktopTranscriptionSnapshot,
-    pub(crate) update_status: DesktopUpdateStatus,
-    /// What the staged dev build changed, while Restart to update shows.
-    #[serde(default)]
-    pub(crate) update_notes: Option<UpdateNotes>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -161,46 +157,6 @@ pub(crate) struct DesktopGrantedShortcut {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-pub(crate) enum DesktopUpdateStatus {
-    /// A test build, which never updates.
-    Unavailable,
-    /// An administrator turned updates off (`DisableUpdates`).
-    Managed,
-    Checking,
-    Current,
-    Failed,
-    Downloading,
-    /// Another release exists that this install cannot apply itself; the
-    /// window links to its download.
-    Available,
-    ReadyToRestart,
-    /// The Update channel setting names another channel; its current
-    /// release installs only once the user confirms ("Switch to Stable
-    /// 2.3.1").
-    SwitchAvailable {
-        channel: String,
-        version: String,
-    },
-    /// Installed from a source checkout, which updates it; the release
-    /// service never replaces it.
-    SourceBuild,
-    /// Installed by a package manager (pacman, Nix), which updates it.
-    PackageManager,
-    /// The package manager that installed Hex serves another version.
-    PackageUpdate {
-        command: String,
-    },
-}
-
-/// What changed between the running build and a staged dev build: the
-/// titles of the PRs merged in between, and the dev changelog's entry.
-#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-pub(crate) struct UpdateNotes {
-    pub(crate) items: Vec<String>,
-    pub(crate) url: String,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct DesktopShortcut {
     pub(crate) alt: bool,
     pub(crate) control: bool,
@@ -212,16 +168,7 @@ pub(crate) struct DesktopShortcut {
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum DesktopAction {
-    /// Checks for an update now ("Check for updates").
-    CheckForUpdates,
     ClearError,
-    /// Opens the download an install cannot apply itself.
-    OpenUpdate,
-    RestartIntoUpdate,
-    /// Installs the other channel's release the Update channel setting chose.
-    ConfirmUpdateSwitch,
-    /// The window opened or gained focus; the Dev channel checks then.
-    WindowFocused,
     SetDictationShortcut(DesktopShortcut),
     /// Opens the desktop's dialog for the shortcuts its portal bound.
     ConfigureShortcuts,

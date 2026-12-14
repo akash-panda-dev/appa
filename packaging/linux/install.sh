@@ -1,27 +1,12 @@
 #!/bin/sh
 set -eu
 
-# Installs Hex from the Anomaly release service (docs/plans/release-service.md):
-# the stable manifest names the linux-x64 or linux-arm64 executable with its
-# size and SHA-256, and install.json marks the install as one Hex updates itself.
-# Anomaly's ed25519 Linux release key (.github/release/linux-signing.pub):
-# every executable must carry its signature as the release's <target>-sig
-# file, over "anomaly.hex.linux-artifact.v1\n<sha256>\n".
-signing_key=MCowBQYDK2VwAyEAv60C5iII/xRLXJ0hx+ecfBbGkEKZpDfYVzAwB81P99g=
-origin=${HEX_RELEASE_BASE_URL:-https://anoma.ly/release}
-origin=${origin%/}
-# HEX_INSTALL_CHANNEL=dev installs the newest dev build and keeps the
-# install on the Dev update channel; =stable requires the stable release.
-# Unset, it installs stable, or the newest dev build while the release
-# service has no stable Hex release yet.
-channel=${HEX_INSTALL_CHANNEL:-}
-case "$channel" in
-  '' | stable | dev) ;;
-  *)
-    echo "HEX_INSTALL_CHANNEL must be stable or dev." >&2
-    exit 1
-    ;;
-esac
+# Installs a Hex executable built from this checkout for the current user
+# (scripts/install-linux.sh builds it and runs this script): the executable
+# lands in <support>/versions/<version>/hex, ~/.local/bin/hex links to it,
+# and Hex gets its desktop entry, autostart entry, and systemd user unit.
+# HEX_INSTALL_ARTIFACT names the executable and HEX_INSTALL_VERSION its
+# version. Nothing is downloaded.
 install_dir=${HEX_INSTALL_DIR:-"$HOME/.local/bin"}
 data_home=${XDG_DATA_HOME:-$HOME/.local/share}
 config_home=${XDG_CONFIG_HOME:-$HOME/.config}
@@ -41,32 +26,6 @@ require() {
 fail() {
   echo "$1" >&2
   exit 1
-}
-
-# fetch <max bytes> <max seconds> <url> <file> [curl option...]: HTTPS only,
-# and never more than one byte past <max bytes> on disk. Before 8.4.0 (Debian
-# 12 has 7.88), curl enforces --max-filesize only when the server announces
-# the length, so head caps the transfer too; a cut-off transfer fails, and
-# callers check the exact size afterwards.
-fetch() {
-  limit=$1 seconds=$2 url=$3 file=$4
-  shift 4
-  rm -f "$temporary/fetch-failed"
-  {
-    curl --location --proto '=https' --proto-redir '=https' \
-      --silent --show-error --connect-timeout 10 --max-time "$seconds" \
-      --max-filesize "$limit" "$@" "$url" || : > "$temporary/fetch-failed"
-  } | head -c "$((limit + 1))" > "$file"
-  if [ -e "$temporary/fetch-failed" ]; then
-    rm -f "$temporary/fetch-failed"
-    return 1
-  fi
-}
-
-# download <max bytes> <max seconds> <url> <file>: fetch, failing on an HTTP
-# error.
-download() {
-  fetch "$@" --fail
 }
 
 safe_user_directory() {
@@ -161,8 +120,7 @@ uninstall() {
 }
 
 case "$(uname -s) $(uname -m)" in
-  "Linux x86_64") target=linux-x64 ;;
-  "Linux aarch64") target=linux-arm64 ;;
+  "Linux x86_64" | "Linux aarch64") ;;
   *)
     echo "Hex supports x86_64 and aarch64 Linux." >&2
     exit 1
@@ -217,84 +175,16 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
-manifest="$temporary/manifest.json"
-artifact_path=${HEX_INSTALL_ARTIFACT:-$temporary/hex}
-if [ -n "${HEX_INSTALL_ARTIFACT:-}" ] && [ -z "$channel" ]; then channel=stable; fi
+artifact_path=${HEX_INSTALL_ARTIFACT:-}
 version=${HEX_INSTALL_VERSION:-}
+test -n "$artifact_path" || fail "Run scripts/install-linux.sh from the Hex checkout; it builds Hex and installs that build."
 
-if [ -z "${HEX_INSTALL_ARTIFACT:-}" ]; then
-  for command in curl jq openssl; do
-    require "$command"
-  done
-  case "$origin" in
-    https://*) ;;
-    *) fail "HEX_RELEASE_BASE_URL must be an https:// URL." ;;
-  esac
-  if [ -z "$channel" ]; then
-    fetch 1048576 60 "$origin/hex/desktop/stable.json" "$manifest" \
-      --dump-header "$temporary/stable-headers" \
-      || fail "Could not reach $origin."
-    status=$(awk '/^HTTP\// { code = $2 } END { print code }' "$temporary/stable-headers")
-    case "$status" in
-      200) channel=stable ;;
-      404)
-        echo "Hex has no stable release yet; installing the newest dev build, which keeps updating from the Dev channel. Set HEX_INSTALL_CHANNEL=stable to require the stable release." >&2
-        channel=dev
-        ;;
-      *) fail "$origin/hex/desktop/stable.json answered $status." ;;
-    esac
-  fi
-  manifest_url="$origin/hex/desktop/$channel.json"
-  download 1048576 60 "$manifest_url" "$manifest" || fail "Could not download $manifest_url."
-  test "$(jq -r '"\(.schema) \(.app) \(.artifact) \(.channel)"' "$manifest")" = "1 hex desktop $channel" \
-    || fail "$manifest_url is not the Hex desktop $channel manifest."
-  version=$(jq -er .release.version "$manifest")
-  url=$(jq -er --arg target "$target" '.release.targets[$target].url' "$manifest") \
-    || fail "Hex $version has no $target build."
-  bytes=$(jq -er --arg target "$target" '.release.targets[$target].size' "$manifest")
-  sha256=$(jq -er --arg target "$target" '.release.targets[$target].sha256' "$manifest")
-  printf '%s\n' "$bytes" | grep -Eq '^[1-9][0-9]*$' \
-    || fail "Linux release has an invalid size."
-  printf '%s\n' "$sha256" | grep -Eq '^[0-9a-f]{64}$' \
-    || fail "Linux release has an invalid checksum."
-  test "$bytes" -le 536870912 || fail "Linux release exceeds the 512 MiB limit."
-  # Target URLs are absolute paths on the manifest's host, under the app's
-  # files (anomalyco/release docs/protocol.md).
-  printf '%s\n' "$url" | grep -Eq '^/([A-Za-z0-9._-]+/)*hex/files/[0-9a-f]{64}/[A-Za-z0-9._-]+$' \
-    || fail "Linux release names an unexpected file URL."
-  host=$(printf '%s\n' "$origin" | sed -E 's#^([a-z]+://[^/]+).*#\1#')
-
-  download "$bytes" 600 "$host$url" "$artifact_path" || fail "Could not download Hex $version."
-  test "$(wc -c < "$artifact_path" | tr -d ' ')" = "$bytes" \
-    || fail "Downloaded Linux release has the wrong size."
-  test "$(sha256sum "$artifact_path" | awk '{ print $1 }')" = "$sha256" \
-    || fail "Downloaded Linux release checksum does not match."
-
-  # The signature ties the manifest's SHA-256 to Anomaly's release key, so a
-  # tampered manifest cannot name another executable.
-  signature_url=$(jq -er --arg target "$target-sig" '.release.targets[$target].url' "$manifest") \
-    || fail "Hex $version has no signature for $target."
-  signature_bytes=$(jq -er --arg target "$target-sig" '.release.targets[$target].size' "$manifest")
-  signature_sha256=$(jq -er --arg target "$target-sig" '.release.targets[$target].sha256' "$manifest")
-  test "$signature_bytes" = 64 || fail "Linux release has an invalid signature."
-  printf '%s\n' "$signature_url" | grep -Eq '^/([A-Za-z0-9._-]+/)*hex/files/[0-9a-f]{64}/[A-Za-z0-9._-]+$' \
-    || fail "Linux release names an unexpected signature URL."
-  download 64 60 "$host$signature_url" "$temporary/hex.sig" || fail "Could not download the Hex $version signature."
-  test "$(sha256sum "$temporary/hex.sig" | awk '{ print $1 }')" = "$signature_sha256" \
-    || fail "Downloaded Linux release signature checksum does not match."
-  printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$signing_key" > "$temporary/signing.pem"
-  printf 'anomaly.hex.linux-artifact.v1\n%s\n' "$sha256" > "$temporary/signed"
-  openssl pkeyutl -verify -rawin -pubin -inkey "$temporary/signing.pem" \
-    -in "$temporary/signed" -sigfile "$temporary/hex.sig" > /dev/null 2>&1 \
-    || fail "Linux release signature does not verify; refusing to install it."
-  chmod 755 "$artifact_path"
-fi
 # The version is display text that names a directory, never compared.
 printf '%s\n' "$version" | grep -Eq '^[0-9A-Za-z][0-9A-Za-z.+_-]{0,127}$' \
   || fail "Linux release has an invalid version."
 test -x "$artifact_path" || fail "Hex executable is missing: $artifact_path"
 
-# Explain why the downloaded executable cannot start: a glibc older than the
+# Explain why the executable cannot start: a glibc older than the
 # one it was built against, or the Arch packages behind missing libraries.
 explain_unrunnable() {
   needed=$(grep -ao 'GLIBC_2\.[0-9][0-9]*' "$artifact_path" 2>/dev/null \
@@ -474,27 +364,13 @@ install -m755 "$artifact_path" "$version_staged"
 sync -f "$version_staged"
 mv -Tf "$version_staged" "$version_dir/hex"
 version_staged=
-# A build from a checkout updates from that checkout, never from the
-# release service.
-if [ "${HEX_INSTALL_SOURCE:-}" = 1 ]; then
-  : > "$version_dir/source-build"
-else
-  rm -f "$version_dir/source-build"
-fi
+# Earlier installs marked source builds and wrote an update receipt.
+rm -f "$version_dir/source-build" "$support_dir/install.json"
 sync -f "$version_dir"
 rm -f "$current_staged" "$binary_staged"
 ln -s "versions/$version" "$current_staged"
 mv -Tf "$current_staged" "$support_dir/current"
 current_staged=
-# The receipt that lets Hex update itself; the support path was checked for
-# quotes, backslashes, and control characters above.
-if [ "${HEX_INSTALL_SOURCE:-}" = 1 ]; then
-  rm -f "$support_dir/install.json"
-else
-  printf '{"app":"hex","artifact":"desktop","channel":"%s","method":"direct","root":"%s"}\n' \
-    "$channel" "$support_dir" > "$support_dir/.install.json.next"
-  mv -Tf "$support_dir/.install.json.next" "$support_dir/install.json"
-fi
 sync -f "$support_dir"
 ln -s "$support_dir/current/hex" "$binary_staged"
 mv -Tf "$binary_staged" "$binary"
@@ -535,9 +411,4 @@ fi
 printf 'Install a model: %s model install\n' "$binary"
 printf 'Launch Hex: %s\n' "$binary"
 printf 'Start in the background: %s start (quit with %s quit)\n' "$binary" "$binary"
-# A piped install leaves no script on disk, so point at the published one.
-if [ "${HEX_INSTALL_SOURCE:-}" = 1 ]; then
-  printf 'Uninstall: scripts/install-linux.sh uninstall (from the Hex checkout)\n'
-else
-  printf 'Uninstall: curl -fsSL https://anoma.ly/hex/files/install-linux.sh | sh -s -- uninstall\n'
-fi
+printf 'Uninstall: scripts/install-linux.sh uninstall (from the Hex checkout)\n'

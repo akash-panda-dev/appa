@@ -1,7 +1,7 @@
 //! What the tray menu offers: the downloaded models the macOS menu bar and
 //! the Linux and Windows trays list, and the tray menu those two share
 //! (status, Show Hex, Paste last dictation, the meeting items, the model
-//! picker, the update, Enable / Disable Hex, Quit Hex). Each tray maps a picked [`TrayCommand`]
+//! picker, Enable / Disable Hex, Quit Hex). Each tray maps a picked [`TrayCommand`]
 //! onto its own runtime.
 
 use crate::app_settings::AppSettings;
@@ -48,7 +48,6 @@ pub(crate) use tray::*;
 mod tray {
     use super::ModelMenuEntry;
     use crate::desktop::events::VoiceState;
-    use crate::desktop::host::DesktopUpdateStatus;
     use crate::desktop::i18n::tr;
     use crate::transcription::models::TranscriptionModelId;
 
@@ -61,8 +60,6 @@ mod tray {
         /// on the clipboard.
         CopyLastDictationAudio,
         UseModel(TranscriptionModelId),
-        /// The update item: restart into it, download it, or switch channel.
-        Update,
         ToggleListening,
         Quit,
         RecordMeeting,
@@ -78,7 +75,6 @@ mod tray {
                 "show" => Self::Show,
                 "paste-last" => Self::PasteLast,
                 "copy-last-dictation-audio" => Self::CopyLastDictationAudio,
-                "update" => Self::Update,
                 "toggle" => Self::ToggleListening,
                 "quit" => Self::Quit,
                 "meeting-record" => Self::RecordMeeting,
@@ -106,7 +102,6 @@ mod tray {
     pub(crate) struct TrayView {
         pub(crate) listening: bool,
         pub(crate) state: Option<VoiceState>,
-        pub(crate) update: Option<crate::updater::UpdateOffer>,
         pub(crate) models: Vec<ModelMenuEntry>,
         /// `None` while Meetings is off.
         pub(crate) meetings: Option<MeetingTray>,
@@ -119,13 +114,11 @@ mod tray {
         pub(crate) fn new(
             listening: bool,
             state: Option<VoiceState>,
-            update: &DesktopUpdateStatus,
             models: Vec<ModelMenuEntry>,
         ) -> Self {
             Self {
                 listening,
                 state: state.filter(|_| listening),
-                update: crate::updater::offer(update),
                 models,
                 meetings: None,
                 dictation_audio: None,
@@ -145,8 +138,6 @@ mod tray {
                 tr("Hex Dictation: recording")
             } else if self.transcribing() {
                 tr("Hex Dictation: transcribing")
-            } else if self.update.is_some() {
-                tr("Hex Dictation: update available")
             } else {
                 tr("Hex Dictation")
             }
@@ -218,32 +209,10 @@ mod tray {
                 ));
             }
             menu.push(TrayItem::Separator);
-            // A stop under way still holds Restart to update: the recorder
-            // is finishing that meeting.
-            let meeting_recording = matches!(
-                self.meetings,
-                Some(MeetingTray::Recording | MeetingTray::Stopping)
-            );
-            menu.extend(self.update.as_ref().map(|offer| {
-                // Distinct id while disabled so tray hosts like GNOME's
-                // AppIndicators don't keep it stuck disabled (#1287).
-                if offer.is_held(meeting_recording) {
-                    TrayItem::action("update-held", offer.label.clone()).enabled(false)
-                } else {
-                    TrayItem::action("update", offer.label.clone())
-                }
-            }));
             menu.push(TrayItem::action("toggle", tr("Enable / Disable Hex")));
             menu.push(TrayItem::action("quit", tr("Quit Hex")));
             menu
         }
-    }
-
-    /// What the update item does for `status`, if it shows.
-    pub(crate) fn update_action(
-        status: &DesktopUpdateStatus,
-    ) -> Option<crate::desktop::host::DesktopAction> {
-        crate::updater::offer(status).map(|offer| offer.action)
     }
 }
 
@@ -288,17 +257,11 @@ mod tests {
     #[test]
     fn tray_menu_ids_round_trip_and_show_the_state() {
         use crate::desktop::events::VoiceState;
-        use crate::desktop::host::DesktopUpdateStatus;
         let settings = AppSettings::default();
         let models = model_menu_entries(&settings, false, |model, _| {
             model.id == settings.transcription.model
         });
-        let view = TrayView::new(
-            true,
-            Some(VoiceState::Dictating),
-            &DesktopUpdateStatus::ReadyToRestart,
-            models,
-        );
+        let view = TrayView::new(true, Some(VoiceState::Dictating), models);
         fn collect_ids<'a>(items: &'a [rune::TrayItem], out: &mut Vec<&'a str>) {
             for item in items {
                 match item {
@@ -321,7 +284,6 @@ mod tests {
                 "show",
                 "paste-last",
                 model_id.as_str(),
-                "update",
                 "toggle",
                 "quit"
             ]
@@ -431,42 +393,7 @@ mod tests {
         ] {
             assert!(!enabled.contains(&meeting_id(disabled)));
         }
-        // Restart to update is dimmed under its own id while a meeting
-        // records or stops; Download update stays enabled.
-        for held in [MeetingTray::Recording, MeetingTray::Stopping] {
-            let held_view = TrayView {
-                meetings: Some(held),
-                ..view.clone()
-            };
-            assert!(
-                matches!(
-                    held_view.menu().into_iter().find(|item| matches!(
-                        item,
-                        rune::TrayItem::Action { id, .. } if id == "update-held"
-                    )),
-                    Some(rune::TrayItem::Action { enabled: false, .. })
-                ),
-                "{held:?} holds Restart to update"
-            );
-        }
-        assert_eq!(TrayCommand::from_id("update-held"), None);
-        let download_in_meeting = TrayView {
-            meetings: Some(MeetingTray::Recording),
-            ..TrayView::new(true, None, &DesktopUpdateStatus::Available, Vec::new())
-        };
-        assert!(matches!(
-            download_in_meeting.menu().into_iter().find(|item| matches!(
-                item,
-                rune::TrayItem::Action { id, .. } if id == "update"
-            )),
-            Some(rune::TrayItem::Action { enabled: true, .. })
-        ));
-        let stopped = TrayView::new(
-            false,
-            Some(VoiceState::Dictating),
-            &DesktopUpdateStatus::Current,
-            Vec::new(),
-        );
+        let stopped = TrayView::new(false, Some(VoiceState::Dictating), Vec::new());
         assert_eq!(stopped.tooltip(), "Hex Dictation");
     }
 }

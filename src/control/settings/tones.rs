@@ -180,7 +180,7 @@ mod tests {
                 ..Default::default()
             };
             let before = serde_json::to_value(&old).unwrap();
-            let patch = json!({"sound_effects": true, "sound_effect_volume": 0, "updates.channel": "stable"});
+            let patch = json!({"sound_effects": true, "sound_effect_volume": 0, "indicator_position": "top"});
             let result = super::super::apply_all(&old, patch.as_object().unwrap(), &rules());
             let error = result.expect_err("a refusal must never expose a Change to commit");
             assert_eq!(error.code, "invalid-value");

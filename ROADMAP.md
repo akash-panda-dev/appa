@@ -2,7 +2,7 @@
 
 Hex ships native local dictation, modes and OpenCode rewriting, user TypeScript
 transformations, History, Annotate (`.hexannotation` screen/window/area capture and session
-routing), Meetings, the Rune desktop app, and release-service self-updates across
+routing), Meetings, and the Rune desktop app across
 Apple Silicon macOS, Windows (x64 and ARM64), and Linux (x64 and ARM64, X11 and compatible
 Wayland compositors).
 
@@ -17,17 +17,14 @@ before stable releases:
 - **macOS clean-account & legacy upgrade:** Validate the notarized `anomaly.hex` DMG from a
   clean macOS account (TCC prompts for Microphone, Accessibility, and Screen/System Audio
   Recording, model download, `SMAppService` Launch at Login via `sfltool dumpbtm`, and
-  source-free launch), plus a real Sparkle `Install Update` upgrade from 2.3.1 / Swift Hex
-  on hardware. Verify macOS 27.3 split Accessibility / event-posting grants on a real
+  source-free launch). Verify macOS 27.3 split Accessibility / event-posting grants on a real
   device.
-- **Linux X11, Wayland & signed updates:** Validate a genuine signed cross-version
-  self-update on the supported Arch host (artifact signature verification, atomic
-  activation, restart, and rollback), and run physical Wayland smoke checks across wlroots
+- **Linux X11 & Wayland:** Run physical Wayland smoke checks across wlroots
   compositors, KDE, and GNOME (GlobalShortcuts portal triggers, `hex` keybinding commands,
   `wtype` and RemoteDesktop paste, clipboard restore, and closing the window without
   stopping capture or accepted work; see [`docs/linux.md`](docs/linux.md)).
 - **Windows x64 & ARM64 desktop parity:** Run physical smoke checks of the tray host, WASAPI
-  capture/loopback, Authenticode self-updates, and modifier-only shortcuts on native x64 and
+  capture/loopback, and modifier-only shortcuts on native x64 and
   ARM64 machines. Report the effective output-suppression timestamp from the Linux and
   Windows audio suppressors into the live stream head (matching macOS).
 

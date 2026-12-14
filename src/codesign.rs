@@ -1,8 +1,7 @@
 //! The `/usr/bin/codesign` check the Hex Microphone driver install makes
 //! before it asks for administrator rights: the driver bundle must satisfy
 //! `app/driver-requirement.txt`, a designated requirement that pins its
-//! identifier, Anomaly's Developer ID anchor, and the team. The updater keeps
-//! its own copy of the same `codesign` invocation.
+//! identifier, Anomaly's Developer ID anchor, and the team.
 
 use std::path::Path;
 use std::process::{Command, Stdio};

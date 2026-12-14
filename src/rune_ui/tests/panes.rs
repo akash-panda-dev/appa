@@ -84,7 +84,6 @@ fn settings_rows_follow_each_os() {
     for key in [
         "launch-at-login",
         "dock-icon",
-        "update-check",
         "screen-vocabulary",
         "learn-from-corrections",
     ] {
@@ -1599,71 +1598,6 @@ fn the_meetings_switch_stays_put_and_a_swap_drops_pending_edits() {
     tap(&mut rt, "meetings-enabled");
     assert!(!rt.state.settings.meetings.enabled);
     assert_eq!(rt.state.meetings.view, meetings::View::Recordings);
-}
-
-#[test]
-fn an_update_is_a_secondary_button_with_a_dot_and_its_own_label() {
-    let mut rt = runtime("mac-update-ready", true, PANE_SIZE);
-    assert!(rt.find("sidebar-update-control/dot").is_some());
-    assert!(texts(&rt).iter().any(|text| text == "Restart to update"));
-    tap(&mut rt, "sidebar-update");
-    assert!(matches!(
-        sent(&rt),
-        [Request::Desktop(DesktopAction::RestartIntoUpdate)]
-    ));
-    if let Some(view) = &mut rt.state.view {
-        view.update_status = DesktopUpdateStatus::Available;
-    }
-    refresh(&mut rt);
-    assert!(texts(&rt).iter().any(|text| text == "Download update"));
-}
-
-#[test]
-fn release_notes_link_shows_only_for_a_published_build() {
-    let mut rt = runtime("portal", true, PANE_SIZE);
-    rt.state.build_preview = Some(BuildKind::Release);
-    refresh(&mut rt);
-    assert!(rt.find("release-notes").is_some());
-    assert!(rt.find("nav-whats-new").is_some());
-
-    for (kind, name) in [
-        (
-            BuildKind::Local {
-                version: "3.4.0",
-                commit: None,
-            },
-            "local",
-        ),
-        (BuildKind::Test, "test"),
-    ] {
-        rt.state.build_preview = Some(kind);
-        refresh(&mut rt);
-        assert!(
-            rt.find("release-notes").is_none(),
-            "a {name} build has no published notes"
-        );
-    }
-}
-
-#[test]
-fn a_staged_dev_build_lists_its_first_changes_under_the_update() {
-    let mut rt = runtime("mac-update-ready", true, PANE_SIZE);
-    assert!(
-        rt.find("sidebar-update-notes").is_none(),
-        "no notes, no list"
-    );
-    if let Some(view) = &mut rt.state.view {
-        view.update_notes = Some(crate::desktop::host::UpdateNotes {
-            items: ["One", "Two", "Three", "Four"].map(String::from).to_vec(),
-            url: "https://anoma.ly/hex/dev#0.0.0-dev-2".into(),
-        });
-    }
-    refresh(&mut rt);
-    let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Release notes"));
-    assert!(shown.iter().any(|text| text == "· Three"));
-    assert!(!shown.iter().any(|text| text == "· Four"), "three at most");
-    assert!(rt.find("sidebar-update-control/dot").is_some());
 }
 
 #[test]

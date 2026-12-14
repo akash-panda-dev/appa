@@ -2,14 +2,14 @@
 //!
 //! - The main thread runs Rune's event loop (`rune::App`, windowless and
 //!   kept running, as an accessory app) and, beside it on the same AppKit
-//!   run loop, the native status item, the updater, the main menu, the Dock
+//!   run loop, the native status item, the main menu, the Dock
 //!   reopen handler, and the Metal dictation HUD. A main-loop timer
 //!   ([`Pump`]) drives them, so they keep working with no window open: every
 //!   frame (16 ms) while the HUD animates, otherwise every 250 ms, and
 //!   whatever sends it work (HUD events, menu actions, control calls,
 //!   meeting events, input-source changes) wakes it at once ([`wake_pump`]).
 //! - The runtime thread owns model preparation, starts the listener once
-//!   setup is ready, and publishes the listener, model, update, and settings
+//!   setup is ready, and publishes the listener, model, and settings
 //!   state the window shows ([`RuntimeHandle`]).
 //! - The listener (`recognition::listen`), the meeting controller, and the
 //!   local API keep their own threads.
@@ -43,9 +43,7 @@ use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
 use objc2_foundation::{MainThreadMarker, NSAppleEventManager, NSObject, NSString, NSTimer};
 
 use crate::app_settings::AppSettings;
-use crate::desktop::host::{
-    DesktopAction, DesktopListenerSnapshot, DesktopTranscriptionSnapshot, DesktopUpdateStatus,
-};
+use crate::desktop::host::{DesktopListenerSnapshot, DesktopTranscriptionSnapshot};
 use crate::dictation::indicator::DictationIndicatorEvent;
 use crate::macos_rune::status_item::StatusItemAction;
 use crate::meeting::MeetingRequest;
@@ -99,8 +97,6 @@ const REOPEN_APPLICATION: u32 = u32::from_be_bytes(*b"rapp");
 pub(crate) struct Published {
     pub(crate) listener: DesktopListenerSnapshot,
     pub(crate) transcription: DesktopTranscriptionSnapshot,
-    pub(crate) update_status: DesktopUpdateStatus,
-    pub(crate) update_notes: Option<crate::desktop::host::UpdateNotes>,
     pub(crate) settings: AppSettings,
     preparation: crate::transcription::preparation::PreparationStatus,
     model_menu: Vec<crate::desktop::tray_menu::ModelMenuEntry>,
@@ -202,33 +198,10 @@ impl RuntimeHandle {
 
 static RUNTIME: OnceLock<RuntimeHandle> = OnceLock::new();
 static WINDOW: OnceLock<rune::AppHandle<Ui>> = OnceLock::new();
-static UPDATER: OnceLock<crate::updater::Updater> = OnceLock::new();
-static RESTART_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 /// The running app's runtime; `None` outside [`run`] (headless snapshots).
 pub(crate) fn runtime() -> Option<RuntimeHandle> {
     RUNTIME.get().cloned()
-}
-
-/// Carries out an update control from the window, a menu, or `hex`. Restart
-/// to update finishes on the updater's worker; the pump then quits.
-pub(crate) fn update_action(action: &crate::desktop::host::DesktopAction) -> Result<()> {
-    UPDATER
-        .get()
-        .ok_or_else(|| eyre!("the updater is not running"))?
-        .act(action)?;
-    if matches!(action, DesktopAction::RestartIntoUpdate) {
-        RESTART_REQUESTED.store(true, Ordering::Release);
-        wake_pump();
-    }
-    Ok(())
-}
-
-pub(crate) fn update_status() -> DesktopUpdateStatus {
-    UPDATER.get().map_or(
-        DesktopUpdateStatus::Unavailable,
-        crate::updater::Updater::status,
-    )
 }
 
 /// Quits Hex from any thread.
@@ -310,8 +283,8 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
         return Err(eyre!("desktop startup requires the main thread"));
     };
     // Rune ends a quitting app with `_exit` unless it is told an app has work
-    // after the loop. Hex does: the drain below joins the listener, stops a
-    // meeting recording, and installs a staged update.
+    // after the loop. Hex does: the drain below joins the listener and stops a
+    // meeting recording.
     rune::orderly_exit();
     shutdown.store(false, Ordering::Relaxed);
     watch_process();
@@ -323,8 +296,6 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     // those notifications.
     crate::audio::system_idle::start();
     crate::keyboard::initialize_layout()?;
-    crate::updater::finish_on_launch();
-    let _ = UPDATER.set(crate::updater::Updater::start());
     // A Hex.app nobody has linked puts `hex` on PATH for agents, on a thread
     // of its own; any other launch leaves PATH alone.
     crate::agent_install::cli::auto_install_for_app_bundle();
@@ -614,15 +585,6 @@ pub fn run(shutdown: &'static AtomicBool, listener: ListenerConfig, hidden: bool
     DRAIN.set(move || {
         shutdown.store(true, Ordering::Relaxed);
         crate::meeting::watcher::wake();
-        // The staged bundle swap is atomic and touches no meeting files, so
-        // it goes first: it must never wait on a slow controller. A recording
-        // that was in flight has already stopped accepting new work
-        // (`process_exit::quitting`), and the deadline gives it time to
-        // finalise.
-        if let Some(updater) = UPDATER.get() {
-            updater.stop();
-            updater.install_on_quit();
-        }
         if controller.join().is_err() {
             tracing::error!("meeting controller worker panicked during shutdown");
         }
@@ -889,12 +851,6 @@ fn show_vocabulary(window: &rune::AppHandle<Ui>, new_term: bool) {
     bring_forward(window);
 }
 
-/// Opens the window where its footer shows the update check's outcome.
-fn show_update_check(window: &rune::AppHandle<Ui>) {
-    window.update(|ui, _| crate::rune_ui::update_check_asked(ui));
-    show(window, Destination::Settings);
-}
-
 /// Opens the window in front, from the main thread.
 pub(crate) fn bring_window_forward() {
     with_window(bring_forward);
@@ -956,7 +912,6 @@ impl Pump {
         } else if window_visible()
             || crate::macos_rune::status_item::is_menu_open()
             || !self.meeting_waiters.is_empty()
-            || RESTART_REQUESTED.load(Ordering::Acquire)
             || matches!(self.meeting_state, MeetingMenuState::Recording { .. })
         {
             PumpPace::Active
@@ -970,22 +925,6 @@ impl Pump {
             self.runtime_cancel();
             self.window.quit();
             return;
-        }
-        // Restart to update swapped in the new version after its final check.
-        match UPDATER
-            .get()
-            .and_then(crate::updater::Updater::take_restart)
-        {
-            Some(Ok(())) => {
-                RESTART_REQUESTED.store(false, Ordering::Release);
-                self.window.quit();
-                return;
-            }
-            Some(Err(error)) => {
-                RESTART_REQUESTED.store(false, Ordering::Release);
-                tracing::warn!(error = %format!("{error:#}"), "could not restart into the update");
-            }
-            None => {}
         }
         while let Ok(event) = self.indicator_events.try_recv() {
             indicator.handle(event);
@@ -1040,7 +979,6 @@ impl Pump {
                 );
             }
             crate::macos_rune::status_item::update_paste_last(&published.settings);
-            crate::macos_rune::status_item::update_software(&published.update_status);
             crate::macos_rune::status_item::update_pause();
             if menu_open {
                 crate::macos_rune::status_item::update_annotate(&published.settings);
@@ -1065,7 +1003,6 @@ impl Pump {
         }
         if menu_open && now >= self.open_menu_at {
             crate::macos_rune::status_item::update_calendar_menu();
-            crate::macos_rune::status_item::update_software(&update_status());
             crate::macos_rune::status_item::update_pause();
             if let Some(published) = &self.last_published {
                 crate::macos_rune::status_item::update_annotate(&published.settings);
@@ -1180,20 +1117,6 @@ impl Pump {
                     .is_err()
                 {
                     tracing::warn!("could not reach the meeting controller to join a meeting");
-                }
-            }
-            StatusItemAction::Update => {
-                let Some(updater) = UPDATER.get() else {
-                    return;
-                };
-                let action = updater.menu_action();
-                // A check from the menu bar opens the window, whose footer
-                // says how it went: up to date or couldn't check (#1120).
-                if action == DesktopAction::CheckForUpdates {
-                    show_update_check(&self.window);
-                }
-                if let Err(error) = update_action(&action) {
-                    tracing::warn!(error = %format!("{error:#}"), "the update menu item failed");
                 }
             }
             StatusItemAction::StartMeeting => {
@@ -1402,12 +1325,6 @@ objc2::define_class!(
         #[unsafe(method(showSettings:))]
         fn show_settings(&self, _sender: Option<&AnyObject>) {
             with_window(|window| show(window, Destination::Settings));
-        }
-
-        #[unsafe(method(checkForUpdates:))]
-        fn check_for_updates(&self, _sender: Option<&AnyObject>) {
-            with_window(show_update_check);
-            let _ = update_action(&crate::desktop::host::DesktopAction::CheckForUpdates);
         }
 
         #[unsafe(method(hideHex:))]

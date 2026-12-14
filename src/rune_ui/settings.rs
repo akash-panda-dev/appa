@@ -14,9 +14,7 @@ use super::controls::{
 use super::host;
 use super::{Menu, Request, Service, ShortcutTarget, Ui};
 use crate::app_settings::{AppSettings, HotkeyBinding, HotkeyKey, HotkeyModifiers, ModifierSide};
-use crate::desktop::host::{
-    DesktopAction, DesktopGrantedShortcut, DesktopShortcut, DesktopUpdateStatus,
-};
+use crate::desktop::host::{DesktopAction, DesktopGrantedShortcut, DesktopShortcut};
 use crate::desktop::i18n::{tr, tr_fill};
 use crate::dictation::ShortcutMode;
 use crate::transcription::models::{self as transcription_models, ModelPreparationStage};
@@ -1177,23 +1175,6 @@ pub(super) fn shortcut_caps(binding: &HotkeyBinding, side_picker: bool) -> Vec<S
             _ => cap,
         })
         .collect()
-}
-
-/// Stable or Dev shows only while this install updates itself: test,
-/// source, managed, and package-manager installs never check a channel.
-pub(super) fn updates_itself(ui: &Ui) -> bool {
-    ui.view.as_ref().is_some_and(|view| {
-        matches!(
-            view.update_status,
-            DesktopUpdateStatus::Checking
-                | DesktopUpdateStatus::Current
-                | DesktopUpdateStatus::Failed
-                | DesktopUpdateStatus::Downloading
-                | DesktopUpdateStatus::Available
-                | DesktopUpdateStatus::ReadyToRestart
-                | DesktopUpdateStatus::SwitchAvailable { .. }
-        )
-    })
 }
 
 /// Issue 767: the window takes Menu alone only with Labs › Special keys
