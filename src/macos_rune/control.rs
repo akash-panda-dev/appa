@@ -16,7 +16,6 @@ use crate::control::{
     ControlReply, ControlResponse, FeatureReport, ListenerReport, MeetingReport, ModelReport, Pane,
     PermissionReport, StatusReport, WindowReport, settings,
 };
-use crate::desktop::host::{DesktopAction, DesktopUpdateStatus};
 use crate::desktop::onboarding::PermissionState;
 use crate::meeting::watcher::{ControllerEvent, MeetingMenuState};
 use crate::recognition::RecognitionControl;
@@ -318,18 +317,6 @@ impl Pump {
                 background(reply, move || launch_at_login(enabled));
                 None
             }
-            ControlCommand::CheckForUpdates => Some(match crate::macos_rune::update_status() {
-                DesktopUpdateStatus::Managed => {
-                    ControlReply::error("unsupported", "updates are managed by your organization")
-                }
-                DesktopUpdateStatus::Unavailable | DesktopUpdateStatus::SourceBuild => {
-                    ControlReply::error("unavailable", "this Hex build doesn't update itself")
-                }
-                _ => match crate::macos_rune::update_action(&DesktopAction::CheckForUpdates) {
-                    Ok(()) => ControlReply::done("Checking for updates; Hex shows what it finds"),
-                    Err(error) => ControlReply::error("unavailable", format!("{error:#}")),
-                },
-            }),
             ControlCommand::VocabularyList => Some(reply_with(load().map(|settings| {
                 ControlReply::Vocabulary {
                     entries: settings.vocabulary,
@@ -469,9 +456,6 @@ impl Pump {
                     );
                 }
                 settings::Effect::DockIcon => {}
-                settings::Effect::CheckForUpdates => {
-                    let _ = crate::macos_rune::update_action(&DesktopAction::CheckForUpdates);
-                }
             }
         }
         Ok(ControlReply::done(change.message))
@@ -969,7 +953,6 @@ fn status(
             open,
             pane: open.then(|| current_pane(window)).flatten(),
         },
-        update: control::update_label(&published.update_status).into(),
         labs: crate::labs::active_names(settings),
         capabilities: crate::rune_ui::capabilities(),
     })))

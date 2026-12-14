@@ -1,4 +1,4 @@
-//! The site hero's word flight (`site/src/shout/main.js`), adapted to OpenCode
+//! The onboarding hero's word flight, adapted to OpenCode
 //! theme tokens (`rune_theme_opencode::ember`) with crisp, restrained landing
 //! sheen so typeset words read cleanly without muddy glow.
 

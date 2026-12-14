@@ -27,7 +27,7 @@ use crate::dictation::vocabulary::{self, VocabularyEntry};
 
 /// The wire version of [`ControlRequest`] and [`ControlResponse`]. A change
 /// that breaks either shape increments it.
-pub const CONTROL_VERSION: u32 = 6;
+pub const CONTROL_VERSION: u32 = 7;
 
 /// What a capture command does. Commands are idempotent: starting while
 /// recording or stopping while idle changes nothing and succeeds.
@@ -185,7 +185,6 @@ pub enum ControlCommand {
     /// builds); settings, history, models, and permissions stay.
     OnboardingReset,
     HistoryClear,
-    CheckForUpdates,
     /// Report Launch at Login, or turn it on or off.
     LaunchAtLogin {
         #[serde(default)]
@@ -675,8 +674,6 @@ pub struct StatusReport {
     pub features: FeatureReport,
     pub permissions: PermissionReport,
     pub window: WindowReport,
-    /// current, checking, available, or unavailable.
-    pub update: String,
     /// The Labs features turned on (`crate::labs`), by `hex labs` name.
     #[serde(default)]
     pub labs: Vec<String>,
@@ -684,24 +681,6 @@ pub struct StatusReport {
     /// A command for one it can't do answers `unsupported`.
     #[serde(default)]
     pub capabilities: std::collections::BTreeMap<String, bool>,
-}
-
-/// `StatusReport::update` for an updater status.
-pub fn update_label(status: &crate::desktop::host::DesktopUpdateStatus) -> &'static str {
-    use crate::desktop::host::DesktopUpdateStatus;
-    match status {
-        DesktopUpdateStatus::Checking | DesktopUpdateStatus::Downloading => "checking",
-        DesktopUpdateStatus::Available
-        | DesktopUpdateStatus::ReadyToRestart
-        | DesktopUpdateStatus::SwitchAvailable { .. }
-        | DesktopUpdateStatus::PackageUpdate { .. } => "available",
-        DesktopUpdateStatus::Unavailable
-        | DesktopUpdateStatus::Managed
-        | DesktopUpdateStatus::Failed => "unavailable",
-        DesktopUpdateStatus::Current
-        | DesktopUpdateStatus::SourceBuild
-        | DesktopUpdateStatus::PackageManager => "current",
-    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
@@ -1756,7 +1735,6 @@ mod tests {
             ControlCommand::WindowHide,
             ControlCommand::OnboardingReset,
             ControlCommand::HistoryClear,
-            ControlCommand::CheckForUpdates,
             ControlCommand::LaunchAtLogin {
                 enabled: Some(true),
             },

@@ -8,7 +8,7 @@ Hex runs the config in an embedded QuickJS engine and hot-reloads after local `.
 
 - Allowed imports: `@hex/commands`, `node:child_process` (`exec`, `execFile`), `node:util` (`promisify`), and relative files (`./lib.ts`, `./data.json`).
 - `fetch` and `node:child_process` run only after you approve the config in Hex's Output pane (pass dictated text via `execFile` args/`input`, never a shell string).
-- Check types locally with `npx -y -p typescript tsc`. Full contract, limits, and examples: https://anoma.ly/hex/docs/transforms
+- Check types locally with `npx -y -p typescript tsc`. Full contract, limits, and examples: https://github.com/akash-panda-dev/appa/blob/dev/docs/transforms.md
 
 ```ts
 import { defineHexConfig } from "@hex/commands"

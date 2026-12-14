@@ -268,7 +268,7 @@ pub(crate) fn tr(english: &str) -> &str {
 /// A menu label in the interface language: macOS's title case in English
 /// (`english_title`), else the window's sentence-case label translated, with
 /// the title's trailing `…` kept.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) fn menu_label(english_title: &str, translated: &str) -> String {
     if current() == ENGLISH {
         return english_title.into();
@@ -779,7 +779,6 @@ mod tests {
         include_str!("../rune_ui/vocabulary.rs"),
         include_str!("../rune_ui/windows_host.rs"),
         include_str!("tray_menu.rs"),
-        include_str!("../updater/presentation.rs"),
         include_str!("../calendar_menu.rs"),
         include_str!("../macos_rune/status_item.rs"),
         include_str!("../rune_ui/history/unified.rs"),

@@ -172,11 +172,6 @@ pub fn run(shutdown: &'static AtomicBool) -> Result<()> {
         return Ok(());
     }
     let log_dir = crate::app_paths::init_process_logging(shutdown)?;
-    // 2.3.1's updater installed this build into its own folder.
-    if matches!(command, Command::App { .. }) && crate::updater::legacy::take_over() {
-        return Ok(());
-    }
-
     let event_path = log_dir.join("live.ndjson");
     match command {
         Command::App { hidden, .. } => {
@@ -336,7 +331,7 @@ fn detach_from_console() {
 }
 
 /// Moves the long-lived GUI process's working directory out of its install
-/// folder (`versions\<version>`) so self-updates can prune old version
+/// folder (`versions\<version>`) so an installer can remove old version
 /// directories without hitting `ERROR_SHARING_VIOLATION`.
 fn leave_install_working_directory() {
     let Ok(exe) = std::env::current_exe() else {

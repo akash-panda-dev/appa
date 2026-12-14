@@ -35,7 +35,6 @@ use crate::app_settings::AppSettings;
 use crate::control::{CaptureAction, ControlError, ControlReply, Pane};
 use crate::desktop::host::{
     DesktopAction, DesktopListenerSnapshot, DesktopShortcut, DesktopTranscriptionSnapshot,
-    DesktopUpdateStatus,
 };
 use crate::desktop::tray_icon;
 use crate::desktop::tray_menu::{TrayCommand, TrayView};
@@ -52,8 +51,7 @@ const RUNTIME_TICK: Duration = Duration::from_millis(250);
 const WINDOW_IDLE_TICK: Duration = Duration::from_secs(1);
 /// How often the runtime wakes when completely idle in the tray (window closed,
 /// listener off, no preparation). Requests from the tray, window, and local API
-/// wake it immediately; this only polls for external `settings.json` edits and
-/// updater state transitions.
+/// wake it immediately; this only polls for external `settings.json` edits.
 const TRAY_IDLE_TICK: Duration = Duration::from_secs(10);
 
 /// What the window asks the runtime, in the Linux service's vocabulary so
@@ -125,9 +123,6 @@ pub(crate) struct Published {
     pub(crate) listener: DesktopListenerSnapshot,
     pub(crate) operation_error: Option<String>,
     pub(crate) transcription: DesktopTranscriptionSnapshot,
-    pub(crate) update_status: DesktopUpdateStatus,
-    pub(crate) update_notes: Option<crate::desktop::host::UpdateNotes>,
-    pub(crate) update_blocked: Option<&'static str>,
     pub(crate) settings: AppSettings,
     /// The running listener's state, for the tray.
     pub(crate) state: Option<crate::desktop::events::VoiceState>,
@@ -446,7 +441,6 @@ fn run_runtime(
             quit |= host.handle(request);
             next = requests.try_recv().ok();
         }
-        quit |= host.update_restarted();
         if shutdown.load(Ordering::Relaxed) || quit {
             break;
         }
@@ -565,7 +559,6 @@ impl crate::control::host::Host for WindowsControl {
             settings: published.settings.clone(),
             listener: published.listener.clone(),
             transcription: published.transcription.clone(),
-            update: published.update_status.clone(),
             window_open: self.window().is_visible(),
         })
     }
@@ -659,10 +652,6 @@ impl crate::control::host::Host for WindowsControl {
         let _ = self.runtime.send(Request::CancelModel);
     }
 
-    fn check_for_updates(&self) -> std::result::Result<(), ControlError> {
-        self.send(Request::Desktop(DesktopAction::CheckForUpdates))
-    }
-
     fn launch_at_login(&self, enabled: Option<bool>) -> Option<std::result::Result<bool, String>> {
         let format = |error: color_eyre::Report| format!("{error:#}");
         Some(match enabled {
@@ -722,7 +711,6 @@ fn tray_view_for(published: &Published, dictation_audio: Option<bool>) -> TrayVi
         ..TrayView::new(
             published.listener.running,
             published.state,
-            &published.update_status,
             crate::desktop::tray_menu::model_menu_entries(
                 &published.settings,
                 published.transcription.preparing.is_some(),
@@ -977,14 +965,6 @@ fn create_tray(window: rune::AppHandle<Ui>) -> Result<rune::Tray> {
                             model,
                             language: published.settings.transcription_for_model(model).language,
                         }
-                    }
-                    TrayCommand::Update => {
-                        let Some(action) = published.and_then(|published| {
-                            crate::desktop::tray_menu::update_action(&published.update_status)
-                        }) else {
-                            return;
-                        };
-                        Request::Desktop(action)
                     }
                     TrayCommand::Show
                     | TrayCommand::Quit

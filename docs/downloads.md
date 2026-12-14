@@ -1,66 +1,31 @@
-# Download Hosting
+# Downloads and Network Access
 
-## Public Paths
+## Outbound Requests
 
-```ts
-anoma.ly/release/hex/                      the Anomaly release service (docs/releasing.md)
-├── index.json, desktop/stable.json        what the site, installers, and apps read
-└── files/<sha256>/<name>                  hex-<v>-macos-arm64.{zip,dmg}, hex-<v>-windows-<arch>.exe,
-                                           hex-setup-<v>-windows-<arch>.exe,
-                                           hex-<v>-linux-<x64|arm64>{,.deb,.rpm}
-anoma.ly/hex                               the one site: platform-aware download (Worker hex-production-site)
-├── download/<target>                      302 to anoma.ly/release/hex/desktop/stable/<target> once stable.json
-│                                          exists, else to .../dev/<target> (the newest dev build)
-├── install-linux.sh, install-windows.ps1  installers (copied from .github/release/ at the site build)
-└── files/…                                the one owner of every release file (same Worker)
-    ├── install-linux.sh, install-windows.ps1, appcast.xml  built and served with the site
-    ├── dev-notes.json                                    the Release workflow's dev-notes branch
-    └── linux-update.json, windows-update.json, windows-aarch64-update.json, releases/HEX-2.3.1-…
-                                                          frozen 2.3.1 history in hex-production-files,
-                                                          read-only from the Worker binding
-dev.anoma.ly/hex                           the dev site (reads anoma.ly/release; the service's dev stage
-                                           is only for testing the service)
-hex.kitlangton.com, .dev                   legacy site; 301s to anoma.ly/hex (nothing links to it)
-downloads.hex.kitlangton.dev, .com         legacy bucket, frozen at 2.3.1; releases up to 2.3.1
-                                           compiled it, so it stays up forever; the Worker in
-                                           packaging/legacy-downloads redirects it to
-                                           anoma.ly/hex/files (same bytes) once deployed
-github.com/anomalyco/hex/releases/tag/v<version>       identical-byte mirror of every file (app-v through 2.3.1)
-```
+Hex has no updater, telemetry, crash reporting, or usage pings, and talks to
+no server of its own. The only HTTPS requests the desktop app makes, all
+through `src/net`:
 
-`docs/releasing.md` describes the Worker config, the workflow that publishes
-these, the credentials, and the transition from the legacy bucket.
-`hex-production-files` was seeded with byte copies of everything the old bucket
-served. A Configuration Rule in the anoma.ly zone disables **Browser Integrity
-Check** for `/hex/files/` on anoma.ly and dev.anoma.ly: the zone check returned
-HTTP 403 to Python's default user agent. Keep browser challenges off download
-and updater routes.
+| Host | What | When |
+| --- | --- | --- |
+| `huggingface.co` (or `HF_ENDPOINT`) and its CDN | dictation and meeting speech models, pinned by revision and SHA-256 | when you install or switch to a model (onboarding, the model picker, `hex model install`) |
+| `huggingface.co` (or `HF_ENDPOINT`) | the speech detector, pinned by SHA-256 | in the background right after the first model is prepared, until it is installed |
+| `github.com` releases (`anomalyco/hex`, tag `model-cleanup-tagger-3`) | the cleanup tagger model, pinned by SHA-256 | once, when Clean up what I say runs without it installed |
+| `github.com` releases (`k2-fsa/sherpa-onnx`) | the CAM++ speaker-embedding model, pinned by SHA-256 | once, when Speaker names first needs it for a recorded meeting |
+| any host your `hex.config.ts` names | transforms' `fetch` | only from a script you approved by content hash (`personal_commands/trust`) |
 
-The release workflow uploads every file to the release service (stored by
-hash, never replaced), then the release, then mirrors the files to the GitHub
-release (verified byte for byte). App tags remain separate from TypeScript SDK
-tags. The stable app release is GitHub's Latest release (the repository badge);
-SDK releases are created with `--latest=false` and never take it. Still, do not
-use GitHub's generic `releases/latest` redirect for an app download: links
-name the release service or an explicit `v<version>` tag.
-
-The site reads the stable manifest when it builds, so the production deploy
-that follows a stable release updates every link. Bump the README's explicit
-app mirror link by hand; the Release workflow pushes
-`anomalyco/homebrew-tap/Casks/hex.rb`.
-`bun run --cwd site check:downloads` must pass; then verify the live links.
+On Windows, finding the proxy may make WinHTTP fetch the network's PAC file
+or WPAD answer. Links Hex shows (OpenCode, model sources, Labs feedback,
+these docs) open in your browser only when you click them.
 
 ## Network Recovery
 
-App and model downloads have different hosts. Managed networks may need to allow:
+Managed networks may need to allow:
 
-- `anoma.ly` (paths `/release/` and, for 2.3.1, `/hex/files/`) for app
-  downloads and updates (`downloads.hex.kitlangton.dev` too for releases up to
-  2.3.1, which reach it through a redirect).
-- GitHub release downloads and their asset delivery host for the alternative DMG
-  and, on macOS while Clean up what I say is on and can run (Language is
-  English, or Auto with a model that reports the language it heard: Whisper,
-  Qwen3-ASR, or Cohere Transcribe 2), its cleanup model.
+- GitHub release downloads and their asset delivery host for the cleanup
+  model (while Clean up what I say is on and can run: Language is English, or
+  Auto with a model that reports the language it heard: Whisper, Qwen3-ASR, or
+  Cohere Transcribe 2) and the Speaker names model.
 - `huggingface.co` and its model download CDN for dictation-model setup.
   Where huggingface.co is blocked or slow, set `HF_ENDPOINT` to an HTTPS
   Hugging Face mirror (for example `HF_ENDPOINT=https://hf-mirror.com`) in
@@ -75,7 +40,7 @@ App and model downloads have different hosts. Managed networks may need to allow
   instead of falling back. Choosing a model file stays the
   fallback when no host is reachable.
 
-On Windows, Hex's HTTPS (downloads, update checks, transforms' `fetch`) asks
+On Windows, Hex's HTTPS (downloads, transforms' `fetch`) asks
 Schannel for TLS 1.2 at most: through some managed proxies, TLS 1.3
 connections failed mid-download with `SEC_E_INVALID_TOKEN` (os error
 -2146893048) or a reset, while TLS 1.2 succeeded (#3593).
@@ -85,7 +50,7 @@ speech model artifact followed `huggingface.co` to `us.aws.cdn.hf.co` and return
 HTTP 200. This is an observed delivery host, not a permanent exhaustive CDN list.
 No model body was downloaded for that check.
 
-Model downloads, update checks, and transformation scripts' `fetch` go through
+Model downloads and transformation scripts' `fetch` go through
 Hex's own HTTPS client (`src/net.rs`, #894), which behaves like a browser on a
 managed network:
 
@@ -119,15 +84,11 @@ managed network:
   up to 64 MB, while each arrives within a minute; a failure starts over at
   8 MB on a new connection.
 
-Observed on Linux: the speech detector, the update
-manifest, and a `fetch` worked directly, through mitmproxy with its root in
+Observed on Linux: the speech detector and a `fetch` worked directly, through mitmproxy with its root in
 the trust bundle, and with `NO_PROXY` past a dead proxy; with the root
 missing each failed naming the certificate, and with a dead proxy each named
 the refused proxy. Not observed: Windows' and macOS' system proxy settings on
 a real managed network (the Windows code is cross-compiled only).
 
-If the old update endpoint is blocked, install the new signed DMG manually.
-After restoring model-host access, retry preparation in Settings. Transfer failures preserve partial downloads. App download
-success does not establish model-host reachability, and our external checks do
-not establish access from a particular enterprise network.
+After restoring model-host access, retry preparation in Settings. Transfer failures preserve partial downloads.
 

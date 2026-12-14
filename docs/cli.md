@@ -87,7 +87,6 @@ hex
 ├── screenshot [--pick]           Labs (macOS): shoot the display under the pointer and print the PNG's path; --pick opens the ⌘⇧4 picker
 ├── labs [on|off <feature>]       list Labs features or turn one on/off; edits settings.json
 │   └── link <feature>             macOS: print hex://labs/<feature>, the link that opens Hex's Labs page on that lab's group
-├── check-for-updates              check for an update now
 ├── launch-at-login [on|off]       report or change Launch at Login (macOS: installed Hex.app only; Windows Run key; Linux XDG autostart)
 ├── completions <shell>            print a completion script for hex
 └── logs [--process] [-n N] [-f]   tail live.ndjson (or process.log); no running Hex needed
@@ -579,16 +578,16 @@ audio/wav`. The route answers each piece's transcript
 (`{"transcript": "…", "durationMs": …}`) or a code such as
 `model-not-ready`, `unsupported-audio`, `queue-full`, or `resource-exhausted`.
 
-## Wire format (version 6)
+## Wire format (version 7)
 
 Requests are flat objects tagged by `command` (kebab-case):
 
 ```json
-{"version": 6, "command": "meeting-record", "title": "Design sync"}
-{"version": 6, "command": "settings-set", "key": "sound_effects", "value": "off"}
-{"version": 6, "command": "dictation", "action": "start"}
-{"version": 6, "command": "dictation", "action": "start", "print": true}
-{"version": 6, "command": "dictation", "action": "stop", "print": true}
+{"version": 7, "command": "meeting-record", "title": "Design sync"}
+{"version": 7, "command": "settings-set", "key": "sound_effects", "value": "off"}
+{"version": 7, "command": "dictation", "action": "start"}
+{"version": 7, "command": "dictation", "action": "start", "print": true}
+{"version": 7, "command": "dictation", "action": "stop", "print": true}
 ```
 
 ```ts
@@ -603,7 +602,7 @@ settings-get {key?} | settings-set {key, value} | settings-apply {values}
 model-list | model-use {model, language?} | model-switch {model, language?} | model-install {model, language?} | model-cancel
 window-show {pane?} | window-hide | screenshot {action?}
 onboarding-reset
-history-clear | check-for-updates | launch-at-login {enabled?}
+history-clear | launch-at-login {enabled?}
 vocabulary-list | vocabulary-add {term, sounds_like} | vocabulary-remove {term}
 scrawl-capture {action}                          action: start | stop | cancel | status; Annotate
 scrawl-capture-list {limit?} | scrawl-capture-show {capture}
@@ -617,31 +616,31 @@ it sends the WAV itself to `POST /transcriptions` (see Transport above).
 Replies are tagged by `status`:
 
 ```json
-{"version": 6, "status": "done", "message": "Recording “Design sync”; …", "changed": true,
+{"version": 7, "status": "done", "message": "Recording “Design sync”; …", "changed": true,
   "id": "1790000500000-1002"}
-{"version": 6, "status": "error", "code": "feature-off", "message": "Meetings are off; …"}
-{"version": 6, "status": "settings", "settings": [{"key": "sound_effects", "value": true,
+{"version": 7, "status": "error", "code": "feature-off", "message": "Meetings are off; …"}
+{"version": 7, "status": "settings", "settings": [{"key": "sound_effects", "value": true,
   "kind": "bool", "writable": true, "about": "Play recording and error tones"}]}
-{"version": 6, "status": "models", "models": [{"id": "parakeet_v3", "name": "…",
+{"version": 7, "status": "models", "models": [{"id": "parakeet_v3", "name": "…",
   "languages": ["en", "…"], "size": "…", "installed": true, "selected": true,
   "streams": true, "vocabulary": "bias", "supports_recognition_hints": false,
   "source": "hex", "supports_language_detection": true, "accepts_language_hint": false,
   "realtime": 33.0, "architecture": "parakeet"}]}
-{"version": 6, "status": "vocabulary", "entries": [{"term": "OpenCode",
+{"version": 7, "status": "vocabulary", "entries": [{"term": "OpenCode",
   "sounds_like": ["open code"]}, {"term": "Rune"}]}
-{"version": 6, "status": "scrawl-capture", "changed": true, "state": "idle",
+{"version": 7, "status": "scrawl-capture", "changed": true, "state": "idle",
   "bundle": "…/captures/1792933491953.scrawl", "elapsed_ms": null,
   "finishing": ["…/captures/1792933491953.scrawl"], "last": null}
-{"version": 6, "status": "scrawl-captures", "captures": [{"id": "1792933491953.scrawl",
+{"version": 7, "status": "scrawl-captures", "captures": [{"id": "1792933491953.scrawl",
   "bundle": "…", "created_at_ms": 1792933491953, "duration_ms": 4000, "mode": "window",
   "app": "Brave", "words": 12, "sent_to": {"session": "ses_…", "title": "Hex"},
   "queued": false}]}
-{"version": 6, "status": "scrawl-capture-detail", "id": "…", "…": "the list's fields",
+{"version": 7, "status": "scrawl-capture-detail", "id": "…", "…": "the list's fields",
   "window_title": "…", "transcript": "…", "note": null, "missing_transcript": null,
   "marks": 2, "keyframes": 3, "video": "…/video.mp4", "audio": null,
   "contact_sheet": "…/contact-sheet.jpg"}
-{"version": 6, "status": "scrawl-capture-route", "explanation": "Capture   …"}
-{"version": 6, "status": "transcript", "text": "Ship it."}
+{"version": 7, "status": "scrawl-capture-route", "explanation": "Capture   …"}
+{"version": 7, "status": "transcript", "text": "Ship it."}
 ```
 
 `done.changed` is `false` when the command found things already so ("Already
@@ -653,7 +652,7 @@ recording", "The window isn't open"). Setting `kind` is one of `bool`,
 
 ```json
 {
-  "version": 6, "status": "status",
+  "version": 7, "status": "status",
   "app_version": "2.3.1", "pid": 31708, "memory_footprint_bytes": 412000000,
   "listener": {"running": true, "status": "Listening"},
   "capture": {"state": "idle", "recording": null, "pending_jobs": 0},
@@ -669,7 +668,6 @@ recording", "The window isn't open"). Setting `kind` is one of `bool`,
   "permissions": {"ready": true, "microphone": "ready", "accessibility": "ready",
                   "transcription_model": true},
   "window": {"open": false, "pane": null},
-  "update": "current",
   "labs": ["live-text"]
 }
 ```
@@ -702,7 +700,6 @@ model.fallback      {"id", "name", "language", "reason": "missing" | "changed" |
                     model Hex runs while the saved one can't, or null
 permissions.*       ready | needs-request | needs-settings | needs-restart
 window.pane         settings | modes | history | meetings | …
-update              current | checking | available | unavailable
 ```
 
 `memory_footprint_bytes` is the physical footprint Activity Monitor shows.
@@ -865,11 +862,6 @@ support this lab.
   Following the system, a Chinese locale with the Hant script or the TW, HK,
   or MO region shows Traditional Chinese; other Chinese locales show
   Simplified.
-- `updates.channel` takes `stable`, `dev`, or `none` (follow the build: the
-  channel it was published on), and checks for updates at once. Choosing
-  another channel than the build's offers that channel's current release
-  ("Switch to Stable 2.3.1" in the window); Hex installs it only once you
-  confirm there. Versions are never compared.
 - Annotate exposes `capture.*` keys:
   `capture.enabled`, `capture.hotkey` (default `option+shift+s`),
   `capture.replay_hotkey` (reopen the last capture's capsule),
@@ -918,7 +910,7 @@ Writable keys: `release_microphone_while_idle`,
 `experimental.hex_microphone`, `experimental.hex_microphone_mode`,
 `experimental.hex_microphone_comfort_noise`,
 `experimental.hex_microphone_strength`, `enable_on_launch`,
-`paste_with_shift`, `ui_language`, `indicator_position`, `updates.channel`.
+`paste_with_shift`, `ui_language`, `indicator_position`.
 
 `transcription.recognition_hints` is deprecated: recognition hints merged into
 the vocabulary. `get` returns the vocabulary's terms,
@@ -950,4 +942,5 @@ removed `permissions.input_monitoring` from the status reply; version 3 removed
 `settings-set.confirm`, `window-show` `commands`, `capture.recording` `voice`,
 `features.commands`, and `features.command_model`; version 5 removed
 `capture.capsule_flow`, the capsule prototypes' switch; version 6 removed
-`window-story` and `labs.playground`.
+`window-story` and `labs.playground`; version 7 removed `check-for-updates`
+and the status reply's `update`.

@@ -120,22 +120,12 @@ rustPlatform.buildRustPackage (finalAttrs: {
       ../packaging
       # The Annotate skill the CLI reads into its instructions.
       ../skills
-      # The iOS cleaner's instructions and Core ML loader, compared by tests.
-      ../ios/HEXMobile/TranscriptCleanup.swift
-      ../ios/HEXMobile/CleanupV3/CleanupV3Engine.swift
-      # The Labs registry's published copy: a Rust test compares it to the registry.
-      ../site/src/labs.json
-      # The general Hex agent skill embedded by src/agent_install.rs.
-      ../site/public/skill.md
       # Third-party model and component notices: verified by Rust tests and shipped with the package.
       ../THIRD_PARTY_NOTICES.md
       ../macos/HexMicrophoneDriver/Info.plist
-      # The updater's and driver install's code-signature requirements, read at
-      # compile time by src/updater/macos.rs and src/audio/hex_microphone.rs.
+      # The driver install's code-signature requirement, read at compile time
+      # by src/audio/hex_microphone.rs.
       ../app/driver-requirement.txt
-      ../app/update-requirement.txt
-      # Built in: a 2.3.1 install moves itself into this installer's layout.
-      ../.github/release/install-linux.sh
     ];
   };
 
@@ -296,7 +286,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   meta = {
     description = "Local-first voice dictation (Linux beta)";
-    homepage = "https://anoma.ly/hex/";
+    homepage = "https://github.com/akash-panda-dev/appa";
     license = lib.licenses.mit;
     mainProgram = "hex";
     platforms = [

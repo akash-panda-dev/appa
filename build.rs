@@ -265,9 +265,7 @@ fn build_commit(version: &str) {
             .as_deref()
             .map(|sha| format!(" · {sha}"))
             .unwrap_or_default();
-        println!(
-            "cargo:rustc-env=HEX_LOCAL_LONG_VERSION={version} · Local build · updates off{detail}"
-        );
+        println!("cargo:rustc-env=HEX_LOCAL_LONG_VERSION={version} · Local build{detail}");
         commit
     } else {
         git(&["rev-parse", "--short=7", "HEAD"])

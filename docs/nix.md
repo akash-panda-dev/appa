@@ -24,7 +24,7 @@ nix run . -- model install
 nix run . -- app
 ```
 
-Or add `hex.url = "github:anomalyco/hex"` to your configuration's flake inputs
+Or add `hex.url = "github:akash-panda-dev/appa"` to your configuration's flake inputs
 and install `hex.packages.${system}.default` (`x86_64-linux` or
 `aarch64-linux`). The package supplies the
 `hex` command and desktop launcher, native libraries (including PipeWire and
@@ -44,7 +44,7 @@ system's, so both use the same glibc:
 ```nix
 {
   inputs.hex = {
-    url = "github:anomalyco/hex";
+    url = "github:akash-panda-dev/appa";
     # Use the name of your own nixpkgs input here.
     inputs.nixpkgs.follows = "nixpkgs";
   };
@@ -55,8 +55,7 @@ Models are downloaded into your user data directory, not the Nix store.
 Run `hex model install` once, then launch Hex as your normal desktop user.
 Do not run Hex as root.
 
-The Nix store is not Hex's user-local managed installation layout. In-app
-updates do not replace a Nix installation. Update the flake input and
+The Nix store is not Hex's user-local managed installation layout. Update the flake input and
 rebuild or switch your Nix/Home Manager configuration instead. Remove any
 old source-install XDG autostart entry before enabling a second autostart
 mechanism; do not run two Hex listeners.

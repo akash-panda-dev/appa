@@ -37,7 +37,6 @@ use crate::app_settings::{
     CalendarSettings, HotkeyBinding, HotkeyKey, HotkeyModifiers, modifiers_from_flags,
 };
 use crate::calendar::{AccessAnswer, CalendarAccess, CalendarSnapshot};
-use crate::desktop::host::DesktopAction;
 use crate::desktop::i18n::tr;
 use crate::desktop::login_item::{
     LoginItemFailure, LoginItemRequest, LoginItemStatus, LoginItemWorker,
@@ -100,13 +99,6 @@ impl Backend {
                 self.chords = None;
                 Ok(())
             }
-            Request::Desktop(
-                action @ (DesktopAction::CheckForUpdates
-                | DesktopAction::OpenUpdate
-                | DesktopAction::RestartIntoUpdate
-                | DesktopAction::ConfirmUpdateSwitch
-                | DesktopAction::WindowFocused),
-            ) => crate::macos_rune::update_action(&action),
             request => match &self.runtime {
                 Some(runtime) => runtime.send(request),
                 None => Err(eyre!("Hex's runtime is not running")),
@@ -152,9 +144,6 @@ impl Backend {
                 listener: published.listener.clone(),
                 operation_error: None,
                 transcription: published.transcription.clone(),
-                update_status: published.update_status.clone(),
-                update_notes: published.update_notes.clone(),
-                update_blocked: None,
                 editing: false,
             },
             settings: published.settings.clone(),

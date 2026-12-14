@@ -1,6 +1,6 @@
 # Silently installs, reinstalls, installs over another version with, and
 # uninstalls a hex-setup-*.exe on a disposable Windows machine (CI), checking
-# the managed layout that src/updater/windows.rs expects at every step. It
+# the managed layout at every step. It
 # uses the real %APPDATA%, so never run it on a machine with Hex installed.
 #
 #   scripts/test-windows-installer.ps1 -Installer dist\hex-setup-2.4.0-windows-x64.exe `
@@ -62,7 +62,7 @@ Check ($null -ne $strict.GetString($receiptBytes)) 'install.json is valid UTF-8'
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
 Check ($link.TargetPath -eq $installed) 'Start Menu shortcut targets the managed executable'
 Check ($link.Arguments -eq 'app') 'Start Menu shortcut launches the app'
-Check ($link.Description -eq 'Hex managed install') 'Start Menu shortcut carries the managed mark the updater repoints'
+Check ($link.Description -eq 'Hex managed install') 'Start Menu shortcut carries the managed mark'
 $entry = Get-ItemProperty $uninstallKey
 Check ($entry.DisplayName -eq 'Hex') 'Apps & Features lists Hex'
 Check ($entry.DisplayVersion -eq $Version) "Apps & Features shows $Version"

@@ -31,8 +31,7 @@ pub fn set_status(enabled: bool) -> Result<LoginItemStatus> {
 }
 
 /// Whether the Windows `Run` value exists, regardless of whether Startup Apps
-/// currently approves it (used when repointing an existing registration during
-/// self-update).
+/// currently approves it.
 fn is_registered() -> Result<bool> {
     let current_user = RegKey::predef(HKEY_CURRENT_USER);
     let key = match current_user.open_subkey_with_flags(RUN_KEY, KEY_READ) {
@@ -52,18 +51,8 @@ pub fn is_enabled() -> Result<bool> {
     Ok(is_registered()? && status() == LoginItemStatus::Enabled)
 }
 
-/// Rewrite an existing startup registration to a new executable, e.g.
-/// after a self-update activates a new version directory. Does nothing
-/// when no Run value is registered.
-pub fn repoint(executable: &Path) -> Result<()> {
-    if !is_registered()? {
-        return Ok(());
-    }
-    write_startup_command(executable, "could not repoint the Hex startup registration")
-}
-
 /// Points Launch at login at this Hex when it starts another version of the
-/// same managed install. Setup and install-windows.ps1 switch
+/// same managed install. Setup switches
 /// `current-version` without touching the Run value, which names a
 /// version's `hex.exe`, so after a manual upgrade signing in started the
 /// version it replaced. Runs at every launch, before the single-instance
@@ -153,7 +142,7 @@ mod tests {
         );
     }
 
-    /// Setup or install-windows.ps1 put 3.4.0 over 3.3.0 and left Launch at
+    /// Setup put 3.4.0 over 3.3.0 and left Launch at
     /// login on the 3.3.0 executable.
     #[test]
     fn a_manual_upgrade_moves_launch_at_login_to_the_current_version() {

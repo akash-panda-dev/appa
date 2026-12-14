@@ -33,7 +33,7 @@ fn main() {
     let hex = match std::env::current_exe().map(|path| locate(&path)) {
         Ok(Some(hex)) => hex,
         _ => {
-            eprintln!("hex: couldn't find hex.exe; reinstall Hex from anoma.ly/hex");
+            eprintln!("hex: couldn't find hex.exe; reinstall Hex");
             std::process::exit(1);
         }
     };

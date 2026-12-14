@@ -87,7 +87,6 @@ mod shortcut_pause;
 #[cfg(target_os = "macos")]
 mod suppression;
 mod transcription;
-mod updater;
 #[cfg(target_os = "windows")]
 mod windows;
 

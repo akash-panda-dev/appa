@@ -1,18 +1,15 @@
-; Per-user Windows installer for Hex. It installs exactly the managed layout
-; that .github/release/install-windows.ps1 creates and src/windows_updater.rs updates:
+; Per-user Windows installer for Hex. It installs this managed layout:
 ;
 ;   %APPDATA%\hex\versions\<version>\hex.exe
 ;   %APPDATA%\hex\versions\<version>\hex.com  (the console entry point)
 ;   %APPDATA%\hex\bin\hex.com  (on the user's PATH)
 ;   %APPDATA%\hex\current-version
-;   %APPDATA%\hex\install.json  (the direct-install receipt)
+;   %APPDATA%\hex\install.json  (the install receipt; nothing reads it now)
 ;   %APPDATA%\hex\THIRD_PARTY_NOTICES.md  (third-party model and component notices)
 ;   Start Menu\Programs\Hex.lnk  (description "Hex managed install")
 ;
-; so the app keeps updating itself from the release service afterwards. The
-; uninstaller lives outside versions\ because the updater prunes old version
-; directories. Settings, logs, history, and models stay on uninstall, as with
-; install-windows.ps1 -Uninstall.
+; The uninstaller lives outside versions\ so removing a version directory
+; never removes it. Settings, logs, history, and models stay on uninstall.
 ;
 ; Compile with scripts/build-windows-installer.ps1, which passes:
 ;   /DAppVersion=2.3.0 /DArch=x64|arm64 /DExecutable=<hex.exe> /DConsole=<hex.com>
@@ -41,16 +38,15 @@
 #endif
 
 [Setup]
-; Keep this AppId forever: it names the Apps & Features entry that
-; src/windows_updater.rs keeps current after self-updates.
+; Keep this AppId forever: it names the Apps & Features entry, so a newer
+; installer replaces an older install.
 AppId={{6ED48C92-5177-41F4-B8D6-37B7B02CFDF4}
 AppName=Hex
 AppVersion={#AppVersion}
 AppVerName=Hex {#AppVersion}
 AppPublisher=Anomaly Innovations, Inc.
-AppPublisherURL=https://anoma.ly/
-AppSupportURL=https://github.com/anomalyco/hex/issues
-AppUpdatesURL=https://github.com/anomalyco/hex/releases
+AppPublisherURL=https://github.com/akash-panda-dev/appa
+AppSupportURL=https://github.com/akash-panda-dev/appa/issues
 PrivilegesRequired=lowest
 ArchitecturesAllowed={#AllowedArchitectures}
 ArchitecturesInstallIn64BitMode={#AllowedArchitectures}
@@ -115,7 +111,7 @@ function InitializeSetup(): Boolean;
 begin
   Result := True;
   { Installs this version whatever is installed now: versions are never
-    compared, and the self-updater follows the channel's current release. }
+    compared. }
 end;
 
 procedure StopManagedHex();
@@ -280,9 +276,8 @@ begin
 end;
 
 { Launch at login names a version's hex.exe, as src/windows/login_item.rs
-  writes it. Point an enabled one at this version, as the app's updater does,
-  so signing in doesn't start the version this replaced. A value outside the
-  managed versions folder is the user's and stays; a disabled one stays off. }
+  writes it. Point an enabled one at this version, so signing in doesn't
+  start the version this replaced. A value outside the managed versions folder is the user's and stays; a disabled one stays off. }
 procedure FollowLaunchAtLogin();
 var
   Command: String;
@@ -294,8 +289,7 @@ begin
 end;
 
 { Point current-version at this version only once its files are in place,
-  then mark the install as direct so the app updates itself
-  (docs/plans/release-service.md). }
+  then write the install receipt. }
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Root: String;
@@ -325,8 +319,7 @@ var
 begin
   if CurUninstallStep = usUninstall then
   begin
-    { Self-updates run from newer version directories this uninstaller did
-      not create, so stop any Hex running from the managed layout. }
+    { Stop any Hex running from the managed layout. }
     StopManagedHex();
     if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Hex', Command) and
        (Pos(LowerCase(ExpandConstant('{app}\versions\')), LowerCase(Command)) > 0) then

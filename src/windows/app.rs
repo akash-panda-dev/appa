@@ -61,7 +61,7 @@ enum AutomaticSwitch {
 }
 
 /// The Windows runtime: owns the listener, model preparation, OpenCode
-/// catalog, personal transformations, and self-updater.
+/// catalog, and personal transformations.
 pub(crate) struct WindowsDesktopHost {
     event_path: PathBuf,
     event_reader: EventReader,
@@ -99,7 +99,6 @@ pub(crate) struct WindowsDesktopHost {
     automatic_preparation: Option<AutomaticSwitch>,
     /// The selection a running swap preparation swaps back to.
     pending_swap: Option<crate::app_settings::KeyboardModelChoice>,
-    updater: crate::updater::Updater,
     /// The newest foreground window of another app, where the tray's Paste
     /// last dictation goes once its menu has taken the foreground.
     foreground: ForeignWindow,
@@ -294,7 +293,6 @@ impl WindowsDesktopHost {
             input_sources: None,
             automatic_preparation: None,
             pending_swap: None,
-            updater: crate::updater::Updater::start(),
             foreground: ForeignWindow::default(),
             dictations,
         };
@@ -397,15 +395,6 @@ impl WindowsDesktopHost {
                 self.remember_listening(false);
             }
             DesktopAction::ClearError => self.error = None,
-            DesktopAction::CheckForUpdates
-            | DesktopAction::OpenUpdate
-            | DesktopAction::RestartIntoUpdate
-            | DesktopAction::ConfirmUpdateSwitch
-            | DesktopAction::WindowFocused => {
-                if let Err(error) = self.updater.act(&action) {
-                    self.error = Some(tr_fill("Could not restart Hex: {}", &format!("{error:#}")));
-                }
-            }
             // Windows saves shortcuts from the window.
             DesktopAction::SetDictationShortcut(_) | DesktopAction::ConfigureShortcuts => {}
         }
@@ -842,23 +831,6 @@ impl WindowsDesktopHost {
         }
     }
 
-    /// True once Restart to update has handed off to the new version, after
-    /// the updater's final check; Hex then quits so it can take the named
-    /// event.
-    pub(crate) fn update_restarted(&mut self) -> bool {
-        match self.updater.take_restart() {
-            Some(Ok(())) => {
-                self.stop();
-                true
-            }
-            Some(Err(error)) => {
-                self.error = Some(tr_fill("Could not restart Hex: {}", &format!("{error:#}")));
-                false
-            }
-            None => false,
-        }
-    }
-
     pub(crate) fn refresh(&mut self) {
         if crate::transcription::other_model::take_request() {
             self.swap_model();
@@ -1055,9 +1027,6 @@ impl WindowsDesktopHost {
                 backend: crate::transcription::engine::TranscriptionEngine::shared()
                     .and_then(|engine| engine.held_backend()),
             },
-            update_status: self.updater.status(),
-            update_notes: self.updater.notes(),
-            update_blocked: self.updater.blocked(),
             settings: self.settings.clone(),
             state: self.activity.state.filter(|_| self.is_running()),
         }
@@ -1066,7 +1035,6 @@ impl WindowsDesktopHost {
 
 impl Drop for WindowsDesktopHost {
     fn drop(&mut self) {
-        self.updater.stop();
         if let Some(listener) = self.listener.take() {
             listener.stop_and_join();
         }

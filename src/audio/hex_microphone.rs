@@ -546,9 +546,8 @@ impl LinearResampler {
 const INSTALLED_DRIVER_PATH: &str = "/Library/Audio/Plug-Ins/HAL/HexMicrophone.driver";
 const EXPECTED_DRIVER_BUNDLE_ID: &str = "anomaly.hex.microphone.driver";
 /// A Developer ID application from Anomaly's team (`5NZ4Q7NXJ4`) named
-/// `anomaly.hex.microphone.driver`: what `app/update-requirement.txt`
-/// requires of `Hex.app`, minus `notarized`, since notarization is the
-/// app's and a nested plug-in has no ticket of its own. The release build
+/// `anomaly.hex.microphone.driver`, minus `notarized`, since notarization
+/// is the app's and a nested plug-in has no ticket of its own. The release build
 /// signs the driver with the same identity it signs `Hex.app` with.
 const DRIVER_REQUIREMENT: &str = include_str!("../../app/driver-requirement.txt");
 
@@ -718,7 +717,7 @@ fn driver_signature_requirement() -> &'static str {
     }
 }
 
-/// Checks the bundle the way the updater checks a downloaded `Hex.app`
+/// Checks the bundle with `codesign` against the driver requirement
 /// (`codesign --verify --deep --strict -R`), before the admin prompt copies
 /// it into the HAL folder.
 #[cfg(target_os = "macos")]
@@ -1944,8 +1943,6 @@ mod tests {
             DRIVER_REQUIREMENT.contains(&format!("identifier \"{EXPECTED_DRIVER_BUNDLE_ID}\"")),
             "{DRIVER_REQUIREMENT}"
         );
-        let update = include_str!("../../app/update-requirement.txt");
-        assert_eq!(team_id(DRIVER_REQUIREMENT), team_id(update));
         assert_eq!(team_id(DRIVER_REQUIREMENT), Some("5NZ4Q7NXJ4"));
     }
 

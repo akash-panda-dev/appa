@@ -3,9 +3,8 @@
 # GUI app) and .com (crates/console, the console entry point installed as
 # hex.com beside it), from Git Bash on Windows: HEX_WINDOWS_ARCH=x86_64
 # (default; Vulkan SDK required) or aarch64 (clang-cl and Ninja, best on an
-# ARM64 host). CI then Authenticode-signs both and wraps them in the Setup.exe
-# installer; the Release workflow publishes all three
-# (docs/plans/release-service.md).
+# ARM64 host). scripts/build-windows-installer.ps1 wraps them in the
+# Setup.exe installer.
 set -eu
 
 script_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
@@ -45,10 +44,6 @@ if [ -n "$(git -C "$root" status --porcelain)" ]; then
   echo "Commit or remove all working-tree changes before building a release." >&2
   exit 1
 fi
-installer="$root/.github/release/install-windows.ps1"
-# PowerShell needs a Windows path; Git Bash converts only bare arguments.
-installer_windows=$(cygpath -w "$installer" 2>/dev/null || printf '%s' "$installer")
-powershell -NoProfile -Command "[void][ScriptBlock]::Create((Get-Content -Raw '$installer_windows'))"
 
 "$script_root/scripts/set-crate-version.sh" "$root" "$version"
 mkdir -p "$dist"

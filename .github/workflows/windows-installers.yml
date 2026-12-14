@@ -3,9 +3,8 @@ name: Windows installers
 # Builds hex-setup-<version>-windows-<x64|arm64>.exe (packaging/windows/hex.iss)
 # around the Windows executables (hex.exe and hex.com) in the artifacts that match `pattern`, then
 # installs, reinstalls, installs over another version, and uninstalls each
-# silently on native x64 and ARM64 runners. Release passes the signed
-# executables and signs the installers afterwards; Test builds passes the
-# unsigned ones. Repository code runs here, so there is no environment, no
+# silently on native x64 and ARM64 runners. Test builds passes the unsigned
+# executables. Repository code runs here, so there is no environment, no
 # secret, and no id-token; artifacts are checked against the digests their
 # jobs reported (.github/release/verify-artifacts.sh).
 #

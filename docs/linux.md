@@ -20,9 +20,7 @@ AVX2) can still build from source. Set `HEX_X86_BASELINE=ivybridge` and
 for `./scripts/install-linux.sh`; a missing flag fails the build with the full
 value. After switching between this build and a normal one, run
 `cargo clean -p transcribe-cpp-sys` first, so ggml is configured from scratch.
-Such a build is slower on newer CPUs, is not an official release, and never
-self-updates, because every official artifact targets x86-64-v3 and would not
-start on that processor.
+Such a build is slower on newer CPUs.
 
 Linux opens the same window as macOS and Windows: General, Output, History,
 Meetings, Annotate, and Labs.
@@ -91,8 +89,7 @@ and the shortcut is not registered; `hex typed-text` runs the same job from a
 desktop keybinding, and refuses clearly when the lab is off, Terminal paste
 shortcut is on, or Hex isn't listening.
 
-For Nix/NixOS, use the [Nix guide](nix.md). Nix owns updates to that installation;
-Hex's signed updater owns only the direct-install layout below.
+For Nix/NixOS, use the [Nix guide](nix.md).
 
 ## One Hex Process
 
@@ -103,8 +100,7 @@ is optional: closing it stops neither dictation nor a model download, and
 launching Hex again opens it. When the desktop has a tray (a
 StatusNotifierItem host, such as Waybar, KDE, or Omarchy's bar), Hex shows a
 tray icon: click it to open the window, or use its menu: **Show Hex**,
-**Paste last dictation**, the downloaded speech models, the update once one
-is ready (**Restart to update**), **Enable / Disable Hex**, and **Quit Hex**;
+**Paste last dictation**, the downloaded speech models, **Enable / Disable Hex**, and **Quit Hex**;
 while Hex records or transcribes, the menu and tooltip say so. Hosts that draw
 theme icons, such as Plasma 6, GNOME's AppIndicator extension, and Waybar, draw
 a symbolic mark in the panel's own text color, so it stays visible on a light
@@ -148,7 +144,7 @@ background and waits until Hex answers, and `hex stop` is the same as
 replaces only the executable. `hex quit` and `hex restart` refuse while a
 dictation records or transcribes unless `--force`. Linux runs the same
 control commands as macOS ([docs/cli.md](cli.md)): `settings`, `model`,
-`window`, `vocabulary`, `history clear`, `check-for-updates`, `onboarding
+`window`, `vocabulary`, `history clear`, `onboarding
 reset`, `annotate status`, `launch-at-login` (the XDG autostart entry),
 `logs`, `commands init|check`, `history`, `meetings`, and `mcp`.
 
@@ -198,7 +194,7 @@ no XWayland), or the overlay failing to open, with its error. No
 permissions are granted. The unit is `PartOf=graphical-session.target`;
 desktops managing a custom session target must bind its lifetime to their
 login/logout lifecycle. Systemd restarts a crashed Hex (`Restart=on-failure`)
-without a window; after **Update**, the restarted Hex reopens the window.
+without a window.
 There is one Hex per user: a launch from another desktop session restarts the
 supervised unit in the new session, and refuses to take over an unsupervised
 one (quit it first). An unsupervised Hex (no unit, as in a Flatpak) quits like
@@ -233,43 +229,41 @@ window, each `Activate` opens or focuses it with the forwarded token (on
 Wayland through `xdg_activation_v1`; without a token most compositors only
 mark it urgent), and closing it keeps the window's state for the next open.
 
-## Install A Published Build
+## Install From Source
 
-Published builds exist for x86_64 and ARM64, as a bare executable, a `.deb`,
-and an `.rpm`. They are built on Debian 12 and need glibc 2.36 or later:
-Debian 12, Ubuntu 23.04, Fedora 37, current Arch, or newer. ARM64 builds use
-Vulkan like x64 and fall back to the CPU.
-
-### Install script
-
-The script installs the bare executable for your architecture into a
-user-local layout (`~/.local/share/hex`) that updates itself. It installs the
-stable release, or the newest dev build (on the Dev update channel) while
-there is no stable release yet; set `HEX_INSTALL_CHANNEL=stable` or `=dev` to
-choose:
+Hex has no published builds or packages: build it from this repository.
+The build targets x86_64 and ARM64 and needs glibc 2.36 or later (Debian 12,
+Ubuntu 23.04, Fedora 37, current Arch, or newer). Install the native
+dependencies and the Rust toolchain:
 
 ```sh
-curl -fsSL https://anoma.ly/hex/files/install-linux.sh | sh
+sudo pacman -S --needed base-devel git rustup python alsa-lib openssl xxd \
+  util-linux libxkbcommon libxkbcommon-x11 libx11 libxcb openblas \
+  vulkan-headers vulkan-icd-loader \
+  shaderc spirv-headers clang cmake pkgconf wl-clipboard wtype
+rustup default stable
 ```
 
-If a runtime library is missing, the installer names the packages to install
-(with Arch names). Then open Hex from your application launcher, or run
-`~/.local/bin/hex`; its first run downloads a speech model.
-
-To install the dependencies up front, or to inspect the installer before
-running it:
+Build and install Hex as your desktop user:
 
 ```sh
-sudo pacman -S --needed alsa-lib curl jq \
-  libxkbcommon libxkbcommon-x11 libx11 libxcb openblas openssl util-linux \
-  vulkan-icd-loader wl-clipboard wtype xxd
-curl --proto '=https' --tlsv1.2 -fsSLO \
-  https://anoma.ly/hex/files/install-linux.sh
-less install-linux.sh
-sh install-linux.sh
+git clone https://github.com/akash-panda-dev/appa.git
+cd appa
+./scripts/install-linux.sh
 ~/.local/bin/hex model install
 ~/.local/bin/hex
 ```
+
+Do not run the installer as root. `scripts/install-linux.sh` builds a release
+executable and hands it to `packaging/linux/install.sh`, which downloads
+nothing and uses no root access. It creates a managed version layout in
+`~/.local/share/hex`, `~/.local/bin/hex`, a desktop launcher, an XDG autostart
+entry, and a `hex.service` user unit. It does not start recording during
+installation. If a runtime library is missing, the installer names the
+packages to install (with Arch names). Update by pulling and running the
+installer again. With a custom `HEX_APPLICATION_SUPPORT_DIR`,
+`cargo run --release` runs an unmanaged development Hex instead; without one it
+forwards to the installed Hex.
 
 When `wl-copy` is missing, the installer prints the commands to install the
 Wayland helpers: on Debian or Ubuntu, `sudo apt install wl-clipboard wtype`; on
@@ -277,11 +271,7 @@ Fedora, `sudo dnf install wl-clipboard wtype`; on Arch, `sudo pacman -S --needed
 wl-clipboard wtype`. `wtype` is only needed on wlroots compositors and niri,
 where Hex uses it; GNOME and KDE paste through their RemoteDesktop portal.
 
-The installer verifies the signed release feed, exact artifact size, and
-SHA-256 before installing. It uses no root access. It creates the managed
-version layout, `~/.local/bin/hex`, a desktop launcher, and an XDG autostart
-entry and a `hex.service` user unit. It does not start recording during installation.
-General › **Launch at login** turns that autostart entry on or off
+General › **Launch at login** turns the autostart entry on or off
 (`~/.config/autostart/anomaly.hex.desktop`); Hex leaves an entry it did not write alone.
 Where the desktop has the Background portal (GNOME, KDE), Hex asks it at startup
 to run in the background, and Launch at login goes through it: the portal writes
@@ -301,108 +291,17 @@ direct install gets it in `~/.local/share/icons/hicolor` when Hex first starts.
 The tray's symbolic mark, `anomaly.hex-symbolic.svg`, is always written there
 too, in `hicolor/scalable/apps`, because packages don't ship it.
 
-Remove the application while preserving logs and settings with:
-
-```sh
-curl -fsSL https://anoma.ly/hex/files/install-linux.sh | sh -s -- uninstall
-```
-
-or, with a saved copy of the installer, `sh install-linux.sh uninstall`.
+Remove the application while preserving logs and settings with
+`./scripts/install-linux.sh uninstall` from the checkout.
 If you use Hex's GNOME keyboard shortcuts (GNOME 46 and older), first choose
 Settings › Desktop shortcuts › **Remove** so Hex takes its entries out of
 GNOME Settings › Keyboard › Custom Shortcuts; stopping Hex leaves them in
 place.
 
-### Upgrading from 2.3.1
-
-HEX 2.3.1 read every `/dev/input` device on Wayland, so it needed the `input`
-group. Current builds don't: they use the GlobalShortcuts portal or `hex`
-commands bound in your desktop (see [Shortcuts](#shortcuts)). Don't grant input
-access; install the new build instead.
-
-The new build is a separate install in `~/.local/share/hex` and imports
-nothing from 2.3.1's `~/.local/share/voice-control`, so set up the model and
-settings again. The installer refuses to replace 2.3.1's files, so remove them
-first (the paths below assume the default XDG directories):
-
-```sh
-systemctl --user disable --now hex.service
-rm -f ~/.config/systemd/user/hex.service ~/.local/bin/hex \
-  ~/.local/share/applications/hex.desktop ~/.config/autostart/HEX.desktop
-systemctl --user daemon-reload
-rm -rf ~/.local/share/voice-control   # optional: 2.3.1's settings, logs, and models
-curl -fsSL https://anoma.ly/hex/files/install-linux.sh | sh
-~/.local/bin/hex model install
-~/.local/bin/hex
-```
-
-On Hyprland, bind the shortcut in your config as described in
-[Shortcuts](#shortcuts).
-
-### Debian, Ubuntu, Fedora, and openSUSE
-
-The `hex` package installs `/usr/bin/hex`, the desktop entry, and the systemd
-user unit `hex.service` (the same files as the AUR package below). Download
-it for your architecture from <https://anoma.ly/hex/download/linux-x64-deb>
-(`linux-arm64-deb`, `linux-x64-rpm`, `linux-arm64-rpm`), then:
-
-```sh
-sudo apt install ./hex.deb            # Debian, Ubuntu
-sudo dnf install ./hex.rpm            # Fedora (zypper install on openSUSE)
-systemctl --user enable hex.service   # optional: start Hex at login
-```
-
-There is no apt or dnf repository yet. Hex never replaces a package-installed
-executable: when a new stable release is out, Settings shows the command that
-downloads and installs its package. Package installs follow the stable channel,
-so a package from the dev channel learns of the next stable release only.
-
-### AUR
-
-The AUR package `hex-bin` installs `/usr/bin/hex`, the desktop entry, and the
-systemd user unit `hex.service` from the release executable for `x86_64` and
-`aarch64`. With an AUR helper:
-
-```sh
-yay -S hex-bin
-systemctl --user enable hex.service   # optional: start Hex at login
-```
-
-pacman updates it; Hex never replaces a package-installed executable, and
-Settings says "Updated by your package manager". It is unrelated to the
-official `hex` package (a hex dump tool that installs `/usr/bin/hx`).
-
-## Install From Source
-
-Install the native dependencies and, for a source build, the Rust toolchain:
-
-```sh
-sudo pacman -S --needed base-devel git rustup python alsa-lib curl jq openssl xxd \
-  util-linux libxkbcommon libxkbcommon-x11 libx11 libxcb openblas \
-  vulkan-headers vulkan-icd-loader \
-  shaderc spirv-headers clang cmake pkgconf wl-clipboard wtype
-rustup default stable
-```
-
-Build and install Hex as your desktop user:
-
-```sh
-git clone https://github.com/anomalyco/hex.git
-cd hex
-./scripts/install-linux.sh
-~/.local/bin/hex model install
-~/.local/bin/hex
-```
-
-Do not run the installer as root. It installs a user-local binary, desktop
-launcher, and autostart entry in the same layout as published builds, and
-marks the version as a source build (`source-build` beside the executable).
-The in-app updater never replaces a source build; Settings shows "Updated from
-your source checkout", and you update by pulling and running the installer
-again. Installing a published release over it switches back to signed
-updates. With a custom
-`HEX_APPLICATION_SUPPORT_DIR`, `cargo run --release` runs an
-unmanaged development Hex instead; without one it forwards to the installed Hex.
+`scripts/build-linux-release.sh` and `scripts/package-linux.sh` build a
+portable executable and `.deb`/`.rpm` packages (`packaging/linux/nfpm.yaml`)
+in a Debian 12 container, as the Test builds workflow does; install a package
+with `sudo apt install ./hex.deb` or `sudo dnf install ./hex.rpm`.
 
 ## Dictate
 
@@ -821,15 +720,7 @@ whenever a session starts, so reopening it per paste would pop up constantly.
   Electron app's menu when Alt comes up, which takes the paste (see
   [Shortcuts](#shortcuts)).
 
-## Updates And Validation
-
-Managed installs check for signed updates when Hex starts and every
-24 hours until an update is ready. Hex downloads, verifies, and activates an
-available update, then offers an **Update** button in the window that restarts
-the unit and reopens the window. The next launch
-through `~/.local/bin/hex` also uses the activated version. The signed update
-path is implemented but still awaiting a complete cross-version validation on
-the supported Arch/i3 host.
+## Validation
 
 The native Wayland implementation builds on the feature
 proposed in [PR #28](https://github.com/anomalyco/hex/pull/28), with separate

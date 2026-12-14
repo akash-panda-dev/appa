@@ -653,10 +653,6 @@ pub(super) const SCENES: &[Scene] = &[
         *ui = mac_fixture();
         ui.advanced = vec![Pane::General];
     }),
-    ("mac-settings-dev-channel", |ui| {
-        *ui = mac_fixture();
-        ui.settings.updates.channel = Some(crate::app_settings::UpdateChannel::Dev);
-    }),
     // Pin both parts of an actual local build, independent of the render host.
     ("mac-local-build", |ui| {
         *ui = mac_fixture();
@@ -664,43 +660,10 @@ pub(super) const SCENES: &[Scene] = &[
             version: "3.4.0",
             commit: Some("fc837db2a56858eeef61411c97737d2435e60a88"),
         });
-        if let Some(view) = &mut ui.view {
-            view.update_status = DesktopUpdateStatus::SourceBuild;
-        }
     }),
     ("mac-test-build", |ui| {
         *ui = mac_fixture();
         ui.build_preview = Some(BuildKind::Test);
-    }),
-    ("mac-update-ready", |ui| {
-        *ui = mac_fixture();
-        if let Some(view) = &mut ui.view {
-            view.update_status = DesktopUpdateStatus::ReadyToRestart;
-        }
-    }),
-    ("mac-update-checking", |ui| {
-        *ui = mac_fixture();
-        if let Some(view) = &mut ui.view {
-            view.update_status = DesktopUpdateStatus::Checking;
-        }
-    }),
-    // A check the person asked for, while it runs and once it answers.
-    ("mac-update-asked", |ui| {
-        *ui = mac_fixture();
-        ui.update_asked = true;
-        if let Some(view) = &mut ui.view {
-            view.update_status = DesktopUpdateStatus::Checking;
-        }
-    }),
-    ("mac-update-current", |ui| {
-        *ui = mac_fixture();
-        ui.update_asked = true;
-    }),
-    ("mac-update-downloading", |ui| {
-        *ui = mac_fixture();
-        if let Some(view) = &mut ui.view {
-            view.update_status = DesktopUpdateStatus::Downloading;
-        }
     }),
     ("windows-settings", |ui| {
         *ui = fixture(DesktopShortcuts::Registered);
@@ -1297,9 +1260,6 @@ pub(super) fn fixture(shortcuts: DesktopShortcuts) -> Ui {
             preparing: None,
             backend: None,
         },
-        update_status: DesktopUpdateStatus::Current,
-        update_notes: None,
-        update_blocked: None,
         editing: false,
     });
     ui

@@ -1,10 +1,8 @@
 name: Check Windows
 
 # The full Windows suite (x64 with Vulkan and ARM64: tests, clippy, the
-# no-Visual-C++-runtime check). It runs where it matters: Release's check and
-# stable channels call it on the candidate commit and publish nothing until it
-# passes, and anyone can run it by hand. Pull requests only compile x64
-# (compile.yml).
+# no-Visual-C++-runtime check). Run it by hand. Pull requests only compile
+# x64 (compile.yml).
 on:
   workflow_call:
     inputs:

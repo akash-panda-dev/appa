@@ -4,7 +4,7 @@ version = "3.8.1"
 edition = "2024"
 default-run = "hex"
 license = "MIT"
-repository = "https://github.com/anomalyco/hex"
+repository = "https://github.com/akash-panda-dev/appa"
 
 # Crates imported from Scrawl live under `crates/`. Plain `cargo build` and
 # `cargo test` still select only Hex; pass `--workspace` or `-p` for the others.
@@ -141,7 +141,6 @@ screencapturekit = { version = "=11.0.0", features = ["macos_15_0"] }
 # already depends on it, so this adds no crate to Cargo.lock.
 bitflags = "2.13.2"
 ctrlc = { version = "3.5.2", features = ["termination"] }
-ed25519-dalek = { version = "2.2.0", default-features = false, features = ["std"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
 transcribe-cpp = { version = "=0.6.0", features = ["vulkan"] }
 # Referenced by `wayland_scanner::generate_interfaces!` in `src/linux/live_typing.rs`.

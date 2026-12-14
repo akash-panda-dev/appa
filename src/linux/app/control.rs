@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use crate::app_settings::AppSettings;
 use crate::control::{CaptureAction, ControlError, ControlReply, Pane};
-use crate::desktop::host::DesktopAction;
 use crate::linux::input::{ListenerCommand, ShortcutCommand};
 use crate::linux::service::{self as linux_service, Control, Published, ShortcutRoute};
 
@@ -71,7 +70,6 @@ impl crate::control::host::Host for LinuxControl {
         Ok(crate::control::host::HostState {
             listener,
             transcription: status.desktop.transcription,
-            update: status.desktop.update_status,
             settings: status.settings,
             window_open: status.window_open,
         })
@@ -191,12 +189,6 @@ impl crate::control::host::Host for LinuxControl {
 
     fn cancel_model(&self) {
         let _ = self.host.request(HostRequest::CancelModel);
-    }
-
-    fn check_for_updates(&self) -> std::result::Result<(), ControlError> {
-        self.host
-            .request(HostRequest::Desktop(DesktopAction::CheckForUpdates))
-            .map_err(|error| ControlError::new("unavailable", format!("{error:#}")))
     }
 
     fn launch_at_login(&self, enabled: Option<bool>) -> Option<std::result::Result<bool, String>> {

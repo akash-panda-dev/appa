@@ -58,30 +58,39 @@ Settings' picker offers more, among others:
 
 Add a GGUF model of your own with "Add model file…" in the picker.
 
-## Downloads
+## Build from source
 
-Stable is the current release. Dev is the newest build of `dev` and updates
-itself from the dev channel. The [changelog](https://anoma.ly/hex/changelog)
-says what each release changed.
+There are no published builds: build Hex from this repository. Hex never
+checks for updates; pull and rebuild to update.
 
-| Platform | Stable | Dev |
-| --- | --- | --- |
-| macOS (Apple silicon) | [DMG](https://anoma.ly/hex/download/macos-arm64-dmg) | [DMG](https://anoma.ly/hex/download/dev/macos-arm64-dmg) |
-| Windows x64 | [Installer](https://anoma.ly/hex/download/windows-x64-setup) | [Installer](https://anoma.ly/hex/download/dev/windows-x64-setup) |
-| Windows ARM64 | [Installer](https://anoma.ly/hex/download/windows-arm64-setup) | [Installer](https://anoma.ly/hex/download/dev/windows-arm64-setup) |
-| Linux x86_64 | [Executable](https://anoma.ly/hex/download/linux-x64) | [Executable](https://anoma.ly/hex/download/dev/linux-x64) |
-| Linux x86_64 (Debian, Ubuntu) | [.deb](https://anoma.ly/hex/download/linux-x64-deb) | [.deb](https://anoma.ly/hex/download/dev/linux-x64-deb) |
-| Linux x86_64 (Fedora, openSUSE) | [.rpm](https://anoma.ly/hex/download/linux-x64-rpm) | [.rpm](https://anoma.ly/hex/download/dev/linux-x64-rpm) |
-| Linux ARM64 | [Executable](https://anoma.ly/hex/download/linux-arm64) | [Executable](https://anoma.ly/hex/download/dev/linux-arm64) |
-| Linux ARM64 (Debian, Ubuntu) | [.deb](https://anoma.ly/hex/download/linux-arm64-deb) | [.deb](https://anoma.ly/hex/download/dev/linux-arm64-deb) |
-| Linux ARM64 (Fedora, openSUSE) | [.rpm](https://anoma.ly/hex/download/linux-arm64-rpm) | [.rpm](https://anoma.ly/hex/download/dev/linux-arm64-rpm) |
+You need Rust 1.100 or newer (`rustup update stable`). On Debian or Ubuntu,
+install the native build dependencies first:
 
-Or install with:
+```sh
+sudo apt-get install -y clang cmake pkg-config python3 libasound2-dev \
+  libssl-dev libgtk-3-dev libxkbcommon-x11-dev libx11-xcb-dev \
+  libfontconfig1-dev libfreetype-dev libxcursor-dev libxi-dev \
+  libxrandr-dev libopenblas-dev libvulkan-dev glslc libshaderc-dev
+```
 
-- Homebrew: `brew install --cask anomalyco/tap/hex`
-- AUR: `yay -S hex-bin`
-- install script (Linux): `curl -fsSL https://anoma.ly/hex/install-linux.sh | sh`
-- Nix (Linux): `nix profile add github:anomalyco/hex`
+Then:
+
+```sh
+git clone https://github.com/akash-panda-dev/appa.git
+cd appa
+./scripts/setup.sh
+```
+
+- macOS (Apple silicon): `HEX_TEAM_ID=<your Apple team> HEX_LOCAL_BUILD=1 ./scripts/install-app.sh`
+  builds `Hex.app` signed with your Developer ID and installs it in
+  `/Applications`.
+- Linux (x86_64, ARM64): `./scripts/install-linux.sh` builds Hex and installs
+  it for your user ([`docs/linux.md`](docs/linux.md)).
+- Windows (x64, ARM64): build with `scripts/build-windows.sh` from Git Bash,
+  then wrap it with `scripts/build-windows-installer.ps1`
+  ([`docs/windows.md`](docs/windows.md)).
+- Nix (Linux): `nix profile add github:akash-panda-dev/appa`
+  ([`docs/nix.md`](docs/nix.md)).
 
 ## Command line
 
@@ -91,8 +100,8 @@ MP4/M4A/MOV, including a video's soundtrack. The same `hex` controls the
 running app (`hex status`, `hex dictation`, `hex settings`); see
 [`docs/cli.md`](docs/cli.md).
 
-On macOS the CLI is inside the app. Homebrew links it for you; otherwise link
-it somewhere on your `PATH` that you own:
+On macOS the CLI is inside the app. Link it somewhere on your `PATH` that you
+own:
 
 ```sh
 ln -s /Applications/Hex.app/Contents/MacOS/hex ~/.local/bin/hex
@@ -125,16 +134,13 @@ metadata, notes, and transcript as Markdown. Point an MCP client at it:
 ```
 
 The tools share their queries with `hex meetings`; see
-[`docs/transcript-cli.md`](docs/transcript-cli.md) and
-[anoma.ly/hex/mcp](https://anoma.ly/hex/mcp).
+[`docs/transcript-cli.md`](docs/transcript-cli.md).
 
 More docs are in [`docs/`](docs/README.md).
 
 ## Contributing
 
-We don't take pull requests. [Open an issue](https://github.com/anomalyco/hex/issues/new/choose)
-describing the bug or idea, and our agents usually turn it around fast.
-Diagnoses, redacted logs, or diff snippets are welcome in the issue; if your
-analysis shapes the fix, we credit you in the pull request that lands it.
+[Open an issue](https://github.com/akash-panda-dev/appa/issues/new) describing
+the bug or idea.
 
 MIT licensed.
