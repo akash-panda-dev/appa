@@ -13,7 +13,7 @@ version_schema: none
 release: "1"
 section: utils
 priority: optional
-maintainer: Anomaly <hex@anoma.ly>
+maintainer: appa maintainers <https://github.com/akash-panda-dev/appa>
 vendor: Anomaly
 homepage: https://github.com/akash-panda-dev/appa
 license: MIT

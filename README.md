@@ -65,6 +65,18 @@ Add a GGUF model of your own with "Add model file…" in the picker.
 There are no published builds: build Hex from this repository. Hex never
 checks for updates; pull and rebuild to update.
 
+You need Rust 1.100 or newer (`rustup update stable`). On Debian or Ubuntu,
+install the native build dependencies first:
+
+```sh
+sudo apt-get install -y clang cmake pkg-config python3 libasound2-dev \
+  libssl-dev libgtk-3-dev libxkbcommon-x11-dev libx11-xcb-dev \
+  libfontconfig1-dev libfreetype-dev libxcursor-dev libxi-dev \
+  libxrandr-dev libopenblas-dev libvulkan-dev glslc libshaderc-dev
+```
+
+Then:
+
 ```sh
 git clone https://github.com/akash-panda-dev/appa.git
 cd appa
