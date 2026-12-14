@@ -42,6 +42,12 @@ debug = false
 # backtraces lose function names; debug builds keep them.
 [profile.release]
 strip = true
+# Whole-program optimization: one codegen unit and fat LTO let LLVM inline and
+# drop code across every crate. Measured on Linux x86_64: the binary shrinks
+# from 146 MB to 125 MB and `hex --help` starts in 5.6 ms instead of 6.3 ms;
+# a clean release build takes about twice as long (15 to 29 min on 4 cores).
+lto = "fat"
+codegen-units = 1
 
 # transcribe.cpp 0.6.0 (branch hex/0.6.0-allowed-languages) plus five Hex patches:
 # - ggml-vulkan optional shader subset (GGML_VULKAN_SHADER_TYPES,
