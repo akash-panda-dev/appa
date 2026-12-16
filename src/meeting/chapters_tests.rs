@@ -1,5 +1,4 @@
 use super::*;
-use crate::meeting::MeetingSource;
 
 fn chapter(title: &str, start_ms: u64) -> Chapter {
     Chapter {
@@ -55,8 +54,4 @@ fn a_title_adds_the_longest_chapters_in_meeting_order() {
         titled("Team sync", &first_too_long, Some(1_200_000)),
         "Team sync: Motion lint"
     );
-}
-
-fn entry(source: MeetingSource, start_ms: u64, text: &str) -> TranscriptEntry {
-    TranscriptEntry::new(source, start_ms, start_ms + 5_000, text)
 }

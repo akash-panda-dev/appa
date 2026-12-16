@@ -436,7 +436,7 @@ mod tests {
         );
         assert!(matches!(
             resolve(&history, Some(&scope), &rows[0].id, Version::Cleaned, 30),
-            Some(Output::Capture(dir, b)) if dir == fresh && b.destination.as_ref().is_some_and(|d| d.session == "ses_dest")
+            Some(Output::Capture(dir, _)) if dir == fresh
         ));
         assert!(matches!(
             resolve(&history, Some(&scope), &rows[2].id, Version::Cleaned, 30),

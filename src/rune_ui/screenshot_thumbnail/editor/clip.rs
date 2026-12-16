@@ -26,6 +26,7 @@ const MIN_SPAN_MS: u64 = 500;
 /// A playhead this close to the span's end starts over from its start.
 const END_SLACK_MS: u64 = 100;
 /// The most frames on a sent contact sheet.
+#[cfg(test)]
 const SHEET_FRAMES: usize = 4;
 /// How much more a 60 fps encode takes than a 30 fps one: 1.27× on the
 /// recording [`RecordingQuality`] was measured on.
@@ -322,6 +323,7 @@ impl Clip {
 
     /// Up to [`SHEET_FRAMES`] frames spread over the span kept, for the
     /// contact sheet.
+    #[cfg(test)]
     pub(crate) fn sheet_frames(&self) -> Vec<&Shot> {
         let [from, to] = self.trim;
         let inside: Vec<&Shot> = self
@@ -367,6 +369,7 @@ pub(crate) fn size_label(bytes: u64) -> String {
 
 /// `frames`, all one size, laid out as one, two side by side, or two by
 /// two, as RGBA; none without a frame.
+#[cfg(test)]
 pub(super) fn sheet(frames: &[&Shot]) -> Option<(u32, u32, Vec<u8>)> {
     let first = frames.first()?;
     let [w, h] = first.size;

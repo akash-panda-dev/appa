@@ -270,27 +270,6 @@ pub fn notes_in_progress(id: &str) -> bool {
 mod tests {
 
     use super::*;
-    use crate::meeting::MeetingSource;
-
-    fn entry(source: MeetingSource, start_ms: u64, text: &str) -> TranscriptEntry {
-        TranscriptEntry::new(source, start_ms, start_ms + 1_000, text)
-    }
-
-    fn conversation(turns: usize) -> Vec<TranscriptEntry> {
-        (0..turns)
-            .map(|index| {
-                entry(
-                    if index % 2 == 0 {
-                        MeetingSource::Microphone
-                    } else {
-                        MeetingSource::System
-                    },
-                    index as u64 * 10_000,
-                    &format!("Turn {index} talks about the launch plan and the docs."),
-                )
-            })
-            .collect()
-    }
 
     fn meeting_notes() -> MeetingNotes {
         MeetingNotes {
@@ -299,8 +278,6 @@ mod tests {
             ..Default::default()
         }
     }
-
-    const EXPORT: &str = "# Zoom call — 2:30 PM\n\n- **Date:** Thursday, October 15, 2026, 2:30 PM\n\n## Transcript\n\n**You** · 00:01\nHi.\n\n**Them** · 00:04\nHello.\n\n";
 
     #[test]
     fn the_notes_footer_names_the_writer_that_wrote_them() {

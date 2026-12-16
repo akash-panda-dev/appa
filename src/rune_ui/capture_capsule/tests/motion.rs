@@ -401,15 +401,6 @@ fn point_at(rt: &mut Runtime<CapsuleState>, key: &str) {
     settle(rt);
 }
 
-/// `input` from Appa's tap, as a key reaches the live capsule.
-fn tap(rt: &mut Runtime<CapsuleState>, input: Input) {
-    rt.update(move |s, tx| {
-        s.inbox.push(input);
-        tx.wake_after(std::time::Duration::ZERO);
-    });
-    settle(rt);
-}
-
 /// `APPA_CAPSULE_HOVER_SNAPS=<folder>` writes the live capsule with the
 /// pointer resting on each of the ready line's controls, and Paste held
 /// down, light and dark.

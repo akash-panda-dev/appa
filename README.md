@@ -72,8 +72,15 @@ checks for updates; download the next release to update.
 Build Appa from this repository on Linux and Windows, or on macOS to run your
 own changes. Pull and rebuild to update.
 
-You need Rust 1.100 or newer (`rustup update stable`). On Debian or Ubuntu,
-install the native build dependencies first:
+You need Rust 1.100 or newer (`rustup update stable`) and CMake. On macOS,
+install the Xcode command line tools and CMake first:
+
+```sh
+xcode-select --install
+brew install cmake
+```
+
+On Debian or Ubuntu, install the native build dependencies first:
 
 ```sh
 sudo apt-get install -y clang cmake pkg-config python3 libasound2-dev \
@@ -92,7 +99,9 @@ cd appa
 
 - macOS (Apple silicon): `APPA_TEAM_ID=<your Apple team> APPA_LOCAL_BUILD=1 ./scripts/install-app.sh`
   builds `Appa.app` signed with your Developer ID and installs it in
-  `/Applications`.
+  `/Applications`. Without an Apple Developer account, use
+  `APPA_RELEASE_UNSIGNED=1 APPA_LOCAL_BUILD=1 ./scripts/install-app.sh`
+  (ad-hoc signed, so macOS may ask for permissions again after a rebuild).
 - Linux (x86_64, ARM64): `./scripts/install-linux.sh` builds Appa and installs
   it for your user ([`docs/linux.md`](docs/linux.md)).
 - Windows (x64, ARM64): build with `scripts/build-windows.sh` from Git Bash,
