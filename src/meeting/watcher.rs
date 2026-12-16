@@ -163,7 +163,11 @@ pub(crate) enum ControllerEvent {
     TranscriptEditFailed {
         error: String,
     },
+    /// Nothing sends these since meeting summaries were removed; kept until
+    /// the notes UI that reads them goes.
+    #[allow(dead_code)]
     NotesProgress(String),
+    #[allow(dead_code)]
     NotesFinished(Box<meeting::MeetingManifest>),
 }
 

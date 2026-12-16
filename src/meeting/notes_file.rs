@@ -92,6 +92,7 @@ pub(super) fn tracked(manifest: &MeetingManifest) -> Option<PathBuf> {
 /// Writes or refreshes the meeting's notes file after its notes are applied.
 /// `create` is the caller's Separate notes file switch: only a first
 /// notes file is gated, while an already tracked one follows later notes.
+#[cfg(test)]
 pub(super) fn write_after_notes(manifest: &mut MeetingManifest, create: bool) {
     let Some(transcript) = manifest.export_path.clone().filter(|path| path.exists()) else {
         return;

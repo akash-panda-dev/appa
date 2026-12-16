@@ -1115,7 +1115,7 @@ fn finish_output(
                 PasteKind::LastTranscript => output_history::paste_last(
                     last_transcript.as_ref(),
                     history.and_then(History::recovered_output),
-                    &mut |text, mode| paste(text, mode, None),
+                    &mut |text, mode| paste(text, mode),
                 ),
             };
             ticket.settle();
@@ -1455,9 +1455,7 @@ mod tests {
                 || {
                     assert!(!stage_sent.get());
                     loaded.set(true);
-                    Profiles::new(
-                        Profile::new("Global", "").transformations(transformations.clone()),
-                    )
+                    Profiles::new(Profile::new("Global").transformations(transformations.clone()))
                 },
                 || {
                     assert!(loaded.get());

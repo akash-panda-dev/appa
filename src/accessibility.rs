@@ -418,12 +418,6 @@ pub fn browser_pages(pid: i32) -> crate::dictation::browser_page::BrowserPages {
     pages
 }
 
-/// The likeliest page URL a browser process shows, read in-process (`AXURL`) without
-/// AppleScript or its Automation prompt (#831). The focused page first, else the main window's.
-pub fn browser_url(pid: i32) -> Option<String> {
-    browser_pages(pid).urls.into_iter().next()
-}
-
 /// Every page a browser and its installed web apps show (`browser_pages`
 /// of each), the browser's own first. An installed app such as Google Meet
 /// can show its window from its own process (#3417).
@@ -680,8 +674,6 @@ fn cf_string(value: CfTypeRef) -> Option<String> {
 pub(crate) enum Keep {
     /// The first units: text at or after the selection.
     Head,
-    /// The last units: text ending at the selection, where the caret is.
-    Tail,
 }
 
 /// At most `max` UTF-16 units of `units`, taken from `keep`'s end, as a
@@ -691,7 +683,6 @@ pub(crate) enum Keep {
 pub(crate) fn bounded_units(units: &[u16], max: usize, keep: Keep) -> String {
     let mut units = match keep {
         Keep::Head => &units[..units.len().min(max)],
-        Keep::Tail => &units[units.len().saturating_sub(max)..],
     };
     if units
         .first()
@@ -727,7 +718,6 @@ fn cf_string_lossy(value: CfTypeRef, max_units: usize, keep: Keep) -> Option<Str
     }
     let location = match keep {
         Keep::Head => 0,
-        Keep::Tail => length - kept as isize,
     };
     let mut units = vec![0_u16; kept];
     // SAFETY: `value` is a CFString of `length` UTF-16 units, the range ends

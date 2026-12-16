@@ -9,6 +9,7 @@ use super::*;
 use crate::app_settings::{
     RECORD_MICROPHONE_DEFAULT, RECORD_MICROPHONE_NONE, RecordKind, RecordingQuality,
 };
+use crate::rune_ui::controls::CAPSULE;
 use rune::{PopupItem, PopupMenu};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};

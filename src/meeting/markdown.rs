@@ -117,7 +117,7 @@ pub(super) fn render_document(manifest: &MeetingManifest, entries: &[TranscriptE
 /// followed by the turn's text). `You` is the microphone and every other
 /// heading, a name included, is remote speech. A name is not kept: the file
 /// has no speaker table, so its lines come back unnamed.
-#[cfg(any(debug_assertions, test))]
+#[cfg(test)]
 pub(super) fn entries_from_markdown(markdown: &str) -> Vec<TranscriptEntry> {
     let mut entries: Vec<TranscriptEntry> = Vec::new();
     let mut in_turn = false;

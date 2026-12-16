@@ -394,6 +394,7 @@ impl Speakers {
     }
 
     /// The display label `id` goes by in this meeting (`"Alice"` or `"Speaker 1"`).
+    #[cfg(test)]
     pub fn display(&self, id: &SpeakerId) -> Option<&str> {
         self.find(id).map(Speaker::display_str)
     }
@@ -553,7 +554,7 @@ impl<'a> Label<'a> {
     /// The track a rendered label, such as a Markdown turn heading, was
     /// heard on: `You` is the microphone, and everything else, a name
     /// included, is remote speech.
-    #[cfg(any(debug_assertions, test))]
+    #[cfg(test)]
     pub fn heard_on(rendered: &str) -> MeetingSource {
         if rendered == Self::You.as_str() {
             MeetingSource::Microphone

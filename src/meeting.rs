@@ -61,7 +61,6 @@ mod finish;
 pub(crate) mod finished_events;
 #[cfg(target_os = "macos")]
 pub(crate) mod import;
-mod language;
 #[cfg(any(target_os = "windows", test))]
 mod loopback_route;
 mod markdown;
@@ -156,9 +155,13 @@ pub struct MeetingCalendar {
 pub enum RecordingUpdate {
     /// Capture started; `id` identifies the meeting folder and `title` is the one it shows.
     Started { id: String, title: String },
-    /// A provisional title from the transcript so far.
+    /// A provisional title from the transcript so far. Nothing sends it
+    /// since meeting summaries were removed; kept until the live-title UI goes.
+    #[allow(dead_code)]
     Retitled { title: String },
-    /// The live chapters so far (Labs).
+    /// The live chapters so far. Nothing sends it since live chapters were
+    /// removed; kept until the chapters UI goes.
+    #[allow(dead_code)]
     Chapters(Vec<Chapter>),
     /// The microphone's captured audio became digitally silent, or its
     /// audio returned.
