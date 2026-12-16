@@ -27,6 +27,28 @@ else
   app_name=Appa
   bundle_id=io.github.akashpandadev.appa
 fi
+# The requirement Appa checks its bundled Appa Microphone driver against
+# before installing it (src/audio/appa_microphone.rs), compiled in: the
+# requirement in app/driver-requirement.txt with the team this build signs
+# with, or for an unsigned release, which has no team, the driver's
+# identifier alone. A test build is local and checks nothing.
+driver_id=io.github.akashpandadev.appa.microphone.driver
+if [ -z "${APPA_DRIVER_REQUIREMENT:-}" ] && [ "${APPA_TEST_BUILD:-}" != 1 ]; then
+  if [ -n "$team_id" ]; then
+    printf '%s\n' "$team_id" | grep -Eq '^[A-Z0-9]{10}$' || {
+      echo "APPA_TEAM_ID must be a 10-character Apple team ID, not $team_id" >&2
+      exit 1
+    }
+    APPA_DRIVER_REQUIREMENT=$(sed "s/leaf\[subject\.OU\] = \"[A-Z0-9]*\"/leaf[subject.OU] = \"$team_id\"/" \
+      "$root/app/driver-requirement.txt" | tr -d '\n')
+    case "$APPA_DRIVER_REQUIREMENT" in
+      *"leaf[subject.OU] = \"$team_id\""*) ;;
+      *) echo "app/driver-requirement.txt does not pin a team (leaf[subject.OU])" >&2; exit 1 ;;
+    esac
+  else
+    APPA_DRIVER_REQUIREMENT="identifier \"$driver_id\""
+  fi
+fi
 # Every build carries the `capture` experiment (dormant until enabled), with
 # Scrawl's `scrawl-helper` beside `appa`, where the engine looks for it.
 # crates/capture/build.rs compiles the helper from crates/capture/helper into
@@ -58,7 +80,7 @@ if [ "${APPA_LOCAL_BUILD:-}" = 1 ]; then
 elif [ -z "${APPA_COMMIT:-}" ] && [ "${APPA_TEST_BUILD:-}" = 1 ]; then
   APPA_COMMIT=$(git -C "$root" rev-parse --short=7 HEAD 2>/dev/null || true)
 fi
-for name in APPA_LOCAL_BUILD APPA_TEST_BUILD APPA_COMMIT APPA_BUILD_CHANNEL; do
+for name in APPA_LOCAL_BUILD APPA_TEST_BUILD APPA_COMMIT APPA_BUILD_CHANNEL APPA_DRIVER_REQUIREMENT; do
   value=${!name:-}
   if [ -n "$value" ]; then
     case "$value" in
@@ -107,6 +129,11 @@ xcrun actool "$root/app/AppIcon.icon" \
 cp "$icon_output/AppIcon.icns" "$icon_output/Assets.car" "$bundle/Contents/Resources/"
 
 sign "$bundle/Contents/Library/AppaMicrophone.driver"
+# The app refuses to install a driver that fails the requirement it was built
+# with, so a build whose driver fails it must not ship.
+if [ -n "${APPA_DRIVER_REQUIREMENT:-}" ]; then
+  codesign --verify --deep --strict -R="$APPA_DRIVER_REQUIREMENT" "$bundle/Contents/Library/AppaMicrophone.driver" >&2
+fi
 # Appa runs it only to decode the capture's movie, which needs no
 # entitlement; anything it touches is attributed to Appa, its responsible
 # process.

@@ -545,12 +545,22 @@ impl LinearResampler {
 
 const INSTALLED_DRIVER_PATH: &str = "/Library/Audio/Plug-Ins/HAL/AppaMicrophone.driver";
 const EXPECTED_DRIVER_BUNDLE_ID: &str = "io.github.akashpandadev.appa.microphone.driver";
-/// A Developer ID application from the release signing team (`5NZ4Q7NXJ4`,
-/// upstream's; put your own team ID in the file before shipping signed builds) named
-/// `io.github.akashpandadev.appa.microphone.driver`, minus `notarized`, since notarization
-/// is the app's and a nested plug-in has no ticket of its own. The release build
-/// signs the driver with the same identity it signs `Appa.app` with.
-const DRIVER_REQUIREMENT: &str = include_str!("../../app/driver-requirement.txt");
+/// A Developer ID application from a signing team (the file names upstream's,
+/// `5NZ4Q7NXJ4`) named `io.github.akashpandadev.appa.microphone.driver`, minus
+/// `notarized`, since notarization is the app's and a nested plug-in has no
+/// ticket of its own. The release build signs the driver with the same
+/// identity it signs `Appa.app` with.
+const DRIVER_REQUIREMENT_FILE: &str = include_str!("../../app/driver-requirement.txt");
+
+/// The requirement this build checks the bundled driver against.
+/// `scripts/build-app.sh` compiles in `APPA_DRIVER_REQUIREMENT`: the file's
+/// requirement with the team it signs with, or, for an unsigned release
+/// (`APPA_RELEASE_UNSIGNED=1`, ad-hoc signed, so there is no team to pin), the
+/// driver identifier alone. Without it (`cargo build`, Nix), the file.
+const DRIVER_REQUIREMENT: &str = match option_env!("APPA_DRIVER_REQUIREMENT") {
+    Some(requirement) => requirement,
+    None => DRIVER_REQUIREMENT_FILE,
+};
 
 /// Fixed AppleScript for driver installation. Nothing from the machine is
 /// interpolated into the script: `osascript` receives the bundled `.driver`
@@ -1935,7 +1945,7 @@ mod tests {
     }
 
     #[test]
-    fn the_driver_requirement_pins_anomalys_team_and_the_driver_identifier() {
+    fn the_driver_requirement_file_pins_a_team_and_the_driver_identifier() {
         fn team_id(requirement: &str) -> Option<&str> {
             let marker = "leaf[subject.OU] = \"";
             let start = requirement.find(marker)? + marker.len();
@@ -1943,11 +1953,17 @@ mod tests {
             Some(&requirement[start..start + end])
         }
 
+        // scripts/build-app.sh swaps this team for the one it signs with.
+        assert!(
+            DRIVER_REQUIREMENT_FILE
+                .contains(&format!("identifier \"{EXPECTED_DRIVER_BUNDLE_ID}\"")),
+            "{DRIVER_REQUIREMENT_FILE}"
+        );
+        assert_eq!(team_id(DRIVER_REQUIREMENT_FILE), Some("5NZ4Q7NXJ4"));
         assert!(
             DRIVER_REQUIREMENT.contains(&format!("identifier \"{EXPECTED_DRIVER_BUNDLE_ID}\"")),
             "{DRIVER_REQUIREMENT}"
         );
-        assert_eq!(team_id(DRIVER_REQUIREMENT), Some("5NZ4Q7NXJ4"));
     }
 
     #[cfg(target_os = "macos")]

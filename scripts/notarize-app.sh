@@ -2,8 +2,7 @@
 set -eu
 
 # Notarize and staple a Developer ID signed app, then wrap it in a signed,
-# notarized, and stapled DMG with an Applications link, laid out by
-# packaging/macos/dmg (the background and Finder's .DS_Store).
+# notarized, and stapled DMG (scripts/package-dmg.sh).
 if [ "$#" -ne 3 ]; then
   echo "Usage: $0 <app path> <dmg path> <volume name>" >&2
   exit 1
@@ -25,13 +24,7 @@ appa_notarize "$work/app.zip"
 xcrun stapler staple "$bundle"
 xcrun stapler validate "$bundle"
 
-mkdir "$work/staging"
-/usr/bin/ditto "$bundle" "$work/staging/$(basename "$bundle")"
-ln -s /Applications "$work/staging/Applications"
-cp "$root/packaging/macos/dmg/background.tiff" "$work/staging/.background.tiff"
-cp "$root/packaging/macos/dmg/DS_Store" "$work/staging/.DS_Store"
-rm -f "$dmg"
-hdiutil create -quiet -fs APFS -format ULFO -volname "$volume" -srcfolder "$work/staging" "$dmg"
+"$root/scripts/package-dmg.sh" "$bundle" "$dmg" "$volume"
 codesign --force --timestamp --sign "$identity" "$dmg"
 appa_notarize "$dmg"
 xcrun stapler staple "$dmg"

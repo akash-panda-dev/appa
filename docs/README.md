@@ -25,6 +25,7 @@ Start with the document for your task.
 - [`perf.md`](perf.md): strobe benchmark harness and isolated desktop benchmark cases.
 - [`downloads.md`](downloads.md): `src/net` TLS, proxy resolution, resumable downloads, and every outbound network request.
 - [`test-builds.md`](test-builds.md): unsigned per-push `Appa Test` artifacts and isolated `appa-test` data root.
+- [`macos-release.md`](macos-release.md): the macOS DMG release workflow, its signing secrets, and unsigned builds.
 
 ## Releases
 
