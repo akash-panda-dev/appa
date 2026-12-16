@@ -1,0 +1,218 @@
+name: Release macOS
+
+# Builds Appa.app for Apple silicon on a GitHub macOS runner and wraps it in
+# appa-<version>-macos-arm64.dmg.
+#
+# - A pushed tag v<version> (the version in Cargo.toml) publishes the DMG to
+#   that tag's GitHub release, creating the release if it does not exist.
+# - Run by hand (Actions > Release macOS > Run workflow), it builds the DMG as a
+#   workflow artifact, and publishes it too when "publish" is checked.
+# - Every pull request builds an unsigned DMG as an artifact.
+#
+# Signing: with the Apple secrets below set, the app and DMG are signed with
+# your Developer ID, notarized, and stapled, so they open with no warning.
+# Without them (and on pull requests), the build is unsigned (ad-hoc signed):
+# it runs, but macOS asks you to approve it the first time
+# (docs/macos-release.md).
+#
+#   APPLE_TEAM_ID                       10-character Apple Developer team ID
+#   APPLE_SIGNING_CERTIFICATE           Developer ID Application .p12, base64
+#   APPLE_SIGNING_CERTIFICATE_PASSWORD  the .p12's password (may be unset)
+#   APPLE_NOTARY_KEY                    App Store Connect API key (.p8), PEM or base64
+#   APPLE_NOTARY_KEY_ID                 that key's ID
+#   APPLE_NOTARY_ISSUER_ID              its issuer ID
+#
+# The build job runs repository code and has read-only access; only the
+# publish job, which runs no repository code, can write the release.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the DMG to the GitHub release v<version> (Cargo.toml's version)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-macos-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build Appa.app and the DMG
+    runs-on: macos-26
+    timeout-minutes: 150
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      signed: ${{ steps.credentials.outputs.signed }}
+      digest: ${{ steps.upload.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: release-macos
+          cache-on-failure: true
+      - id: version
+        name: Read the version
+        run: |
+          rustc --version
+          version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
+          [ -n "$version" ] || { echo "::error::Cargo.toml has no version"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match Cargo.toml's version $version (expected v$version)."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install the build tools
+        # transcribe-cpp-sys builds ggml with CMake; the Metal shaders need
+        # Xcode's Metal toolchain.
+        run: |
+          command -v cmake > /dev/null || brew install cmake
+          cmake --version | head -1
+          xcrun --sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+      - id: credentials
+        name: Check for the Apple signing secrets
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          CERTIFICATE: ${{ secrets.APPLE_SIGNING_CERTIFICATE }}
+          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          missing=
+          [ -n "$TEAM_ID" ] || missing="$missing APPLE_TEAM_ID"
+          [ -n "$CERTIFICATE" ] || missing="$missing APPLE_SIGNING_CERTIFICATE"
+          [ -n "$NOTARY_KEY" ] || missing="$missing APPLE_NOTARY_KEY"
+          [ -n "$NOTARY_KEY_ID" ] || missing="$missing APPLE_NOTARY_KEY_ID"
+          [ -n "$NOTARY_ISSUER" ] || missing="$missing APPLE_NOTARY_ISSUER_ID"
+          if [ "$EVENT" = pull_request ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "Pull request: building an unsigned Appa.app." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -z "$missing" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Signing with team $TEAM_ID and notarizing." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Building an unsigned Appa.app: the repository lacks the secrets$missing."
+            echo "Unsigned build: the repository lacks the secrets$missing." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Import the certificate and notary key
+        if: steps.credentials.outputs.signed == 'true'
+        env:
+          APPA_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_SIGNING_CERTIFICATE: ${{ secrets.APPLE_SIGNING_CERTIFICATE }}
+          APPLE_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_SIGNING_CERTIFICATE_PASSWORD }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+        run: bash .github/release/macos-credentials.sh "$RUNNER_TEMP/credentials"
+      - name: Build, sign, notarize, and staple
+        if: steps.credentials.outputs.signed == 'true'
+        env:
+          APPA_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPA_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPA_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPA_VERSION: ${{ steps.version.outputs.version }}
+          APPA_BUILD_CHANNEL: stable
+        run: |
+          bundle=$(scripts/build-app.sh)
+          mkdir -p "$RUNNER_TEMP/dist"
+          scripts/notarize-app.sh "$bundle" "$RUNNER_TEMP/dist/appa-$APPA_VERSION-macos-arm64.dmg" Appa
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$bundle/Contents/Info.plist")
+          scripts/validate-app.sh "$bundle" Appa.app "$APPA_VERSION" "$build"
+          echo "$bundle" > "$RUNNER_TEMP/bundle-path"
+      - name: Build unsigned
+        if: steps.credentials.outputs.signed != 'true'
+        env:
+          APPA_RELEASE_UNSIGNED: "1"
+          APPA_VERSION: ${{ steps.version.outputs.version }}
+          APPA_BUILD_CHANNEL: stable
+        run: |
+          bundle=$(scripts/build-app.sh)
+          mkdir -p "$RUNNER_TEMP/dist"
+          scripts/package-dmg.sh "$bundle" "$RUNNER_TEMP/dist/appa-$APPA_VERSION-macos-arm64.dmg" Appa
+          [ "$(lipo -archs "$bundle/Contents/MacOS/appa")" = arm64 ]
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$bundle/Contents/Info.plist")" = io.github.akashpandadev.appa ]
+          echo "$bundle" > "$RUNNER_TEMP/bundle-path"
+      - name: Remove the credentials
+        if: always() && steps.credentials.outputs.signed == 'true'
+        run: |
+          security delete-keychain "$RUNNER_TEMP/credentials/signing.keychain-db" 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/credentials"
+      - name: Check the DMG and launch the app from it
+        env:
+          APPA_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dmg="$RUNNER_TEMP/dist/appa-$APPA_VERSION-macos-arm64.dmg"
+          mount=$(mktemp -d)
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "$mount" "$dmg"
+          trap 'hdiutil detach -quiet "$mount" || true' EXIT
+          [ -L "$mount/Applications" ]
+          codesign --verify --deep --strict --verbose=2 "$mount/Appa.app"
+          diff -qr "$(cat "$RUNNER_TEMP/bundle-path")" "$mount/Appa.app"
+          scripts/smoke-macos-app.sh "$mount/Appa.app"
+      - id: upload
+        uses: ./.github/release/upload
+        with:
+          name: appa-macos-arm64
+          path: ${{ runner.temp }}/dist
+
+  publish:
+    name: Publish to GitHub Releases
+    needs: build
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      APPA_VERSION: ${{ needs.build.outputs.version }}
+      SIGNED: ${{ needs.build.outputs.signed }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # Only the release helpers and notes: this job runs no build code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            /.github/release/
+            /docs/releases/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: ./.github/release/download
+        with:
+          pattern: appa-macos-arm64
+          digests: appa-macos-arm64=${{ needs.build.outputs.digest }}
+      - name: Upload the DMG
+        run: |
+          tag="v$APPA_VERSION"
+          dmg="$RUNNER_TEMP/in/appa-macos-arm64/appa-$APPA_VERSION-macos-arm64.dmg"
+          [ -f "$dmg" ]
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            notes="$RUNNER_TEMP/notes.md"
+            if [ -f "docs/releases/$APPA_VERSION.md" ]; then
+              cp "docs/releases/$APPA_VERSION.md" "$notes"
+            else
+              echo "Appa $APPA_VERSION for macOS (Apple silicon)." > "$notes"
+            fi
+            if [ "$SIGNED" != true ]; then
+              {
+                echo
+                echo "This macOS build is not signed with an Apple Developer ID. After dragging Appa to"
+                echo "Applications, open it once and allow it in System Settings > Privacy & Security >"
+                echo 'Open Anyway, or run `xattr -dr com.apple.quarantine /Applications/Appa.app`.'
+              } >> "$notes"
+            fi
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Appa $APPA_VERSION" --notes-file "$notes"
+          fi
+          gh release upload "$tag" "$dmg" --clobber
+          echo "Published $(basename "$dmg") to $(gh release view "$tag" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"

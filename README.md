@@ -58,10 +58,19 @@ Settings' picker offers more, among others:
 
 Add a GGUF model of your own with "Add model file…" in the picker.
 
+## Download
+
+The macOS (Apple silicon) app is on
+[GitHub Releases](https://github.com/akash-panda-dev/appa/releases) as
+`appa-<version>-macos-arm64.dmg`: open it and drag Appa to Applications. If
+macOS says the app can't be checked, see
+[`docs/macos-release.md`](docs/macos-release.md#unsigned-builds). Appa never
+checks for updates; download the next release to update.
+
 ## Build from source
 
-There are no published builds: build Appa from this repository. Appa never
-checks for updates; pull and rebuild to update.
+Build Appa from this repository on Linux and Windows, or on macOS to run your
+own changes. Pull and rebuild to update.
 
 You need Rust 1.100 or newer (`rustup update stable`). On Debian or Ubuntu,
 install the native build dependencies first:
