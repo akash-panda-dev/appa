@@ -9,10 +9,6 @@ pub(crate) enum Modal {
     Vocabulary,
     Calls,
     HistoryStats,
-    /// General's Agent setup, from the Control with an agent card.
-    AgentSetup,
-    #[cfg(hex_capture)]
-    RoutingRules,
 }
 
 /// The one anchored menu or popover that is open.
@@ -27,8 +23,6 @@ pub(crate) enum Menu {
     HistoryAgain,
     /// The language of Transcribe again's chosen model, for that run.
     HistoryAgainLanguage,
-    /// The OpenCode thinking variant.
-    Variant,
     /// The selected meeting's overflow menu.
     MeetingActions,
     /// The Recordings list's tag filter (Labs › Meeting tags).
@@ -40,7 +34,7 @@ pub(crate) enum Menu {
     /// The transformations a mode can add (the Modes pane).
     Transformations,
     /// How long annotations are kept (the Annotate pane).
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     CaptureRetention,
     /// A settings row's quiet select, by the row's key.
     Pick(&'static str),

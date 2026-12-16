@@ -1,4 +1,4 @@
-//! Keeps Hex's annotation folder from growing forever.
+//! Keeps Appa's annotation folder from growing forever.
 //!
 //! A bundle's prompt (summary, manifest, WebP or legacy PNG sheet, `frames/`) is small;
 //! its video, audio and full-size frames are nearly all of its size. After `mediaDays` the heavy
@@ -20,16 +20,12 @@ use crate::log::scrawl_log;
 
 /// Marks a bundle to keep forever.
 pub const PINNED: &str = ".pinned";
-/// Present on this Mac while a bundle's heavy media streams to another one.
-pub const MEDIA_SENDING: &str = ".media-sending";
 /// Written when the heavy media went to the Trash: when, and after how many days.
 pub const MEDIA_CLEANED: &str = ".media-cleaned";
 /// Where media waits, beside the bundles, while it moves to the Trash.
-const STAGING: &str = ".hex-annotation-staging";
+const STAGING: &str = ".appa-annotation-staging";
 
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
-/// A sync marker older than this belongs to a copy that died.
-const STALE_MARKER: Duration = Duration::from_secs(24 * 60 * 60);
 /// Made from the heavy media (`zoom` sheets and frame ranges), so it goes with it.
 const DERIVED_MEDIA: [&str; 1] = ["zoom"];
 
@@ -112,7 +108,7 @@ pub struct Shrunk {
 static BUSY: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 static RECORDING: AtomicUsize = AtomicUsize::new(0);
 
-/// Holds a bundle out of cleanup while Hex works on it.
+/// Holds a bundle out of cleanup while Appa works on it.
 pub struct Claim(PathBuf);
 
 /// Claims `dir` unless something else already has.
@@ -169,11 +165,6 @@ pub enum Action {
     TrashBundle(PathBuf),
 }
 
-fn modified_ago(path: &Path, now: SystemTime) -> Option<Duration> {
-    let modified = path.metadata().ok()?.modified().ok()?;
-    Some(now.duration_since(modified).unwrap_or_default())
-}
-
 #[cfg(unix)]
 fn changed_ago(path: &Path, now: SystemTime) -> Option<Duration> {
     use std::os::unix::fs::MetadataExt;
@@ -187,10 +178,6 @@ fn changed_ago(path: &Path, now: SystemTime) -> Option<Duration> {
     let changed =
         crate::win::shell::change_time(path).or_else(|| path.metadata().ok()?.modified().ok())?;
     Some(now.duration_since(changed).unwrap_or_default())
-}
-
-fn live_marker(dir: &Path, name: &str, now: SystemTime) -> bool {
-    modified_ago(&dir.join(name), now).is_some_and(|ago| ago < STALE_MARKER)
 }
 
 fn plan_packages(captures: &Path, policy: &Policy, now: SystemTime) -> Vec<Action> {
@@ -212,15 +199,10 @@ fn plan_packages(captures: &Path, policy: &Policy, now: SystemTime) -> Vec<Actio
     bundles.sort();
     let mut actions = Vec::new();
     for dir in bundles {
-        if dir.join(PINNED).exists()
-            || dir.join(crate::delivery::PENDING).exists()
-            || is_claimed(&dir)
-            || live_marker(&dir, crate::handoff::MEDIA_PENDING, now)
-            || live_marker(&dir, MEDIA_SENDING, now)
-        {
+        if dir.join(PINNED).exists() || is_claimed(&dir) {
             continue;
         }
-        // Neither the directory's age nor a partial/future manifest gives Hex ownership.
+        // Neither the directory's age nor a partial/future manifest gives Appa ownership.
         let Ok(manifest) = crate::bundle::read_manifest(&dir) else {
             continue;
         };
@@ -236,7 +218,7 @@ fn plan_packages(captures: &Path, policy: &Policy, now: SystemTime) -> Vec<Actio
             continue;
         }
         if due(policy.media_days) {
-            let items: Vec<PathBuf> = crate::handoff::HEAVY_MEDIA
+            let items: Vec<PathBuf> = crate::bundle::HEAVY_MEDIA
                 .iter()
                 .chain(&DERIVED_MEDIA)
                 .chain(std::iter::once(&crate::recover::PARTIAL_AUDIO))
@@ -358,7 +340,7 @@ fn stage_and_trash(
         "afterDays": days,
         "trashed": moved,
     });
-    crate::routing::undo::write_private(
+    crate::bundle::write_private(
         &bundle.join(MEDIA_CLEANED),
         &serde_json::to_vec_pretty(&note)?,
     )?;
@@ -387,7 +369,7 @@ fn restore_staged(staging: &Path, bundle: &Path) -> usize {
     restored
 }
 
-fn recover_staging(captures: &Path, trasher: Trasher, now: SystemTime) -> usize {
+fn recover_staging(captures: &Path, trasher: Trasher) -> usize {
     let root = captures.join(STAGING);
     if !std::fs::symlink_metadata(&root).is_ok_and(|m| m.is_dir()) {
         return 0;
@@ -413,11 +395,6 @@ fn recover_staging(captures: &Path, trasher: Trasher, now: SystemTime) -> usize 
             let Some(_claim) = claim(&bundle) else {
                 continue;
             };
-            if live_marker(&bundle, crate::handoff::MEDIA_PENDING, now)
-                || live_marker(&bundle, MEDIA_SENDING, now)
-            {
-                continue;
-            }
             let count = restore_staged(&staging, &bundle);
             if count > 0 {
                 let _ = std::fs::remove_file(bundle.join(MEDIA_CLEANED));
@@ -447,12 +424,7 @@ pub fn apply(actions: &[Action], policy: &Policy, trasher: Trasher) -> Report {
         let Some(_claim) = claim(bundle) else {
             continue;
         };
-        let now = SystemTime::now();
-        if live_marker(bundle, crate::handoff::MEDIA_PENDING, now)
-            || live_marker(bundle, MEDIA_SENDING, now)
-            || bundle.join(PINNED).exists()
-            || bundle.join(crate::delivery::PENDING).exists()
-        {
+        if bundle.join(PINNED).exists() {
             continue;
         }
         let result = match action {
@@ -478,11 +450,11 @@ pub fn apply(actions: &[Action], policy: &Policy, trasher: Trasher) -> Report {
     report
 }
 
-/// Hex never consumes the legacy staging area, loose files, or `.scrawl`
+/// Appa never consumes the legacy staging area, loose files, or `.scrawl`
 /// bundles in a shared root. A full, supported manifest is required.
 pub fn clean_annotations(root: &Path, policy: &Policy, trash: Trasher) -> Report {
     let now = SystemTime::now();
-    recover_staging(root, trash, now);
+    recover_staging(root, trash);
     apply(&plan_packages(root, policy, now), policy, trash)
 }
 
@@ -497,7 +469,7 @@ pub fn missing_media_reason(dir: &Path) -> Option<String> {
     Some(if days > 0 {
         format!(
             "The bundle's video was cleaned up after {days} days and is in the Trash \
-             (Hex Settings › Annotate sets how long video is kept)"
+             (Appa Settings › Annotate sets how long video is kept)"
         )
     } else {
         "The bundle's video was cleaned up and is in the Trash".to_owned()
@@ -555,21 +527,16 @@ mod tests {
         dir
     }
 
-    fn marker(dir: &Path, name: &str, at: SystemTime) {
-        let file = std::fs::File::create(dir.join(name)).unwrap();
-        file.set_modified(at).unwrap();
-    }
-
     #[test]
-    fn hex_annotation_retention_never_claims_a_legacy_partial_or_future_package() {
-        let tmp = TempDir::new("hex-owners");
+    fn appa_annotation_retention_never_claims_a_legacy_partial_or_future_package() {
+        let tmp = TempDir::new("appa-owners");
         let b: crate::model::ScrawlBundle = serde_json::from_slice(include_bytes!(
             "../../../tests/fixtures/annotations/marked-v1.json"
         ))
         .unwrap();
-        let new = tmp.0.join("own.hexannotation");
-        let future = tmp.0.join("future.hexannotation");
-        let partial = tmp.0.join("partial.hexannotation");
+        let new = tmp.0.join("own.appaannotation");
+        let future = tmp.0.join("future.appaannotation");
+        let partial = tmp.0.join("partial.appaannotation");
         let old = tmp.0.join("old.scrawl");
         for dir in [&new, &future, &partial, &old] {
             std::fs::create_dir(dir).unwrap();
@@ -623,20 +590,6 @@ mod tests {
         let tmp = TempDir::new("guards");
         let pinned = bundle(&tmp.0, "pinned", 40.0);
         std::fs::write(pinned.join(PINNED), "").unwrap();
-        let pending = bundle(&tmp.0, "pending", 40.0);
-        marker(
-            &pending,
-            crate::handoff::MEDIA_PENDING,
-            later() - Duration::from_secs(3600),
-        );
-        let sending = bundle(&tmp.0, "sending", 40.0);
-        marker(&sending, MEDIA_SENDING, later() - Duration::from_secs(3600));
-        let undelivered = bundle(&tmp.0, "undelivered", 40.0);
-        marker(
-            &undelivered,
-            crate::delivery::PENDING,
-            later() - Duration::from_secs(40 * 24 * 3600),
-        );
         let busy = bundle(&tmp.0, "busy", 40.0);
         let held = claim(&busy).unwrap();
         assert!(claim(&busy).is_none(), "one claim at a time");

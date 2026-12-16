@@ -2,7 +2,7 @@
 //! language switching follows the input source (Labs › Switch model with app).
 //!
 //! Matching is by application on macOS and Windows alike: a mode's website
-//! rules are ignored. Hex's own window, and a moment with no application in
+//! rules are ignored. Appa's own window, and a moment with no application in
 //! front at all, name no mode, so they change nothing.
 //!
 //! No models or workers live here: this only admits the latest mode choice
@@ -30,20 +30,20 @@ fn retry_backoff(failures: u32) -> Duration {
         .min(RETRY_MAX)
 }
 
-/// What a foreground read found. Hex's own window and a moment with no
+/// What a foreground read found. Appa's own window and a moment with no
 /// frontmost application name no mode, so the switcher keeps what it last
 /// matched and neither schedules nor cancels a switch.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Observation<'a> {
-    /// An application other than Hex is in front: its own name, and on
+    /// An application other than Appa is in front: its own name, and on
     /// macOS the name Finder shows for its bundle when that differs.
     App(&'a str, Option<&'a str>),
-    /// Hex's own window is in front, or the system named no application.
+    /// Appa's own window is in front, or the system named no application.
     Ignored,
 }
 
 impl<'a> Observation<'a> {
-    /// A frontmost read: `None` is Hex's own window or no application at all.
+    /// A frontmost read: `None` is Appa's own window or no application at all.
     pub(crate) fn frontmost(application: Option<&'a str>, bundle_name: Option<&'a str>) -> Self {
         application.map_or(Self::Ignored, |application| {
             Self::App(application, bundle_name)
@@ -104,7 +104,7 @@ impl Switcher {
         }
     }
 
-    /// Feeds one foreground read. An ignored read is Hex's own window or no
+    /// Feeds one foreground read. An ignored read is Appa's own window or no
     /// application at all: it keeps the last match and its pending switch
     /// exactly as they were. Returns true on a real change, so the owner can
     /// cancel obsolete work.
@@ -264,7 +264,7 @@ pub(crate) fn mode_choice(
 }
 
 /// The choice of the mode in front at launch, recorded so launching never
-/// switches the model. Hex's own window names no mode.
+/// switches the model. Appa's own window names no mode.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub(crate) fn startup_choice(settings: &AppSettings) -> Option<KeyboardModelChoice> {
     #[cfg(target_os = "macos")]
@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(
             switcher.take_due(
                 now + Duration::from_secs(1),
-                &selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en")
+                &selection(TranscriptionModelId::CohereTranscribe2, "en")
             ),
             None
         );
@@ -316,7 +316,7 @@ mod tests {
         assert_eq!(
             switcher.take_due(
                 now + Duration::from_secs(2),
-                &selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en")
+                &selection(TranscriptionModelId::CohereTranscribe2, "en")
             ),
             None
         );
@@ -328,7 +328,7 @@ mod tests {
         let mut switcher = Switcher::new(true, None);
         assert!(switcher.choice_changed(Some(spanish()), now));
         assert!(!switcher.choice_changed(Some(spanish()), now + Duration::from_millis(100)));
-        let current = selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+        let current = selection(TranscriptionModelId::CohereTranscribe2, "en");
         assert_eq!(
             switcher.take_due(now + Duration::from_millis(299), &current),
             None
@@ -347,7 +347,7 @@ mod tests {
     fn no_mode_or_no_choice_never_switches() {
         let now = Instant::now();
         let mut switcher = Switcher::new(true, Some(spanish()));
-        let current = selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+        let current = selection(TranscriptionModelId::CohereTranscribe2, "en");
         assert!(switcher.choice_changed(None, now));
         assert_eq!(
             switcher.take_due(now + Duration::from_secs(1), &current),
@@ -381,7 +381,7 @@ mod tests {
     fn a_manual_choice_cancels_the_pending_switch_until_another_mode_change() {
         let now = Instant::now();
         let mut switcher = Switcher::new(true, None);
-        let current = selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+        let current = selection(TranscriptionModelId::CohereTranscribe2, "en");
         switcher.choice_changed(Some(spanish()), now);
         switcher.manual_choice();
         assert_eq!(
@@ -401,7 +401,7 @@ mod tests {
         let now = Instant::now();
         let french = choice(TranscriptionModelId::WhisperLargeV3Turbo, "fr");
         let mut switcher = Switcher::new(true, None);
-        let current = selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+        let current = selection(TranscriptionModelId::CohereTranscribe2, "en");
         switcher.choice_changed(Some(french.clone()), now);
         switcher.choice_changed(Some(spanish()), now + Duration::from_millis(100));
         assert_eq!(
@@ -424,7 +424,7 @@ mod tests {
     fn turning_off_the_feature_cancels_a_debounced_switch_and_forgets_the_mode() {
         let now = Instant::now();
         let mut switcher = Switcher::new(true, None);
-        let current = selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+        let current = selection(TranscriptionModelId::CohereTranscribe2, "en");
         switcher.choice_changed(Some(spanish()), now);
         assert!(switcher.configure(false));
         assert_eq!(
@@ -475,7 +475,7 @@ mod tests {
         };
         let now = Instant::now();
         let mut switcher = Switcher::new(true, None);
-        let current = selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+        let current = selection(TranscriptionModelId::CohereTranscribe2, "en");
         assert!(!switcher.observe(Observation::frontmost(Some("Rex"), None), mode, now));
         assert!(switcher.observe(
             Observation::frontmost(Some("Rex"), Some("Rex Beta")),
@@ -486,17 +486,17 @@ mod tests {
     }
 
     #[test]
-    fn hexs_own_window_keeps_the_last_apps_choice_and_its_pending_switch() {
+    fn appas_own_window_keeps_the_last_apps_choice_and_its_pending_switch() {
         let now = Instant::now();
         let mut switcher = Switcher::new(true, None);
-        let current = selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+        let current = selection(TranscriptionModelId::CohereTranscribe2, "en");
         assert!(observe(&mut switcher, Observation::App("Notes", None), now));
         assert_eq!(switcher.take_due(now + DEBOUNCE, &current), Some(spanish()));
-        // Hex's own window names no mode: the Notes choice stays, nothing
+        // Appa's own window names no mode: the Notes choice stays, nothing
         // new is due, and the mode is never even looked up.
         assert!(!switcher.observe(
             Observation::Ignored,
-            |_, _| panic!("Hex's own window must not name a mode"),
+            |_, _| panic!("Appa's own window must not name a mode"),
             now + Duration::from_secs(1),
         ));
         assert_eq!(
@@ -516,10 +516,10 @@ mod tests {
     }
 
     #[test]
-    fn hex_in_front_during_the_debounce_does_not_cancel_the_switch() {
+    fn appa_in_front_during_the_debounce_does_not_cancel_the_switch() {
         let now = Instant::now();
         let mut switcher = Switcher::new(true, None);
-        let current = selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+        let current = selection(TranscriptionModelId::CohereTranscribe2, "en");
         assert!(observe(&mut switcher, Observation::App("Notes", None), now));
         assert!(!observe(
             &mut switcher,
@@ -533,7 +533,7 @@ mod tests {
     fn no_application_in_front_keeps_the_last_apps_choice() {
         let now = Instant::now();
         let mut switcher = Switcher::new(true, Some(spanish()));
-        let current = selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+        let current = selection(TranscriptionModelId::CohereTranscribe2, "en");
         assert_eq!(Observation::frontmost(None, None), Observation::Ignored);
         assert!(!observe(
             &mut switcher,
@@ -565,7 +565,7 @@ mod tests {
     fn a_failed_switch_retries_with_bounded_backoff_until_committed_or_overridden() {
         let now = Instant::now();
         let mut switcher = Switcher::new(true, None);
-        let current = selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+        let current = selection(TranscriptionModelId::CohereTranscribe2, "en");
         assert!(observe(&mut switcher, Observation::App("Notes", None), now));
         assert_eq!(switcher.take_due(now + DEBOUNCE, &current), Some(spanish()));
         // While applying, another tick does not start a duplicate switch.
@@ -620,7 +620,7 @@ mod tests {
     fn manual_choice_or_matching_selection_cancels_a_pending_retry() {
         let now = Instant::now();
         let mut switcher = Switcher::new(true, None);
-        let current = selection(TranscriptionModelId::ParakeetUnifiedEnglish, "en");
+        let current = selection(TranscriptionModelId::CohereTranscribe2, "en");
         assert!(observe(&mut switcher, Observation::App("Notes", None), now));
         assert_eq!(switcher.take_due(now + DEBOUNCE, &current), Some(spanish()));
         switcher.fail(now + DEBOUNCE);

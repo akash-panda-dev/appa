@@ -9,7 +9,7 @@ cargo run --release --locked --manifest-path perf/screenshot-png/Cargo.toml
 It generates a 2560 × 1440 opaque RGBA UI-like fixture (panels and text-shaped
 marks), includes Retina pHYs metadata, warms each setting once, then interleaves
 nine samples. It never captures the screen or reads user images. This small
-workspace builds only the encoder, not Hex's native transcription dependencies.
+workspace builds only the encoder, not Appa's native transcription dependencies.
 
 Measured on Apple Silicon, optimized build, png 0.18.1:
 
@@ -28,7 +28,7 @@ These are encoder timings, not end-to-end screenshot timings.
 
 ## End-to-end timing fields
 
-`hex::screenshots` emits `open_ms`, `fast_path`, and `placed` once the picker is
+`appa::screenshots` emits `open_ms`, `fast_path`, and `placed` once the picker is
 staged on the main thread. It includes permission work and the main-thread
 queue, ending after unified display placement/show is requested, not GPU
 presentation. Classic retains its hidden-pose/fade poll; `placed` distinguishes

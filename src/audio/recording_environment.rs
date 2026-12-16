@@ -27,7 +27,7 @@ mod ducking;
 /// Mute's control: macOS's virtual main volume, which it keeps balanced.
 const VIRTUAL_MAIN_VOLUME: [u8; 4] = *b"vmvc";
 
-/// A media player Hex may pause while recording and resume afterwards.
+/// A media player Appa may pause while recording and resume afterwards.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 enum MediaPlayer {
     Music,
@@ -145,7 +145,7 @@ pub fn wait_until_restored(deadline: Duration) -> bool {
             return true;
         }
         if started.elapsed() >= deadline {
-            tracing::warn!("Hex quit before restoring output or media after recording");
+            tracing::warn!("Appa quit before restoring output or media after recording");
             return false;
         }
         thread::sleep(Duration::from_millis(10));
@@ -230,7 +230,7 @@ impl RecordingEnvironmentController {
     /// A capture session: applies `audio` ("While dictating") until the
     /// session ends. It is not a dictation, so it neither prevents sleep
     /// nor holds back meeting transcription.
-    #[cfg(any(target_os = "macos", hex_capture, test))]
+    #[cfg(any(target_os = "macos", appa_capture, test))]
     pub fn begin_capture(&self, audio: RecordingAudioBehavior) -> RecordingEnvironmentSession {
         self.begin_as(Hold::capture(audio), None)
     }

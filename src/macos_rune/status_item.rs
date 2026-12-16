@@ -57,7 +57,7 @@ pub enum StatusItemAction {
     /// leaves or returns.
     ToggleMeetingMicrophoneMute,
     CopyLastMeetingTranscript,
-    /// Pause Hex, or Resume Hex while shortcuts are suspended (Labs › Pause
+    /// Pause Appa, or Resume Appa while shortcuts are suspended (Labs › Pause
     /// from menu bar).
     TogglePause,
     /// Start or stop an annotation (Annotate on and Scrawl.app not owning it).
@@ -66,8 +66,6 @@ pub enum StatusItemAction {
     CopyChapter(usize),
     /// The recording row: the Meetings pane.
     OpenMeetings,
-    /// The update item: check, download, or restart into an update.
-    Update,
     Quit,
 }
 
@@ -150,7 +148,7 @@ objc2::define_class!(
         /// corner, at once (it's safe from any thread).
         #[unsafe(method(restoreCapture:))]
         fn restore_capture(&self, _sender: &AnyObject) {
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             crate::screenshots::restore_last();
         }
 
@@ -164,7 +162,6 @@ objc2::define_class!(
             refresh_restore_capture();
             refresh_upcoming();
             update_pause();
-            update_software(&crate::macos_rune::update_status());
             refresh_annotate();
             dictate::refresh();
         }
@@ -183,8 +180,7 @@ objc2::define_class!(
 
         /// Restore Last Capture is dimmed while no closed card can come
         /// back, Copy Last Dictation Audio while no kept recording can be
-        /// copied, Restart to update while a meeting records (the updater
-        /// would refuse it), and an upcoming meeting without a call link is
+        /// copied, and an upcoming meeting without a call link is
         /// informational; every other item stays enabled.
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
@@ -194,10 +190,6 @@ objc2::define_class!(
                 Some(action) if action == sel!(copyLastDictationAudio:) => {
                     copy_last_dictation_audio_enabled()
                 }
-                Some(action) if action == sel!(checkForUpdates:) => update_enabled(
-                    crate::meeting::recording(),
-                    &crate::macos_rune::update_status(),
-                ),
                 Some(action) if action == sel!(openCalendarMeeting:) => {
                     let Ok(index) = usize::try_from(item.tag()) else {
                         return false.into();
@@ -258,7 +250,7 @@ objc2::define_class!(
             let _ = self.ivars().actions.try_send(StatusItemAction::StopMeeting);
         }
 
-        /// Labs › Mute the microphone while recording: Hex's microphone leaves
+        /// Labs › Mute the microphone while recording: Appa's microphone leaves
         /// the recording while the call's audio keeps it.
         #[unsafe(method(muteMeeting:))]
         fn mute_meeting(&self, _sender: &AnyObject) {
@@ -300,14 +292,6 @@ objc2::define_class!(
             let _ = self.ivars().actions.try_send(StatusItemAction::OpenMeetings);
         }
 
-        #[unsafe(method(checkForUpdates:))]
-        fn check_for_updates(&self, _sender: &AnyObject) {
-            let _ = self
-                .ivars()
-                .actions
-                .try_send(StatusItemAction::Update);
-        }
-
         #[unsafe(method(quit:))]
         fn quit(&self, _sender: &AnyObject) {
             let _ = self.ivars().actions.try_send(StatusItemAction::Quit);
@@ -344,7 +328,7 @@ enum Row {
     /// Labs › Dictate from menu bar: hidden until the menu opens with it on.
     Dictate,
     /// Labs › Pause from menu bar: hidden until the menu opens with it on.
-    PauseHex,
+    PauseAppa,
     /// Annotate (or Stop Annotating while recording), shown while Annotate is
     /// on and Scrawl.app is not owning it.
     Annotate,
@@ -364,14 +348,13 @@ enum Row {
     Vocabulary,
     Separator,
     Settings,
-    Update,
     Quit,
 }
 
 /// How many upcoming meetings the menu lists at most.
 const UPCOMING_ROWS: usize = crate::calendar_menu::MAX_ROWS;
 
-const ROWS: [Row; 28] = [
+const ROWS: [Row; 27] = [
     Row::UpcomingHeader,
     Row::UpcomingSlot,
     Row::UpcomingSlot,
@@ -387,7 +370,7 @@ const ROWS: [Row; 28] = [
     Row::RecordMeeting,
     Row::MeetingSeparator,
     Row::Dictate,
-    Row::PauseHex,
+    Row::PauseAppa,
     Row::Annotate,
     Row::PasteLast,
     Row::CopyLastDictationAudio,
@@ -398,7 +381,6 @@ const ROWS: [Row; 28] = [
     Row::Vocabulary,
     Row::Separator,
     Row::Settings,
-    Row::Update,
     Row::Quit,
 ];
 
@@ -418,11 +400,11 @@ impl Row {
             Row::CopySection => label("Copy Section", tr("Copy section")),
             Row::RecordMeeting => label("Record Meeting", tr("Record meeting")),
             Row::Dictate => dictate::title(false),
-            Row::PauseHex => pause_title(false),
+            Row::PauseAppa => pause_title(false),
             Row::Annotate => annotate_title(false),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Row::PasteLast => label("Paste Last", tr("Paste last")),
-            #[cfg(not(hex_capture))]
+            #[cfg(not(appa_capture))]
             Row::PasteLast => label("Paste Last Dictation", tr("Paste last dictation")),
             Row::CopyLastDictationAudio => {
                 label("Copy Last Dictation Audio", tr("Copy last dictation audio"))
@@ -438,7 +420,6 @@ impl Row {
             Row::SpeechModel => label("Speech Model", tr("Speech model")),
             Row::Vocabulary => label("Vocabulary", tr("Vocabulary")),
             Row::Settings => label("Settings…", tr("Settings")),
-            Row::Update => update_title(&crate::desktop::host::DesktopUpdateStatus::Checking),
             Row::Quit => tr_fill("Quit {}", crate::app_paths::app_name()),
         })
     }
@@ -451,9 +432,8 @@ impl Row {
                 | Row::MeetingStatus
                 | Row::MuteMeeting
                 | Row::Dictate
-                | Row::PauseHex
+                | Row::PauseAppa
                 | Row::Annotate
-                | Row::Update
         )
     }
 
@@ -465,14 +445,13 @@ impl Row {
             Row::MuteMeeting => sel!(muteMeeting:),
             Row::RecordMeeting => sel!(startMeeting:),
             Row::Dictate => sel!(toggleDictation:),
-            Row::PauseHex => sel!(togglePause:),
+            Row::PauseAppa => sel!(togglePause:),
             Row::Annotate => sel!(toggleAnnotate:),
             Row::PasteLast => sel!(pasteLast:),
             Row::CopyLastDictationAudio => sel!(copyLastDictationAudio:),
             Row::CopyLastMeetingTranscript => sel!(copyLastMeetingTranscript:),
             Row::RestoreCapture => sel!(restoreCapture:),
             Row::Settings => sel!(openSettings:),
-            Row::Update => sel!(checkForUpdates:),
             Row::Quit => sel!(quit:),
             Row::UpcomingHeader
             | Row::UpcomingEmpty
@@ -511,7 +490,7 @@ impl Row {
                 | Row::RecordMeeting
                 | Row::MeetingSeparator
                 | Row::Dictate
-                | Row::PauseHex
+                | Row::PauseAppa
                 | Row::Annotate
                 | Row::CopyLastDictationAudio
                 | Row::CopyRecentDictation
@@ -585,13 +564,6 @@ fn manage_models() -> String {
     label("Manage Models…", tr("Manage models"))
 }
 
-fn managed_updates() -> String {
-    label(
-        crate::updater::MANAGED_LABEL,
-        tr("Updates managed by your organization"),
-    )
-}
-
 struct StatusItemController {
     item: Retained<NSStatusItem>,
     idle_symbol: Retained<NSImage>,
@@ -633,8 +605,6 @@ struct StatusItemController {
     /// (Labs › Vocabulary menu).
     vocabulary: Retained<NSMenuItem>,
     vocabulary_menu: Retained<NSMenu>,
-    update: Option<Retained<NSMenuItem>>,
-    update_title: RefCell<String>,
     _menu: Retained<NSMenu>,
     target: Retained<StatusItemTarget>,
     model_items: Vec<(TranscriptionModelId, Retained<NSMenuItem>)>,
@@ -665,7 +635,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
         MainThreadMarker::new().ok_or_else(|| eyre!("status item requires the main thread"))?;
     let (actions, receiver) = sync_channel(8);
     let target = StatusItemTarget::new(actions, mtm);
-    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Hex"));
+    let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Appa"));
     let meeting_sections_menu =
         NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str("Copy Section"));
     let recent_menu = NSMenu::initWithTitle(
@@ -717,18 +687,11 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
         (manage, Box::new(manage_models)),
     ];
 
-    let update_managed = crate::updater::managed_by_policy();
     let mut rows = Vec::with_capacity(ROWS.len());
     let mut upcoming_slots = Vec::with_capacity(UPCOMING_ROWS);
     for row in ROWS {
         let item = match (row, row.title()) {
             (_, None) => NSMenuItem::separatorItem(mtm),
-            // An item without an action is shown disabled.
-            (Row::Update, Some(_)) if update_managed => {
-                let item = plain_item(&managed_updates(), mtm);
-                fixed.push((item.clone(), Box::new(managed_updates)));
-                item
-            }
             (row, Some(title)) => match row.action() {
                 Some(action) => action_item(&target, &title, action, mtm),
                 None => {
@@ -776,8 +739,8 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
     let button = item
         .button(mtm)
         .ok_or_else(|| eyre!("status item button is unavailable"))?;
-    let symbol = status_bar_icon(IDLE_ICON_PNG, "Hex")?;
-    let recording_symbol = status_bar_icon(RECORDING_ICON_PNG, "Hex is recording a meeting")?;
+    let symbol = status_bar_icon(IDLE_ICON_PNG, "Appa")?;
+    let recording_symbol = status_bar_icon(RECORDING_ICON_PNG, "Appa is recording a meeting")?;
     button.setImage(Some(&symbol));
     button.setImagePosition(NSCellImagePosition::ImageLeading);
     // SAFETY: the target answers `menuNeedsUpdate:` and outlives the menu's
@@ -812,7 +775,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
             paste_last: row(Row::PasteLast),
             paste_last_key: RefCell::new(None),
             copy_last_dictation_audio: row(Row::CopyLastDictationAudio),
-            pause: row(Row::PauseHex),
+            pause: row(Row::PauseAppa),
             pause_state: RefCell::new((None, pause_title(false))),
             recent: row(Row::CopyRecentDictation),
             recent_menu,
@@ -826,8 +789,6 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
             restore_capture: row(Row::RestoreCapture),
             vocabulary: row(Row::Vocabulary),
             vocabulary_menu: vocabulary,
-            update: (!update_managed).then(|| row(Row::Update)),
-            update_title: RefCell::new(Row::Update.title().unwrap_or_default()),
             _menu: menu,
             target,
             model_items,
@@ -844,7 +805,7 @@ pub fn install() -> Result<Receiver<StatusItemAction>> {
 fn status_bar_icon(png: &[u8], accessibility_description: &str) -> Result<Retained<NSImage>> {
     let data = NSData::with_bytes(png);
     let image = NSImage::initWithData(NSImage::alloc(), &data)
-        .ok_or_else(|| eyre!("could not decode Hex status item icon"))?;
+        .ok_or_else(|| eyre!("could not decode Appa status item icon"))?;
     image.setSize(NSSize::new(STATUS_ICON_POINTS, STATUS_ICON_POINTS));
     image.setTemplate(true);
     image.setAccessibilityDescription(Some(&NSString::from_str(accessibility_description)));
@@ -999,7 +960,7 @@ fn meeting_menu(state: &crate::meeting::watcher::MeetingMenuState, enabled: bool
             let mut status = format!("{} · {} · {elapsed}", tr("Recording"), menu_title(title));
             // Labs › Mute the microphone while recording says so in place of
             // the silence warning, which the microphone's own track no longer
-            // shows while Hex leaves it out.
+            // shows while Appa leaves it out.
             let muted = crate::meeting::microphone_muted();
             if muted {
                 status.push_str(" · ");
@@ -1060,13 +1021,13 @@ fn mute_title() -> String {
     }
 }
 
-/// Labs › Pause from menu bar's row: Pause Hex while shortcuts run, Resume
-/// Hex while they are paused or a resume waits for a neutral keyboard.
+/// Labs › Pause from menu bar's row: Pause Appa while shortcuts run, Resume
+/// Appa while they are paused or a resume waits for a neutral keyboard.
 fn pause_title(suspended: bool) -> String {
     if suspended {
-        tr("Resume Hex").into()
+        tr("Resume Appa").into()
     } else {
-        tr("Pause Hex").into()
+        tr("Pause Appa").into()
     }
 }
 
@@ -1086,10 +1047,10 @@ struct AnnotateMenu {
 }
 
 fn annotate_menu(settings: &AppSettings, scrawl_running: bool, recording: bool) -> AnnotateMenu {
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     let shown = !crate::policy::Policy::current().locks(crate::policy::Lock::Annotate)
         && (recording || (settings.capture.enabled && !scrawl_running));
-    #[cfg(not(hex_capture))]
+    #[cfg(not(appa_capture))]
     let shown = {
         let _ = (settings, scrawl_running, recording);
         false
@@ -1275,10 +1236,10 @@ fn hide_upcoming(controller: &StatusItemController) {
     controller.upcoming_meetings.borrow_mut().clear();
 }
 
-/// Shows Pause Hex while Labs › Pause from menu bar is on, reads Resume Hex
+/// Shows Pause Appa while Labs › Pause from menu bar is on, reads Resume Appa
 /// while shortcuts are suspended, and resumes at once if the lab turned off
 /// under a pause. The title follows the pause state itself, so it reads
-/// Resume Hex while a resume waits for a neutral keyboard too.
+/// Resume Appa while a resume waits for a neutral keyboard too.
 pub fn update_pause() {
     let on = crate::labs::pause_menu();
     if !on && crate::shortcut_pause::suspended() {
@@ -1302,25 +1263,14 @@ pub fn update_pause() {
     });
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 fn restore_capture_enabled() -> bool {
     crate::screenshots::can_restore()
 }
 
-#[cfg(not(hex_capture))]
+#[cfg(not(appa_capture))]
 fn restore_capture_enabled() -> bool {
     false
-}
-
-fn update_title(status: &crate::desktop::host::DesktopUpdateStatus) -> String {
-    crate::updater::menu_title(status)
-}
-
-/// While a meeting records, the updater refuses Restart to update, so the
-/// item that would ask for it is dimmed instead. Every other update row
-/// (Check for updates, Download update, a channel switch) stays usable.
-fn update_enabled(recording: bool, status: &crate::desktop::host::DesktopUpdateStatus) -> bool {
-    crate::updater::offer_hold(status, recording).is_none()
 }
 
 fn apply_key_equivalent(item: &NSMenuItem, key: Option<&KeyEquivalent>) {
@@ -1334,12 +1284,12 @@ fn apply_key_equivalent(item: &NSMenuItem, key: Option<&KeyEquivalent>) {
 /// Shows Annotate (or Stop Annotating while recording) with its shortcut
 /// while Annotate is on and Scrawl.app is not owning it.
 pub fn update_annotate(settings: &AppSettings) {
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     let (scrawl_running, recording) = (
         crate::capture_host::scrawl_running(),
         crate::capture_host::snapshot().recording.is_some(),
     );
-    #[cfg(not(hex_capture))]
+    #[cfg(not(appa_capture))]
     let (scrawl_running, recording) = (false, false);
     let menu = annotate_menu(settings, scrawl_running, recording);
     STATUS_ITEM.with(|c| {
@@ -1378,24 +1328,6 @@ pub fn update_paste_last(settings: &AppSettings) {
         if *c.paste_last_key.borrow() != key {
             apply_key_equivalent(&c.paste_last, key.as_ref());
             c.paste_last_key.replace(key);
-        }
-    });
-}
-
-/// Retitles the update item after the updater's status, so an update ready
-/// or available stays reachable from the menu bar.
-pub fn update_software(status: &crate::desktop::host::DesktopUpdateStatus) {
-    let title = update_title(status);
-    STATUS_ITEM.with(|controller| {
-        let controller = controller.borrow();
-        let Some(controller) = controller.as_ref() else {
-            return;
-        };
-        if let Some(item) = &controller.update
-            && *controller.update_title.borrow() != title
-        {
-            item.setTitle(&NSString::from_str(&title));
-            controller.update_title.replace(title);
         }
     });
 }
@@ -1601,7 +1533,7 @@ mod tests {
                 "Record Meeting".into(),
                 "—".into(),
                 "Start Dictation".into(),
-                "Pause Hex".into(),
+                "Pause Appa".into(),
                 "Annotate".into(),
                 "Paste Last".into(),
                 "Copy Last Dictation Audio".into(),
@@ -1612,7 +1544,6 @@ mod tests {
                 "Vocabulary".into(),
                 "—".into(),
                 "Settings…".into(),
-                "Check for Updates…".into(),
                 format!("Quit {}", crate::app_paths::app_name()),
             ]
         );
@@ -1661,7 +1592,7 @@ mod tests {
         assert_eq!(menu_key("F99"), None);
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     #[test]
     fn annotate_menu_shows_shortcut_when_enabled_and_hides_for_scrawl() {
         let mut settings = AppSettings::default();
@@ -1695,7 +1626,6 @@ mod tests {
 
     #[test]
     fn the_menu_follows_the_interface_language() {
-        use crate::desktop::host::DesktopUpdateStatus;
         use crate::desktop::i18n;
         use crate::meeting::watcher::MeetingMenuState;
         let recording = MeetingMenuState::Recording {
@@ -1714,10 +1644,6 @@ mod tests {
             Some("Record Meeting")
         );
         assert_eq!(Row::Settings.title().as_deref(), Some("Settings…"));
-        assert_eq!(
-            update_title(&DesktopUpdateStatus::ReadyToRestart),
-            "Restart to Update"
-        );
 
         i18n::apply(Some("zh"));
         assert_eq!(Row::RecordMeeting.title().as_deref(), Some("录制会议"));
@@ -1728,33 +1654,18 @@ mod tests {
             meeting_menu(&recording, false).status.as_deref(),
             Some("录音中 · Team sync · 12:34")
         );
-        assert_eq!(
-            update_title(&DesktopUpdateStatus::ReadyToRestart),
-            "重启以更新"
-        );
-        assert_eq!(update_title(&DesktopUpdateStatus::Current), "检查更新…");
         i18n::apply(Some("en"));
-    }
-
-    #[test]
-    fn restart_to_update_is_dimmed_only_while_a_meeting_records() {
-        use crate::desktop::host::DesktopUpdateStatus;
-        assert!(!update_enabled(true, &DesktopUpdateStatus::ReadyToRestart));
-        assert!(update_enabled(false, &DesktopUpdateStatus::ReadyToRestart));
-        // Checking and downloading stay usable during a meeting.
-        assert!(update_enabled(true, &DesktopUpdateStatus::Current));
-        assert!(update_enabled(true, &DesktopUpdateStatus::Available));
     }
 
     #[test]
     fn the_pause_row_reads_pause_or_resume() {
         // Suspended covers a pause and the resume that waits for a neutral
-        // keyboard, so the row never says Pause Hex while keys are inert.
-        assert_eq!(pause_title(false), "Pause Hex");
-        assert_eq!(pause_title(true), "Resume Hex");
-        assert_eq!(Row::PauseHex.title().as_deref(), Some("Pause Hex"));
-        assert!(Row::PauseHex.action().is_some());
-        assert!(Row::PauseHex.starts_hidden());
+        // keyboard, so the row never says Pause Appa while keys are inert.
+        assert_eq!(pause_title(false), "Pause Appa");
+        assert_eq!(pause_title(true), "Resume Appa");
+        assert_eq!(Row::PauseAppa.title().as_deref(), Some("Pause Appa"));
+        assert!(Row::PauseAppa.action().is_some());
+        assert!(Row::PauseAppa.starts_hidden());
     }
 
     #[test]
@@ -1825,8 +1736,8 @@ mod tests {
     #[test]
     fn status_bar_icons_load_as_18pt_retina_templates() {
         for (png, description) in [
-            (IDLE_ICON_PNG, "Hex"),
-            (RECORDING_ICON_PNG, "Hex is recording a meeting"),
+            (IDLE_ICON_PNG, "Appa"),
+            (RECORDING_ICON_PNG, "Appa is recording a meeting"),
         ] {
             let icon = status_bar_icon(png, description).unwrap();
             assert!(icon.isTemplate());

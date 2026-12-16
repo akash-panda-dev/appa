@@ -12,7 +12,7 @@ use crate::app_settings::AppSettings;
 pub(super) fn capture_shortcut(
     settings: &AppSettings,
 ) -> Option<&crate::app_settings::HotkeyBinding> {
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     if settings.capture.enabled {
         return Some(&settings.capture.hotkey);
     }

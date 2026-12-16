@@ -1,4 +1,4 @@
-import { HexError } from "./errors.js"
+import { AppaError } from "./errors.js"
 import { boolean, invalid, isModelId, number, record, string } from "./protocol.js"
 import { consumeSse } from "./sse.js"
 import type {
@@ -153,7 +153,7 @@ export const encodeSamples = (samples: StreamSamples, format: StreamSampleFormat
   if (samples instanceof Float32Array || samples instanceof Int16Array) {
     const expected = samples instanceof Float32Array ? "f32le" : "s16le"
     if (expected !== format) {
-      throw new HexError("request-failed", `HEX stream expects ${format} samples, not ${expected}`)
+      throw new AppaError("request-failed", `Appa stream expects ${format} samples, not ${expected}`)
     }
     const bytes = new Uint8Array(samples.length * sampleBytes(format))
     const view = new DataView(bytes.buffer)
@@ -165,7 +165,7 @@ export const encodeSamples = (samples: StreamSamples, format: StreamSampleFormat
   }
   const bytes = samples instanceof ArrayBuffer ? new Uint8Array(samples) : samples
   if (bytes.byteLength % sampleBytes(format) !== 0) {
-    throw new HexError("request-failed", `HEX stream audio must hold whole ${format} samples`)
+    throw new AppaError("request-failed", `Appa stream audio must hold whole ${format} samples`)
   }
   return bytes
 }
@@ -201,7 +201,7 @@ export const makeStreams = ({ request, json, boundedStream }: StreamDependencies
       }),
     }, options.signal)))
     const path = `/streams/${created.id}`
-    const headers = { "x-hex-stream-token": created.ownerToken }
+    const headers = { "x-appa-stream-token": created.ownerToken }
     const post = (action: string, options?: RequestOptions, init: RequestInit = {}) =>
       request(`${path}/${action}`, {
         ...init,
@@ -212,7 +212,7 @@ export const makeStreams = ({ request, json, boundedStream }: StreamDependencies
     return {
       ...created,
       // Partials are superseded by the next one; segments and the end are never dropped.
-      events: () => boundedStream<StreamEvent>(64, "HEX stream event stream failed", async (push, streamSignal) => {
+      events: () => boundedStream<StreamEvent>(64, "Appa stream event stream failed", async (push, streamSignal) => {
         const { response, signal } = await request(`${path}/events`, { headers }, streamSignal)
         await consumeSse(response, signal, "stream event", (data) => {
           if (data === "") return false
@@ -220,7 +220,7 @@ export const makeStreams = ({ request, json, boundedStream }: StreamDependencies
           try {
             value = JSON.parse(data)
           } catch (cause) {
-            throw new HexError("invalid-response", "HEX returned a malformed stream event", { cause })
+            throw new AppaError("invalid-response", "Appa returned a malformed stream event", { cause })
           }
           const event = decodeStreamEvent(value)
           push(event)

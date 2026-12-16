@@ -518,7 +518,7 @@ fn plan(dir: &Path) -> Plan {
 }
 
 #[test]
-fn a_movie_hex_encodes_refuses_a_microphone_device() {
+fn a_movie_appa_encodes_refuses_a_microphone_device() {
     for encoder in [crate::Encoder::H264, crate::Encoder::Hevc] {
         let dir = crate::test_dir::tempdir().unwrap();
         let mut plan = plan(dir.path());

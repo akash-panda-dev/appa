@@ -1,6 +1,6 @@
-//! The Linux and Windows host of `hex` control commands. Each OS supplies a
+//! The Linux and Windows host of `appa` control commands. Each OS supplies a
 //! [`Host`], its thin adapter to the running process (the listener's
-//! queue, the window, model preparation, the updater); [`answer`] carries
+//! queue, the window, model preparation); [`answer`] carries
 //! out every command the same way on both, with the rules the window and
 //! the macOS host apply. A command the OS can't carry out answers
 //! `unsupported` here, at runtime, instead of being left out of the CLI.
@@ -13,20 +13,17 @@ use super::{
     ModelReport, Pane, PermissionReport, PrintReply, StatusReport, WindowReport, settings,
 };
 use crate::app_settings::AppSettings;
-use crate::desktop::host::{
-    DesktopListenerSnapshot, DesktopTranscriptionSnapshot, DesktopUpdateStatus,
-};
+use crate::desktop::host::{DesktopListenerSnapshot, DesktopTranscriptionSnapshot};
 use crate::transcription::models::TranscriptionSelection;
 
 /// How long `model use` waits to confirm, inside the transport's deadline.
 const CONFIRM_WAIT: Duration = Duration::from_secs(8);
 
-/// What the running Hex published last.
+/// What the running Appa published last.
 pub(crate) struct HostState {
     pub(crate) settings: AppSettings,
     pub(crate) listener: DesktopListenerSnapshot,
     pub(crate) transcription: DesktopTranscriptionSnapshot,
-    pub(crate) update: DesktopUpdateStatus,
     pub(crate) window_open: bool,
 }
 
@@ -65,16 +62,15 @@ pub(crate) trait Host {
     /// Prepares `selection` (downloading it when missing) and switches to
     /// it once it is ready.
     fn choose_model(&self, selection: TranscriptionSelection) -> Result<(), ControlError>;
-    /// Labs › Model switch shortcut from `hex model switch`: swaps the
+    /// Labs › Model switch shortcut from `appa model switch`: swaps the
     /// dictation model with the saved other one, through the same
     /// installed-only preparation as a picker choice.
     fn model_switch(&self) -> Result<(), ControlError>;
     fn cancel_model(&self);
-    fn check_for_updates(&self) -> Result<(), ControlError>;
     /// Launch at login, after setting it when `enabled` is given; `None`
     /// when this OS has no login item.
     fn launch_at_login(&self, enabled: Option<bool>) -> Option<Result<bool, String>>;
-    /// Quits Hex (and, for `restart`, reopens it) once this reply is out.
+    /// Quits Appa (and, for `restart`, reopens it) once this reply is out.
     fn quit(&self, restart: bool) -> Result<(), ControlError>;
     fn shortcut_rules(&self) -> settings::ShortcutRules;
     /// Annotate's commands, where this OS has a capture engine.
@@ -94,12 +90,12 @@ pub(crate) fn serve(
     host: std::sync::Arc<dyn Host + Send + Sync>,
 ) {
     let spawned = std::thread::Builder::new()
-        .name("hex-control".into())
+        .name("appa-control".into())
         .spawn(move || {
             for super::ControlCall { request, reply } in calls {
                 let host = host.clone();
                 let answered = std::thread::Builder::new()
-                    .name("hex-control-call".into())
+                    .name("appa-control-call".into())
                     .spawn(move || {
                         let _ = reply.send(answer(host.as_ref(), request));
                     });
@@ -109,7 +105,7 @@ pub(crate) fn serve(
             }
         });
     if let Err(error) = spawned {
-        tracing::warn!(%error, "`hex` control commands will not reach this Hex");
+        tracing::warn!(%error, "`appa` control commands will not reach this Appa");
     }
 }
 
@@ -122,8 +118,8 @@ pub(crate) fn answer(host: &dyn Host, request: ControlRequest) -> ControlRespons
     .into()
 }
 
-/// `hex model switch`: the same installed-only preparation as a picker
-/// choice, refused while Hex records. A failed preparation keeps the running
+/// `appa model switch`: the same installed-only preparation as a picker
+/// choice, refused while Appa records. A failed preparation keeps the running
 /// model and the saved selection.
 fn switch_model(host: &dyn Host) -> Result<ControlReply, ControlError> {
     use crate::transcription::other_model::{self, SwitchError};
@@ -132,7 +128,7 @@ fn switch_model(host: &dyn Host) -> Result<ControlReply, ControlError> {
     if capture.recording.is_some() || capture.pending_jobs > 0 {
         return Err(ControlError::new(
             "busy",
-            "Hex is dictating; try again once it finishes",
+            "Appa is dictating; try again once it finishes",
         ));
     }
     let plan = match other_model::planned(&state.settings).map_err(|error| match error {
@@ -154,7 +150,7 @@ fn switch_model(host: &dyn Host) -> Result<ControlReply, ControlError> {
     })?;
     host.model_switch()?;
     Ok(ControlReply::done(format!(
-        "Switching to {} · {}; Hex keeps the current model if it fails",
+        "Switching to {} · {}; Appa keeps the current model if it fails",
         crate::transcription::models::definition(plan.to.model).name,
         crate::transcription::models::language_name(&plan.to.language)
     )))
@@ -172,9 +168,9 @@ fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
                     .and_then(|()| host.quit(restart))
                     .map(|()| {
                         ControlReply::done(if restart {
-                            "Restarting Hex"
+                            "Restarting Appa"
                         } else {
-                            "Quitting Hex"
+                            "Quitting Appa"
                         })
                     }),
             )
@@ -185,13 +181,13 @@ fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
             ..
         } => ControlReply::error(
             "unsupported",
-            "`hex dictation start --print` is macOS only; `hex dictation stop --print` \
+            "`appa dictation start --print` is macOS only; `appa dictation stop --print` \
              still prints here",
         ),
         ControlCommand::Dictation { mic: Some(_), .. } => ControlReply::error(
             "unsupported",
-            "`hex dictation --mic` is macOS only so far; set the microphone with \
-             `hex settings set microphone <name>` instead",
+            "`appa dictation --mic` is macOS only so far; set the microphone with \
+             `appa settings set microphone <name>` instead",
         ),
         ControlCommand::Dictation {
             action,
@@ -283,23 +279,6 @@ fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
         }
         ControlCommand::OnboardingReset => host.onboarding_reset(),
         ControlCommand::HistoryClear => reply(clear_history(host)),
-        ControlCommand::CheckForUpdates => reply(host.state().and_then(|state| {
-            match state.update {
-                DesktopUpdateStatus::Managed => Err(ControlError::new(
-                    "unsupported",
-                    "updates are managed by your organization",
-                )),
-                DesktopUpdateStatus::Unavailable
-                | DesktopUpdateStatus::SourceBuild
-                | DesktopUpdateStatus::PackageManager => Err(ControlError::new(
-                    "unavailable",
-                    "this Hex build doesn't update itself",
-                )),
-                _ => host
-                    .check_for_updates()
-                    .map(|()| ControlReply::done("Checking for updates; Hex shows what it finds")),
-            }
-        })),
         ControlCommand::LaunchAtLogin { enabled } => launch_at_login(host, enabled),
         ControlCommand::VocabularyList => reply(load().map(|settings| ControlReply::Vocabulary {
             entries: settings.vocabulary,
@@ -320,10 +299,7 @@ fn command(host: &dyn Host, command: ControlCommand) -> ControlReply {
         ))),
         command @ (ControlCommand::ScrawlCapture { .. }
         | ControlCommand::ScrawlCaptureList { .. }
-        | ControlCommand::ScrawlCaptureShow { .. }
-        | ControlCommand::ScrawlCaptureSend { .. }
-        | ControlCommand::ScrawlCaptureUndo
-        | ControlCommand::ScrawlCaptureRoute { .. }) => host.annotate(command),
+        | ControlCommand::ScrawlCaptureShow { .. }) => host.annotate(command),
     }
 }
 
@@ -341,7 +317,7 @@ fn meeting_report() -> MeetingReport {
     super::meetings::report(&crate::meeting::runtime::state())
 }
 
-/// `hex meetings record|stop`, as the tray's items do; waits a moment for
+/// `appa meetings record|stop`, as the tray's items do; waits a moment for
 /// the recorder to confirm.
 fn meeting(stop: bool, title: Option<String>, expected_id: Option<&str>) -> ControlReply {
     use crate::meeting::watcher::MeetingMenuState;
@@ -362,7 +338,7 @@ fn meeting(stop: bool, title: Option<String>, expected_id: Option<&str>) -> Cont
         match (crate::meeting::runtime::state(), stop) {
             (MeetingMenuState::Recording { id, title, .. }, false) => {
                 let message =
-                    format!("Recording “{title}”; `hex meetings stop` stops and transcribes it");
+                    format!("Recording “{title}”; `appa meetings stop` stops and transcribes it");
                 return ControlReply::done_with_id(message, id);
             }
             (MeetingMenuState::Transcribing { .. } | MeetingMenuState::Idle, true) => {
@@ -372,9 +348,9 @@ fn meeting(stop: bool, title: Option<String>, expected_id: Option<&str>) -> Cont
         }
     }
     ControlReply::done(if stop {
-        "Asked the meeting to stop; `hex status` shows when it's transcribing"
+        "Asked the meeting to stop; `appa status` shows when it's transcribing"
     } else {
-        "Hex is starting the recording; `hex status` shows when it's recording"
+        "Appa is starting the recording; `appa status` shows when it's recording"
     })
 }
 
@@ -422,15 +398,12 @@ fn commit(
     for effect in change.effects {
         match effect {
             settings::Effect::DockIcon => {}
-            settings::Effect::CheckForUpdates => {
-                let _ = host.check_for_updates();
-            }
         }
     }
     Ok(ControlReply::done(change.message))
 }
 
-/// `hex model use` (installed only) and `hex model install` (downloads
+/// `appa model use` (installed only) and `appa model install` (downloads
 /// first). Both switch once the model is ready.
 fn use_model(
     host: &dyn Host,
@@ -441,7 +414,7 @@ fn use_model(
     let settings = load()?;
     let (selection, languages) = super::model_request(&settings, model, language)?;
     let definition = crate::transcription::models::definition(selection.model);
-    let status = crate::transcription::readiness::readiness(&definition, &selection.language);
+    let status = crate::transcription::readiness::readiness(&definition);
     if !status.installed && !install {
         return Err(not_installed(&definition, &selection));
     }
@@ -467,8 +440,8 @@ fn use_model(
     host.choose_model(selection.clone())?;
     if !status.installed {
         return Ok(ControlReply::done(format!(
-            "Downloading {} ({}); Hex switches to it once it's ready. \
-             `hex status` shows progress, `hex model cancel` stops it",
+            "Downloading {} ({}); Appa switches to it once it's ready. \
+             `appa status` shows progress, `appa model cancel` stops it",
             definition.name,
             definition.size_label()
         )));
@@ -483,7 +456,7 @@ fn not_installed(
     ControlError::new(
         "not-installed",
         format!(
-            "{} isn't installed; `hex model install {}` downloads it ({})",
+            "{} isn't installed; `appa model install {}` downloads it ({})",
             definition.name,
             selection.model.as_str(),
             definition.size_label()
@@ -512,7 +485,7 @@ fn wait_for_model(
     };
     let ready = || {
         crate::transcription::models::validate(selection)
-            .is_ok_and(|model| crate::transcription::models::is_ready(&model, &selection.language))
+            .is_ok_and(|model| crate::transcription::models::is_ready(&model))
     };
     let started = Instant::now();
     let mut seen_preparing = false;
@@ -533,7 +506,7 @@ fn wait_for_model(
         if preparing {
             continue;
         }
-        // Only a model Hex can actually run counts as switched: a saved
+        // Only a model Appa can actually run counts as switched: a saved
         // file may still be waiting for its check.
         if ready() && matches(&state.settings) {
             return Ok(ControlReply::done(format!(
@@ -543,7 +516,7 @@ fn wait_for_model(
         }
     }
     Ok(ControlReply::done(format!(
-        "Loading {name}; `hex status` shows when it's ready"
+        "Loading {name}; `appa status` shows when it's ready"
     )))
 }
 
@@ -666,7 +639,6 @@ fn status(host: &dyn Host) -> Result<ControlReply, ControlError> {
             open: state.window_open,
             pane: None,
         },
-        update: super::update_label(&state.update).into(),
         labs: crate::labs::active_names(settings),
         capabilities: crate::rune_ui::capabilities(),
     })))
@@ -712,7 +684,6 @@ mod tests {
                     preparing: None,
                     backend: self.backend.clone(),
                 },
-                update: DesktopUpdateStatus::Current,
                 window_open: false,
             })
         }
@@ -768,9 +739,6 @@ mod tests {
             Ok(())
         }
         fn cancel_model(&self) {}
-        fn check_for_updates(&self) -> Result<(), ControlError> {
-            Ok(())
-        }
         fn launch_at_login(&self, _: Option<bool>) -> Option<Result<bool, String>> {
             None
         }
@@ -800,7 +768,7 @@ mod tests {
     #[test]
     fn clearing_history_with_only_a_usage_rollup_still_deletes_it() {
         let directory =
-            std::env::temp_dir().join(format!("hex-control-clear-usage-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-control-clear-usage-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let path = directory.join("history.json");
@@ -968,7 +936,6 @@ mod tests {
         for command in [
             ControlCommand::LaunchAtLogin { enabled: None },
             ControlCommand::TypedText,
-            ControlCommand::ScrawlCaptureUndo,
             ControlCommand::Screenshot { pick: false },
         ] {
             assert_eq!(

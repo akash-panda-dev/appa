@@ -1,13 +1,13 @@
 //! Labs › Only my languages: a dictation on Auto is transcribed only in the
 //! languages the person speaks (#1330).
 //!
-//! This is the one seam between Hex's settings and transcribe.cpp's language
+//! This is the one seam between Appa's settings and transcribe.cpp's language
 //! limit (`RunOptions::allowed_languages`). [`ModelLanguages`] is what a
 //! loaded model on Auto can be limited to, [`ModelLanguages::limit`] the
 //! limit a dictation's run gets now, [`apply`] writes it into the run's
 //! options, and [`ModelLanguages::heard`] reads what the run picked
 //! ([`pick`]) and keeps it as that model's fallback for the rest of this run
-//! of Hex.
+//! of Appa.
 //!
 //! transcribe.cpp matches codes by primary subtag and folds the old aliases
 //! (`nb`/`no`, `fil`/`tl`, …); a PICK model whose guess is too weak, or a
@@ -19,7 +19,7 @@ use std::sync::{LazyLock, Mutex};
 use super::models::{AUTO_LANGUAGE, AutoLanguages, ModelDefinition, TranscriptionModelId};
 
 /// The language each model last picked among the chosen ones, in this run
-/// of Hex: a clip too short or unclear to tell falls back to it.
+/// of Appa: a clip too short or unclear to tell falls back to it.
 static LAST_PICKED: LazyLock<Mutex<HashMap<TranscriptionModelId, String>>> =
     LazyLock::new(Default::default);
 
@@ -41,7 +41,7 @@ pub(crate) struct LanguageLimit {
     /// order they were chosen.
     pub(crate) allowed: Vec<String>,
     /// What a clip too short or unclear to tell is transcribed in: the
-    /// language the model last picked among them in this run of Hex, else
+    /// language the model last picked among them in this run of Appa, else
     /// the first one chosen. Only a model that picks has one.
     pub(crate) fallback: Option<String>,
 }
@@ -193,9 +193,9 @@ fn same_language(a: &str, b: &str) -> bool {
     primary(a).eq_ignore_ascii_case(&primary(b))
 }
 
-/// The languages `raw` lists, for `hex settings set labs.auto_languages` and
-/// `hex model use --language en,es`: a JSON list or a comma list of codes,
-/// trimmed, lowercased, and each once. Auto and codes Hex doesn't know are
+/// The languages `raw` lists, for `appa settings set labs.auto_languages` and
+/// `appa model use --language en,es`: a JSON list or a comma list of codes,
+/// trimmed, lowercased, and each once. Auto and codes Appa doesn't know are
 /// refused.
 pub(crate) fn parse_list(raw: &str) -> Result<Vec<String>, String> {
     let raw = raw.trim();
@@ -262,14 +262,12 @@ mod tests {
         }
         // Nemotron 3.5 decodes through Parakeet, so it blocks scripts too.
         assert_eq!(kind(Nemotron35Asr), AutoLanguages::Script);
-        // No Auto: single-language heads, Cohere 1, Apple Speech.
+        // No Auto: single-language heads, Cohere 1.
         for model in [
-            ParakeetUnifiedEnglish,
             ParakeetV2,
             CohereTranscribe,
             GigaAmV3,
             IvritWhisperLargeV3Turbo,
-            AppleSpeech,
         ] {
             assert_eq!(kind(model), AutoLanguages::None, "{model:?}");
         }
@@ -391,9 +389,8 @@ mod tests {
     fn the_engine_agrees_with_the_catalog_on_installed_models() {
         let mut checked = 0;
         for model in MODELS {
-            if !model.runtime.is_gguf()
-                || !model.supports_language_detection
-                || !crate::transcription::models::is_installed(model, AUTO_LANGUAGE)
+            if !model.supports_language_detection
+                || !crate::transcription::models::is_installed(model)
             {
                 continue;
             }

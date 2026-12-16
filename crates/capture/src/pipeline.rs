@@ -167,7 +167,7 @@ pub struct SourceExtras {
     pub agent_context: Option<bool>,
     /// Why there is no picture of the screen (`ScreenRecording::no_screen`).
     pub no_screen: Option<String>,
-    /// Where the capture's audio stops on the bundle's clock (ms), when Hex had to stop
+    /// Where the capture's audio stops on the bundle's clock (ms), when Appa had to stop
     /// keeping it (a streamed capture's disk guard, or a failed write).
     pub audio_stopped_at_ms: Option<u64>,
     /// Decodes the chosen keyframes again at full quality, for sources that select on small
@@ -372,7 +372,7 @@ pub fn finalize_clip_bundle(
         && let Ok(wav_bytes) = audio.wav_bytes_16k()
         && !wav_bytes.is_empty()
     {
-        let _ = crate::routing::undo::write_private(&wav_path, &wav_bytes);
+        let _ = crate::bundle::write_private(&wav_path, &wav_bytes);
     }
     let recorded_audio = settle_streamed_audio(bundle_dir, recorded_audio, &wav_path)?;
     let has_wav = wav_path.exists();
@@ -442,7 +442,6 @@ pub fn finalize_clip_bundle(
         cursor: Vec::new(),
         autocrop: None,
         clean_frames: None,
-        destination: None,
         no_screen: None,
         extra: Default::default(),
     };
@@ -484,7 +483,7 @@ pub fn finalize_capture_bundle_for_config(
     {
         let wav_path = bundle_dir.join("audio.wav");
         let _ = std::fs::create_dir_all(bundle_dir);
-        let _ = crate::routing::undo::write_private(&wav_path, &wav_bytes);
+        let _ = crate::bundle::write_private(&wav_path, &wav_bytes);
     }
     let wav_path = bundle_dir.join("audio.wav");
     let recorded_audio = settle_streamed_audio(bundle_dir, recorded_audio, &wav_path)?;
@@ -664,7 +663,7 @@ fn settle_streamed_audio(
                 anyhow::bail!("the capture's audio is empty");
             }
             std::fs::create_dir_all(bundle_dir)?;
-            crate::routing::undo::write_private(wav_path, &bytes).map_err(anyhow::Error::from)
+            crate::bundle::write_private(wav_path, &bytes).map_err(anyhow::Error::from)
         });
     match written {
         Ok(()) => {
@@ -999,7 +998,6 @@ pub fn build_bundle_from_parts(
         cursor: extras.activity.cursor,
         autocrop,
         clean_frames: None,
-        destination: None,
         no_screen: extras.no_screen,
         extra: Default::default(),
     };
@@ -1020,17 +1018,14 @@ pub fn build_bundle_from_parts(
                 let _ =
                     std::fs::set_permissions(bundle_dir, std::fs::Permissions::from_mode(0o700));
             }
-            crate::routing::undo::write_private(
+            crate::bundle::write_private(
                 &bundle_dir.join(&bundle.contact_sheet),
                 &prep.contact_sheet_webp,
             )?;
             for (rel, bytes) in &prep.frame_pngs {
-                crate::routing::undo::write_private(&bundle_dir.join(rel), bytes)?;
+                crate::bundle::write_private(&bundle_dir.join(rel), bytes)?;
             }
-            crate::routing::undo::write_private(
-                &bundle_dir.join("summary.md"),
-                summary.as_bytes(),
-            )?;
+            crate::bundle::write_private(&bundle_dir.join("summary.md"), summary.as_bytes())?;
             capture::publish_manifest(bundle_dir, &bundle)?;
         }
         BundleOutput::Rendered {
@@ -1095,7 +1090,8 @@ mod tests {
 
     #[test]
     fn a_streamed_audio_takes_its_final_name_only_when_its_build_settles_it() {
-        let dir = std::env::temp_dir().join(format!("hex-pipeline-publish-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("appa-pipeline-publish-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let partial = dir.join(crate::recover::PARTIAL_AUDIO);

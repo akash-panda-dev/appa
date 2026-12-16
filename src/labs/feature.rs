@@ -129,7 +129,6 @@ macro_rules! define_features {
             /// (in addition to `Lock::Labs`, which locks every Labs feature).
             pub const fn lock(self) -> Option<crate::policy::Lock> {
                 match self {
-                    Self::VoicePrompt => Some(crate::policy::Lock::OpenCodeProcessing),
                     _ if matches!(self.group(), Group::Meetings) => {
                         Some(crate::policy::Lock::Meetings)
                     }
@@ -144,7 +143,7 @@ macro_rules! define_features {
 }
 
 define_features! {
-    VoiceFilter => app(experimental.hex_microphone), "voice-filter", Dictation, Dev, MACOS_LINUX, 20261030;
+    VoiceFilter => app(experimental.appa_microphone), "voice-filter", Dictation, Dev, MACOS_LINUX, 20261030;
     LiveText => labs(live_text), "live-text", Dictation, Everyone, EVERY, 20261030;
     FasterLiveText => labs(faster_live_text), "faster-live-text", Dictation, Everyone, EVERY, 20261120;
     LiveTyping => labs(live_typing), "live-typing", Dictation, Everyone, LINUX, 20261107;
@@ -157,16 +156,12 @@ define_features! {
     UnloadIdle => labs(unload_idle), "unload-idle", Models, Everyone, EVERY, 20261031, extra: ["labs.unload_idle_minutes"];
     KeepMicrophoneOpen => labs(keep_microphone_open), "keep-microphone-open", Dictation, Everyone, EVERY, 20261111, extra: ["labs.keep_microphone_open_seconds"];
     KeepOnClipboard => labs(keep_on_clipboard), "keep-on-clipboard", Output, Everyone, EVERY, 20261031;
-    PasteDictationAudio => labs(paste_dictation_audio), "paste-dictation-audio", Output, Everyone, MACOS, 20261212;
     CopyOnly => labs(copy_only), "copy-only", Output, Everyone, MACOS_WINDOWS, 20261031;
     ReturnToApp => labs(return_to_app), "return-to-app", Output, Everyone, MACOS, 20261109;
     SpokenFormatting => labs(spoken_formatting), "spoken-formatting", Output, Everyone, EVERY, 20261031;
     FillerWords => labs(filler_words), "filler-words", Output, Everyone, EVERY, 20261031;
     TechWords => labs(tech_words), "tech-words", Output, Everyone, EVERY, 20261210;
     ItalianCleanup => labs(italian_cleanup), "italian-cleanup", Output, Everyone, EVERY, 20261210;
-    CleanUpWithAppleIntelligence => labs(clean_up_with_apple_intelligence), "clean-up-apple-intelligence", Output, Everyone, MACOS, 20261113;
-    NeutralVoice => labs(neutral_voice), "neutral-voice", Output, Everyone, MACOS, 20261120;
-    PromptRewrite => labs(prompt_rewrite), "prompt-rewrite", Output, Everyone, MACOS, 20261130;
     SecondDictationShortcut => labs(second_dictation_shortcut), "second-dictation-shortcut", Shortcuts, Everyone, EVERY, 20261031;
     TerminalPasteShortcut => labs(terminal_paste_shortcut), "terminal-paste-shortcut", Shortcuts, Everyone, WINDOWS_LINUX, 20261108;
     SmartSpacing => labs(smart_spacing), "smart-spacing", Output, Everyone, MACOS, 20261031;
@@ -215,32 +210,24 @@ define_features! {
     ];
     AnnotateReplay => labs(annotate_replay), "annotate-replay", Annotate, Everyone, MACOS, 20261104, extra: ["capture.replay_hotkey"];
     CapsLockDictation => labs(caps_lock_dictation), "caps-lock-dictation", Shortcuts, Everyone, MACOS, 20261107, extra: ["labs.caps_lock_light"];
-    OpenCodeInWsl => labs(opencode_in_wsl), "opencode-in-wsl", Output, Everyone, WINDOWS, 20261108;
     ApiProcessing => labs(api_processing), "api-processing", Output, Everyone, EVERY, 20261109;
     ApiTimestamps => labs(api_timestamps), "api-timestamps", Output, Everyone, EVERY, 20261110;
     SpeakersOnly => labs(speakers_only), "speakers-only", Dictation, Everyone, EVERY, 20261109;
     CalendarMenu => labs(calendar_menu), "calendar-menu", Meetings, Everyone, MACOS, 20261114;
     MoreDictationShortcuts => labs(more_dictation_shortcuts), "more-dictation-shortcuts", Shortcuts, Everyone, MACOS, 20261109;
     PauseMenu => labs(pause_menu), "pause-menu", Shortcuts, Everyone, MACOS, 20261110;
-    VoicePrompt => labs(voice_prompt), "voice-prompt", Output, Everyone, EVERY, 20261112, extra: ["labs.voice_prompt_phrase"];
     CopyCaptureZip => labs(copy_capture_zip), "copy-capture-zip", Annotate, Everyone, EVERY, 20261112;
     YoloMode => labs(yolo_mode), "yolo-mode", Output, Everyone, EVERY, 20261113, extra: ["labs.yolo_mode_apps"];
-    CursorContext => labs(cursor_context), "cursor-context", Output, Everyone, MACOS, 20261113;
     CopyDictationAudio => labs(copy_dictation_audio), "copy-dictation-audio", History, Everyone, EVERY, 20261115;
     StopPhrase => labs(stop_phrase), "stop-phrase", Dictation, Everyone, EVERY, 20261116, extra: ["labs.stop_phrase_text"];
     HoldThroughKeys => labs(hold_through_keys), "hold-through-keys", Shortcuts, Everyone, MACOS_WINDOWS, 20261116;
     ModesEditor => labs(modes_editor), "modes-editor", Output, Everyone, EVERY, 20261118;
-    SkipShortRewrites => labs(skip_short_rewrites), "skip-short-rewrites", Output, Everyone, EVERY, 20261201;
     DropTranscribe => labs(drop_transcribe), "drop-transcribe", Models, Everyone, EVERY, 20261113;
     KeepCancelledWords => labs(keep_cancelled_words), "keep-cancelled-words", History, Everyone, MACOS, 20261209;
     VocabularyFiles => labs(vocabulary_files), "vocabulary-files", Dictation, Everyone, EVERY, 20261120;
     VocabularyMenu => labs(vocabulary_menu), "vocabulary-menu", Dictation, Everyone, MACOS, 20261123;
     AnnotateAgentTools => labs(annotate_agent_tools), "annotate-agent-tools", Annotate, Everyone, EVERY, 20261121;
-    AnnotateAgentInstall => labs(annotate_agent_install), "annotate-agent-install", Annotate, Everyone, EVERY, 20261121;
     AnnotateShortcutPastes => labs(annotate_shortcut_pastes), "annotate-shortcut-pastes", Annotate, Everyone, MACOS, 20261128;
-    AnnotateLastSession => labs(annotate_last_session), "annotate-last-session", Annotate, Everyone, EVERY, 20261128;
-    AnnotateRepeatSend => labs(annotate_repeat_send), "annotate-repeat-send", Annotate, Everyone, EVERY, 20261128;
-    AnnotateArrowSuggestions => labs(annotate_arrow_suggestions), "annotate-arrow-suggestions", Annotate, Everyone, MACOS, 20261128;
     Signature => labs(signature), "signature", Output, Everyone, EVERY, 20261121, extra: ["labs.signature_text"];
     DictationStyle => labs(dictation_style), "dictation-style", Output, Everyone, EVERY, 20261122, extra: ["labs.dictation_style_choice"];
     HudHeight => labs(hud_height), "hud-height", Dictation, Everyone, MACOS, 20261122, extra: ["labs.hud_bottom_gap"];
@@ -256,8 +243,6 @@ define_features! {
     HideMeetingMenuBarTimer => labs(hide_meeting_menu_bar_timer), "hide-meeting-menu-bar-timer", Meetings, Everyone, MACOS, 20261130;
     DictationMenu => labs(dictation_menu), "dictation-menu", Shortcuts, Everyone, MACOS, 20261130;
     LiquidGlassHud => labs(liquid_glass_hud), "liquid-glass-hud", Dictation, Everyone, MACOS, 20261130;
-    VoiceRemote => labs(voice_remote), "voice-remote", Dictation, Dev, MACOS, 20261201;
-    MeetingRadar => labs(meeting_radar), "meeting-radar", Meetings, Dev, MACOS, 20261201, extra: ["labs.meeting_radar_terms"];
     MeetingShortcut => labs(meeting_shortcut), "meeting-shortcut", Meetings, Everyone, EVERY, 20261202, extra: ["meetings.hotkey"];
     UnifiedCapture => labs(unified_capture), "unified-capture", Annotate, Everyone, MACOS, 20261202;
     ClassicIndicator => labs(classic_indicator), "classic-indicator", Dictation, Everyone, EVERY, 20261202;
@@ -298,23 +283,23 @@ impl Feature {
         self.descriptor().added
     }
 
-    /// The OSes that have the feature, in the order Hex's website names
+    /// The OSes that have the feature, in the order Appa's website names
     /// them. Linux's keyboard-language switching needs an X11 session.
     pub const fn oses(self) -> &'static [Os] {
         self.descriptor().oses
     }
 
-    /// The name `hex labs on|off` takes.
+    /// The name `appa labs on|off` takes.
     pub const fn name(self) -> &'static str {
         self.descriptor().name
     }
 
-    /// Its `hex settings` key.
+    /// Its `appa settings` key.
     pub const fn settings_key(self) -> &'static str {
         self.descriptor().settings_key
     }
 
-    /// Companion `hex settings` keys that belong to this feature.
+    /// Companion `appa settings` keys that belong to this feature.
     #[cfg(test)]
     pub const fn extra_settings_keys(self) -> &'static [&'static str] {
         self.descriptor().extra_keys
@@ -324,7 +309,7 @@ impl Feature {
         Self::ALL.into_iter().find(|feature| feature.name() == name)
     }
 
-    /// The feature `hex settings` key `key` switches (its toggle, or a
+    /// The feature `appa settings` key `key` switches (its toggle, or a
     /// companion key such as Unload when idle's minutes).
     pub fn for_settings_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|feature| {
@@ -339,11 +324,11 @@ impl Feature {
         match self {
             Self::KeyboardModelSwitching => crate::keyboard_input_sources::available(),
             Self::AnnotateReplay => {
-                #[cfg(hex_capture)]
+                #[cfg(appa_capture)]
                 {
                     crate::capture_host::replay_available()
                 }
-                #[cfg(not(hex_capture))]
+                #[cfg(not(appa_capture))]
                 {
                     false
                 }
@@ -370,7 +355,7 @@ impl Feature {
 
     /// Runs any setting normalization or shortcut repair implied by this
     /// feature's current value in `settings`. Shared by [`Self::set`] and
-    /// `hex settings set`.
+    /// `appa settings set`.
     pub(crate) fn apply_side_effects(self, settings: &mut AppSettings) {
         match self {
             Self::DoubleTapModifiers => {
@@ -380,7 +365,7 @@ impl Feature {
             }
             Self::Screenshots =>
             {
-                #[cfg(hex_capture)]
+                #[cfg(appa_capture)]
                 if self.on(settings) {
                     settings.clear_record_shortcut_sharing_capture();
                 }

@@ -1,6 +1,6 @@
 //! Rows only some OSes show, chosen by
 //! [`Capabilities`](super::platform::Capabilities): macOS's permission
-//! warnings, Meetings › Settings, Show Dock icon, and the Hex Microphone
+//! warnings, Meetings › Settings, Show Dock icon, and the Appa Microphone
 //! driver row Voice Filter shows; Launch at login on macOS and Windows. Their
 //! state is [`PlatformState`](super::platform::PlatformState)
 //! data and their actions are [`PlatformRequest`]s.
@@ -10,26 +10,24 @@ use rune::{El, Icon, row, text};
 
 use super::controls::{
     ButtonKind, CardRow, Choice, DESCRIPTION, Paint, SELECT_WIDTH, SelectAction, card,
-    folder_label, folding, icon_row, icon_toggle_row, nested, note, section, select_sized,
-    setting_row,
+    folder_label, icon_row, icon_toggle_row, nested, note, section, select_sized, setting_row,
 };
 use super::lists::{PermissionControl, permission_control};
 use super::paste_access::PasteAccess;
-use super::platform::{CalendarRequest, MeetingRequest, NotesAvailability, Os, PlatformRequest};
+use super::platform::{CalendarRequest, MeetingRequest, PlatformRequest};
 use super::settings::toggle_menu;
 use super::{Menu, Pane, ShortcutTarget, Ui, icons};
 use crate::app_settings::{
-    AppSettings, CALENDAR_LEAD_MINUTES, HotkeyBinding, MeetingRetention, MeetingSummaries,
-    ModifierSide,
+    AppSettings, CALENDAR_LEAD_MINUTES, HotkeyBinding, MeetingRetention, ModifierSide,
 };
-use crate::audio::hex_microphone::DriverActionState;
+use crate::audio::appa_microphone::DriverActionState;
 use crate::calendar::{CalendarAccess, CallProvider};
 use crate::desktop::i18n::{tr, tr_fill, tr_named};
 use crate::desktop::onboarding::{PermissionAction, PermissionKind, PermissionWarning};
 use crate::labs::Feature;
 
 /// A permission's row key, its name as System Settings lists it, and what
-/// Hex cannot do without it.
+/// Appa cannot do without it.
 fn permission_copy(
     kind: PermissionKind,
     accessibility_renamed: bool,
@@ -39,12 +37,12 @@ fn permission_copy(
         PermissionKind::Microphone => (
             "permission-microphone",
             tr("Microphone"),
-            tr("Hex cannot record dictation until microphone access is restored."),
+            tr("Appa cannot record dictation until microphone access is restored."),
         ),
         PermissionKind::Accessibility => (
             "permission-accessibility",
             accessibility_name(accessibility_renamed, accessibility_drag),
-            tr("Hex cannot recognize the dictation shortcut or paste into other apps."),
+            tr("Appa cannot recognize the dictation shortcut or paste into other apps."),
         ),
         PermissionKind::SystemAudio => (
             "permission-system-audio",
@@ -61,7 +59,7 @@ fn permission_copy(
 
 /// What System Settings calls the Accessibility list: macOS 27 renamed it to
 /// Device Control and Data Access, and 27.3 renamed it and stopped taking a
-/// dragged tile, so the newer name goes with the copy that adds Hex with +.
+/// dragged tile, so the newer name goes with the copy that adds Appa with +.
 pub(super) fn accessibility_name(renamed: bool, drag_supported: bool) -> &'static str {
     if renamed && !drag_supported {
         tr("System & App Protection Override")
@@ -105,11 +103,11 @@ pub(super) fn permissions_section(ui: &Ui, p: Paint) -> Option<El> {
                     p,
                     key,
                     name,
-                    Some(tr("Turns on when Hex restarts")),
+                    Some(tr("Turns on when Appa restarts")),
                     row_button(
                         p,
                         &format!("{key}-restart"),
-                        tr("Restart Hex"),
+                        tr("Restart Appa"),
                         ButtonKind::Secondary,
                         |ui: &mut Ui, _| {
                             ui.ask(PlatformRequest::Permission(PermissionAction::Restart))
@@ -119,15 +117,15 @@ pub(super) fn permissions_section(ui: &Ui, p: Paint) -> Option<El> {
             }
             let stale =
                 warning.kind == PermissionKind::Accessibility && ui.platform.stale(warning.kind);
-            // macOS 27.3's post-event preflight reads stale until Hex restarts,
+            // macOS 27.3's post-event preflight reads stale until Appa restarts,
             // so a TCC reset there would drop a grant that is already on: only
             // a restart can settle the row.
             let restart =
                 stale && ui.platform.accessibility_split && !ui.platform.accessibility_restart_done;
             let description = if restart {
-                tr("Turns on when Hex restarts")
+                tr("Turns on when Appa restarts")
             } else if stale {
-                tr("An older Hex entry can keep this off")
+                tr("An older Appa entry can keep this off")
             } else {
                 description
             };
@@ -167,9 +165,9 @@ fn paste_permission(ui: &Ui, p: Paint) -> Option<El> {
         .paste
         .filter(|paste| *paste != PasteAccess::Allowed)?;
     let description = if paste == PasteAccess::Declined {
-        tr("Without it, Hex copies your words and you press Ctrl+V.")
+        tr("Without it, Appa copies your words and you press Ctrl+V.")
     } else {
-        tr("Hex only sends the paste keystroke. It never sees your screen.")
+        tr("Appa only sends the paste keystroke. It never sees your screen.")
     };
     let control = permission_control(
         p,
@@ -192,7 +190,7 @@ fn paste_permission(ui: &Ui, p: Paint) -> Option<El> {
 }
 
 /// Records which untrusted permission rows are currently visible in the window
-/// so the macOS host clears retired Hex bundle IDs' stale TCC rows once in the
+/// so the macOS host clears retired Appa bundle IDs' stale TCC rows once in the
 /// background when a row appears.
 pub(super) fn update_shown_permissions(ui: &mut Ui) {
     use crate::desktop::onboarding::PermissionState;
@@ -217,7 +215,7 @@ pub(super) fn update_shown_permissions(ui: &mut Ui) {
             {
                 shown.push(PermissionKind::SystemAudio);
             }
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             if ui.pane == Pane::Annotate
                 && ui.settings.capture.enabled
                 && ui.captures.view == super::scrawl::View::Settings
@@ -263,192 +261,6 @@ pub(super) fn error_section(ui: &Ui, p: Paint) -> Option<El> {
     ))
 }
 
-fn notes_description(availability: NotesAvailability) -> &'static str {
-    match availability {
-        NotesAvailability::Available => tr("Titles and short summaries, written on this Mac"),
-        NotesAvailability::DeviceNotEligible => tr("This Mac does not support Apple Intelligence"),
-        NotesAvailability::NotEnabled => {
-            tr("Turn on Apple Intelligence in System Settings to write them on this Mac")
-        }
-        NotesAvailability::ModelNotReady => tr("The Apple Intelligence model is still downloading"),
-        NotesAvailability::UnsupportedSystem => tr("Requires macOS 26 or later"),
-        NotesAvailability::Unknown => tr("Apple Intelligence is unavailable"),
-    }
-}
-
-/// The second line of Summaries' On this Mac option: what it does, or why
-/// it can't be chosen and the fix.
-fn on_this_mac_detail(availability: NotesAvailability) -> &'static str {
-    match availability {
-        NotesAvailability::Available => tr("Apple Intelligence. Nothing leaves this Mac"),
-        NotesAvailability::NotEnabled => tr("Turn on Apple Intelligence in System Settings"),
-        other => notes_description(other),
-    }
-}
-
-/// Why Labs › Clean up with Apple Intelligence can't run on this Mac now: the
-/// same words Summaries uses, so every Apple Intelligence row gives one
-/// reason. `None` while it can run.
-pub(super) fn clean_up_note(availability: NotesAvailability) -> Option<String> {
-    let reason = match availability {
-        NotesAvailability::Available => return None,
-        NotesAvailability::DeviceNotEligible => tr("This Mac does not support Apple Intelligence"),
-        NotesAvailability::NotEnabled => tr("Turn on Apple Intelligence in System Settings"),
-        NotesAvailability::ModelNotReady => tr("The Apple Intelligence model is still downloading"),
-        NotesAvailability::UnsupportedSystem => tr("Requires macOS 26 or later"),
-        NotesAvailability::Unknown => tr("Apple Intelligence is unavailable"),
-    };
-    Some(reason.to_owned())
-}
-
-/// Meetings › Settings › After a meeting › Summaries: who writes a meeting's
-/// title and summary, with the OpenCode model nested under it while OpenCode
-/// writes them. A Mac picks Off, On this Mac, or OpenCode; elsewhere a
-/// switch turns OpenCode on. Nothing falls back: an unavailable choice stays
-/// chosen and says how to fix it.
-fn summaries_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
-    let chosen = ui.settings.meetings.summaries;
-    let managed = opencode_managed();
-    let mut rows: Vec<CardRow> = Vec::new();
-    if ui.platform.caps.os == Os::Macos {
-        let notes = ui.platform.notes;
-        let (description, color) = match chosen {
-            MeetingSummaries::Off => (tr("No titles or summaries"), p.muted()),
-            MeetingSummaries::Mac if notes.is_available() => (notes_description(notes), p.muted()),
-            MeetingSummaries::Mac => (notes_description(notes), p.warning()),
-            MeetingSummaries::OpenCode => {
-                (tr("Sends the transcript to your OpenCode model"), p.muted())
-            }
-        };
-        let label = |choice: MeetingSummaries| match choice {
-            MeetingSummaries::Off => tr("Off"),
-            MeetingSummaries::Mac => tr("On this Mac"),
-            MeetingSummaries::OpenCode => "OpenCode",
-        };
-        let options = [
-            SummariesOption {
-                choice: MeetingSummaries::Off,
-                detail: None,
-                disabled: false,
-            },
-            SummariesOption {
-                choice: MeetingSummaries::Mac,
-                detail: Some(on_this_mac_detail(notes)),
-                disabled: !notes.is_available(),
-            },
-            SummariesOption {
-                choice: MeetingSummaries::OpenCode,
-                detail: Some(if managed {
-                    super::managed_note()
-                } else {
-                    tr("Sends the transcript to your OpenCode model")
-                }),
-                disabled: managed,
-            },
-        ];
-        let menu = Menu::Pick("meeting-summaries");
-        let labels: Vec<&str> = options.iter().map(|option| label(option.choice)).collect();
-        let trigger = rune_kit::Select::new("meeting-summaries-control", &labels)
-            .appearance(rune_kit::SelectAppearance::Inline)
-            .current(Some(label(chosen)))
-            .open(ui.open == Some(menu))
-            .on_toggle(move |ui: &mut Ui| toggle_menu(ui, menu))
-            .trigger(p.k)
-            .label(tr("Summaries"))
-            .a11y_value(label(chosen));
-        let mut picker = rune_kit::Menu::new("meeting-summaries-menu")
-            .trigger(trigger)
-            .placement(rune_kit::Placement::BottomEnd)
-            .gutter(4.0)
-            .min_width(380.0)
-            .open(ui.open == Some(menu))
-            .on_close(|ui: &mut Ui| ui.open = None);
-        for option in options {
-            let mut item = rune_kit::MenuItem::new(label(option.choice))
-                .checked(option.choice == chosen)
-                .disabled(option.disabled);
-            if let Some(detail) = option.detail {
-                item = item.description(detail);
-            }
-            let choice = option.choice;
-            picker = picker.item(item.on_select(move |ui: &mut Ui| {
-                ui.open = None;
-                ui.update(|settings| settings.meetings.summaries = choice);
-            }));
-            if choice == MeetingSummaries::Off {
-                picker = picker.separator();
-            }
-        }
-        rows.push(
-            super::controls::icon_described_row(
-                p,
-                "meeting-summaries",
-                &icons::SPARKLES,
-                tr("Summaries"),
-                Some((description.to_owned(), color)),
-                picker.build(p.k, layer).mr(-8.0),
-            )
-            .into(),
-        );
-    } else if managed {
-        rows.push(
-            super::controls::managed_row(
-                p,
-                "meeting-summaries",
-                Some(&icons::SPARKLES),
-                tr("Summaries"),
-            )
-            .into(),
-        );
-    } else {
-        rows.push(
-            icon_toggle_row(
-                p,
-                "meeting-summaries",
-                &icons::SPARKLES,
-                tr("Summaries"),
-                tr("Titles and short summaries. Sends the transcript to your OpenCode model"),
-                chosen == MeetingSummaries::OpenCode,
-                |ui: &mut Ui| {
-                    let summaries = match ui.settings.meetings.summaries {
-                        MeetingSummaries::OpenCode => MeetingSummaries::Off,
-                        _ => MeetingSummaries::OpenCode,
-                    };
-                    ui.update(|settings| settings.meetings.summaries = summaries);
-                },
-            )
-            .into(),
-        );
-    }
-    let model = if summary_model_shown(ui) {
-        super::models::rows(ui, p, super::models::Target::MeetingSummary, layer)
-            .into_iter()
-            .map(super::controls::nested)
-            .chain(super::models::unavailable(
-                ui,
-                p,
-                crate::desktop::opencode_catalog::OpenCodeFeature::MeetingSummary,
-            ))
-            .collect()
-    } else {
-        Vec::new()
-    };
-    rows.push(folding("summary-model", model));
-    rows
-}
-
-/// One of Summaries' options on a Mac.
-struct SummariesOption {
-    choice: MeetingSummaries,
-    detail: Option<&'static str>,
-    disabled: bool,
-}
-
-/// Whether an organization turned OpenCode processing off.
-pub(super) fn opencode_managed() -> bool {
-    crate::policy::Policy::current().locks(crate::policy::Lock::OpenCodeProcessing)
-}
-
 /// The Meetings switch: the locked card's row under `DisableMeetings`, and the
 /// first row of Meetings › Settings.
 pub(super) fn meetings_toggle(ui: &Ui, p: Paint) -> El {
@@ -480,7 +292,7 @@ pub(super) fn meetings_settings(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<E
     let meetings = &ui.settings.meetings;
     let mut rows: Vec<CardRow> = vec![meetings_toggle(ui, p).into()];
     let mut recording = Vec::<CardRow>::new();
-    // Only macOS asks before Hex may hear the other participants.
+    // Only macOS asks before Appa may hear the other participants.
     if meetings.enabled && ui.platform.caps.permissions {
         let permitted = ui.platform.system_audio;
         let stale = !permitted && ui.platform.stale(PermissionKind::SystemAudio);
@@ -492,7 +304,7 @@ pub(super) fn meetings_settings(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<E
             Some(if permitted {
                 tr("Captures the other participants' audio")
             } else if stale {
-                tr("An older Hex entry can keep this off")
+                tr("An older Appa entry can keep this off")
             } else {
                 tr("Required to hear the other participants")
             }),
@@ -522,7 +334,7 @@ pub(super) fn meetings_settings(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<E
             rows.push(system_audio.into());
         }
     }
-    let mut after = Vec::new();
+    let mut after: Vec<CardRow> = Vec::new();
     let mut export: Vec<CardRow> = Vec::new();
     if meetings.enabled {
         // Labs › Choose meeting audio: which app or output the system track
@@ -564,21 +376,6 @@ pub(super) fn meetings_settings(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<E
                 .into(),
             );
         }
-        recording.push(
-            icon_toggle_row(
-                p,
-                "meeting-live-chapters",
-                &icons::LIST,
-                tr("Live chapters"),
-                tr("Split a meeting's text into chapters while it records"),
-                meetings.live_chapters,
-                |ui: &mut Ui| {
-                    let on = !ui.settings.meetings.live_chapters;
-                    ui.update(|settings| settings.meetings.live_chapters = on);
-                },
-            )
-            .into(),
-        );
         // Labs › Meeting shortcut: start or stop recording a meeting with a
         // keyboard shortcut.
         if Feature::MeetingShortcut.on(&ui.settings) && ui.records_shortcuts() {
@@ -592,11 +389,6 @@ pub(super) fn meetings_settings(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<E
                 Some(tr("Start or stop recording a meeting")),
             ));
         }
-        // Labs › Meeting radar: watched names or topics for remote turns.
-        if Feature::MeetingRadar.on(&ui.settings) {
-            recording.push(super::meetings::radar_terms::row(ui, p).into());
-        }
-        after.extend(summaries_rows(ui, p, layer));
         after.push(retention_row(ui, p, layer).into());
         after.push(audio_retention_row(ui, p, layer).into());
         export.push(
@@ -706,11 +498,11 @@ fn retention_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         tr("Keep meetings"),
         match chosen {
             None => Some(tr(
-                "Moves new meetings in Hex to the Trash. Exported Markdown stays.",
+                "Moves new meetings in Appa to the Trash. Exported Markdown stays.",
             )),
             Some(MeetingRetention::Forever) => None,
             Some(_) => Some(tr(
-                "Moves meetings in Hex to the Trash. Exported Markdown stays.",
+                "Moves meetings in Appa to the Trash. Exported Markdown stays.",
             )),
         },
         control,
@@ -838,54 +630,33 @@ fn audio_retention_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     )
 }
 
-/// Whether the summary model picker shows: Meetings › Settings with
-/// Summaries set to OpenCode. The window reads the OpenCode catalog only
-/// while it does.
-pub(super) fn summary_model_shown(ui: &Ui) -> bool {
-    ui.pane == Pane::Meetings
-        && !ui.labs_open
-        && super::meetings::available(ui)
-        && ui.meetings.view == super::meetings::View::Settings
-        && ui.settings.meetings.enabled
-        && ui.settings.meetings.summaries == MeetingSummaries::OpenCode
-        && !opencode_managed()
-}
-
-/// What the summary model row says about a saved `provider/model` it can't
-/// use, such as one typed with `hex settings`; `None` when it can.
-pub(super) fn summary_model_problem(saved: &str) -> Option<&'static str> {
-    (!saved.trim().is_empty() && crate::meeting::generator::parse_model(saved).is_none()).then(|| {
-        tr("Write it as provider/model, such as openai/gpt-5.4-mini. Until then, Hex uses OpenCode's default model")
-    })
-}
-
 static ZOOM_ICON: Icon = Icon {
-    name: "hex-provider-zoom",
+    name: "appa-provider-zoom",
     view: 16.0,
     body: include_str!("../../assets/icons/providers/zoom.svg"),
 };
 static MEET_ICON: Icon = Icon {
-    name: "hex-provider-meet",
+    name: "appa-provider-meet",
     view: 16.0,
     body: include_str!("../../assets/icons/providers/meet.svg"),
 };
 static TEAMS_ICON: Icon = Icon {
-    name: "hex-provider-teams",
+    name: "appa-provider-teams",
     view: 16.0,
     body: include_str!("../../assets/icons/providers/teams.svg"),
 };
 static SLACK_ICON: Icon = Icon {
-    name: "hex-provider-slack",
+    name: "appa-provider-slack",
     view: 16.0,
     body: include_str!("../../assets/icons/providers/slack.svg"),
 };
 static WEBEX_ICON: Icon = Icon {
-    name: "hex-provider-webex",
+    name: "appa-provider-webex",
     view: 16.0,
     body: include_str!("../../assets/icons/providers/webex.svg"),
 };
 static CALL_ICON: Icon = Icon {
-    name: "hex-provider-call",
+    name: "appa-provider-call",
     view: 16.0,
     body: include_str!("../../assets/icons/providers/call.svg"),
 };
@@ -930,7 +701,7 @@ fn calendar_rows(ui: &Ui, p: Paint, layer: &mut Vec<El>, rows: &mut Vec<El>) {
             &icons::CALENDAR,
             tr("Calendar access is off"),
             Some(tr(
-                "Allow Hex under Privacy & Security › Calendars to get meeting reminders",
+                "Allow Appa under Privacy & Security › Calendars to get meeting reminders",
             )),
             row_button(
                 p,
@@ -1159,11 +930,11 @@ fn calendars_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
 
 /// The virtual microphone driver's row: install, update, or uninstall it.
 pub(super) fn driver_row(ui: &Ui, p: Paint) -> El {
-    let title = tr("Hex Microphone");
-    let Some(status) = &ui.platform.hex_microphone else {
+    let title = tr("Appa Microphone");
+    let Some(status) = &ui.platform.appa_microphone else {
         return setting_row(
             p,
-            "hex-mic-driver",
+            "appa-mic-driver",
             title,
             Some(tr("Checking…")),
             row().key("none"),
@@ -1185,9 +956,9 @@ pub(super) fn driver_row(ui: &Ui, p: Paint) -> El {
     } else if in_use {
         tr("In use").into()
     } else if status.driver_loaded {
-        tr("Select Hex Microphone as the input in your call app").into()
+        tr("Select Appa Microphone as the input in your call app").into()
     } else if status.driver_bundle_installed {
-        tr("Hex Microphone is installed but unavailable").into()
+        tr("Appa Microphone is installed but unavailable").into()
     } else {
         tr("Installation briefly restarts system audio").into()
     };
@@ -1214,24 +985,24 @@ pub(super) fn driver_row(ui: &Ui, p: Paint) -> El {
                         } else {
                             tr("Retry")
                         },
-                        PlatformRequest::InstallHexMicrophone,
+                        PlatformRequest::InstallAppaMicrophone,
                     ));
                 }
                 controls = controls.child(action(
                     "uninstall",
                     tr("Uninstall"),
-                    PlatformRequest::UninstallHexMicrophone,
+                    PlatformRequest::UninstallAppaMicrophone,
                 ));
             } else {
                 controls = controls.child(action(
                     "install",
-                    tr("Install Hex Microphone"),
-                    PlatformRequest::InstallHexMicrophone,
+                    tr("Install Appa Microphone"),
+                    PlatformRequest::InstallAppaMicrophone,
                 ));
             }
         }
     }
-    setting_row(p, "hex-mic-driver", title, Some(&description), controls)
+    setting_row(p, "appa-mic-driver", title, Some(&description), controls)
 }
 
 /// `target`'s modifier-only shortcut moved to `side`, unless that collides

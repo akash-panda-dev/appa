@@ -1,7 +1,7 @@
 use super::*;
 use crate::app_settings::{
     HotkeyBinding, HotkeyKey, HotkeyModifiers, LabsSettings, MeetingRetention, MeetingSettings,
-    MeetingSummaries, RecordingAudioBehavior,
+    RecordingAudioBehavior,
 };
 use crate::dictation::vocabulary::VocabularyEntry;
 use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
@@ -39,7 +39,7 @@ impl SettingsFile {
     fn new(data: &[u8]) -> Self {
         let sequence = crate::app_settings::SETTINGS_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let directory = std::env::temp_dir().join(format!(
-            "hex-settings-recovery-{}-{sequence}",
+            "appa-settings-recovery-{}-{sequence}",
             std::process::id()
         ));
         fs::create_dir_all(&directory).unwrap();
@@ -164,7 +164,6 @@ fn a_retired_playground_switch_loads_cleanly_without_backup() {
         assert!(settings.screen_vocabulary);
         assert!(settings.learn_from_corrections);
         assert!(settings.meetings.speaker_names);
-        assert!(settings.meetings.live_chapters);
         assert!(
             file.backups().is_empty(),
             "must not create unreadable backup"
@@ -172,35 +171,51 @@ fn a_retired_playground_switch_loads_cleanly_without_backup() {
     }
 }
 
-/// SenseVoice Small was removed from the catalog for its upstream licence. A
-/// settings file that still chooses it costs only the speech model: the rest
-/// loads, launch is not refused, and the file stays as its owner left it.
+/// SenseVoice Small and Parakeet Unified English were removed from the
+/// catalog for their upstream licences, and Apple Speech for being a closed
+/// recognizer. A settings file that
+/// still chooses one costs only the speech model: the rest loads, launch is
+/// not refused, and the file stays as its owner left it.
 #[test]
 fn a_removed_catalog_model_falls_back_without_blocking_launch() {
-    let raw = br#"{
-        "sound_effects": false,
-        "meetings": {"enabled": true},
-        "transcription": {"model": "sense_voice_small", "language": "zh"}
-    }"#;
-    let file = SettingsFile::new(raw);
-    let (settings, issue) = AppSettings::load_checked_from(&file.path).unwrap();
-    assert!(
-        issue.is_none(),
-        "a removed model is not unreadable settings"
-    );
-    assert_eq!(
-        settings.transcription,
-        TranscriptionSelection::default(),
-        "the removed model falls back to the default selection"
-    );
-    assert!(!settings.sound_effects);
-    assert!(settings.meetings.enabled);
-    assert_eq!(
-        fs::read(&file.path).unwrap(),
-        raw,
-        "a stale model never rewrites the file"
-    );
-    assert!(file.backups().is_empty());
+    for (model, language) in [
+        ("sense_voice_small", "zh"),
+        ("apple_speech", "de"),
+        ("parakeet_unified_en", "en"),
+    ] {
+        let raw = format!(
+            r#"{{
+            "sound_effects": false,
+            "migrations": ["streaming-english-model"],
+            "meetings": {{"enabled": true}},
+            "transcription": {{"model": "{model}", "language": "{language}"}}
+        }}"#
+        );
+        let file = SettingsFile::new(raw.as_bytes());
+        let (settings, issue) = AppSettings::load_checked_from(&file.path).unwrap();
+        assert!(
+            issue.is_none(),
+            "a removed model ({model}) is not unreadable settings"
+        );
+        // The default model, Cohere Transcribe 2, speaks each of these
+        // languages, so the saved language stays.
+        assert_eq!(
+            settings.transcription,
+            TranscriptionSelection {
+                model: TranscriptionSelection::default().model,
+                language: language.into(),
+            },
+            "{model} falls back to the default model"
+        );
+        assert!(!settings.sound_effects);
+        assert!(settings.meetings.enabled);
+        assert_eq!(
+            fs::read(&file.path).unwrap(),
+            raw.as_bytes(),
+            "a stale model never rewrites the file"
+        );
+        assert!(file.backups().is_empty());
+    }
 }
 
 #[test]
@@ -291,7 +306,7 @@ fn saved_mode_choices_and_five_shortcuts_survive_an_unrelated_edit() {
     }
 }
 
-/// The embedded service `hex transcribe` and the TypeScript SDK start reads
+/// The embedded service `appa transcribe` and the TypeScript SDK start reads
 /// the saved vocabulary, its boost, and the Labs switches with the decode a
 /// launch uses, writing nothing back. They produce the expected bias.
 #[test]
@@ -442,7 +457,7 @@ fn unreadable_launch_shows_a_note() {
 }
 
 #[test]
-fn unset_retention_saves_a_shape_older_hex_can_read() {
+fn unset_retention_saves_a_shape_older_appa_can_read() {
     // The meeting field in 46c3c762 was non-optional, defaulting to Forever.
     #[derive(Deserialize)]
     struct OldMeetings {
@@ -495,7 +510,7 @@ fn saved_keys_are_sorted_at_every_level() {
     for (key, value) in [
         ("sound_effect_volume", "0.37"),
         ("recording_duck_volume", "0.2"),
-        ("hex_microphone_strength", "1.0"),
+        ("appa_microphone_strength", "1.0"),
     ] {
         let line = format!("\"{key}\": {value}");
         assert!(
@@ -665,25 +680,6 @@ fn a_microphone_linger_window_from_the_choices_keeps_its_seconds() {
         settings.labs.keep_microphone_open_for(),
         Some(std::time::Duration::from_secs(180))
     );
-}
-
-#[test]
-fn an_invalid_voice_prompt_phrase_loads_the_default_and_keeps_its_switch() {
-    let original =
-        br#"{"labs":{"voice_prompt":true,"voice_prompt_phrase":"nope","live_text":true}}"#;
-    let file = SettingsFile::new(original);
-    let settings = AppSettings::load_from(&file.path).unwrap();
-    assert!(
-        settings.labs.voice_prompt,
-        "the switch stays as saved; only the phrase falls back"
-    );
-    assert_eq!(
-        settings.labs.voice_prompt_phrase,
-        crate::dictation::voice_prompt::DEFAULT_PHRASE
-    );
-    assert!(settings.labs.live_text);
-    assert_eq!(fs::read(&file.path).unwrap(), original);
-    assert!(file.backups().is_empty());
 }
 
 #[test]
@@ -934,7 +930,7 @@ fn a_save_that_moves_the_dictation_shortcut_clears_a_saved_shortcut_sharing_it()
 fn invalid_transcription_language_keeps_unrelated_settings() {
     let file = SettingsFile::new(
         &serde_json::to_vec(&json!({
-            "transcription": {"model": "parakeet_unified_en", "language": "not-a-language"},
+            "transcription": {"model": "parakeet_v3", "language": "not-a-language"},
             "sound_effect_volume": 0.37
         }))
         .unwrap(),
@@ -994,6 +990,15 @@ fn unknown_keys_are_ignored_without_repair() {
     assert!(settings.meetings.enabled);
 }
 
+/// Appa no longer has an updater; a saved update channel still loads.
+#[test]
+fn a_saved_update_channel_from_the_retired_updater_loads_without_repair() {
+    let (settings, repaired) =
+        decode(br#"{"updates":{"channel":"dev"},"meetings":{"enabled":true}}"#);
+    assert!(!repaired);
+    assert!(settings.meetings.enabled);
+}
+
 #[test]
 fn first_save_preserves_exact_original_once_even_after_reload() {
     let original =
@@ -1031,7 +1036,7 @@ fn malformed_json_uses_defaults_and_refuses_to_be_replaced() {
     assert!(message.contains("isn't valid JSON"), "{message}");
     assert!(message.contains("line 4 column 1"), "{message}");
     assert!(
-        message.contains("Fix or remove it, then restart Hex"),
+        message.contains("Fix or remove it, then restart Appa"),
         "{message}"
     );
     assert!(message.contains("Nothing was saved"), "{message}");
@@ -1044,11 +1049,11 @@ fn malformed_json_uses_defaults_and_refuses_to_be_replaced() {
     let error = modified.write_to(&file.path).unwrap_err();
     let message = format!("{error:#}");
     assert!(
-        message.contains("couldn't be read when Hex loaded it"),
+        message.contains("couldn't be read when Appa loaded it"),
         "{message}"
     );
     assert!(
-        message.contains("Restart Hex to load the fixed file"),
+        message.contains("Restart Appa to load the fixed file"),
         "{message}"
     );
     assert_eq!(fs::read(&file.path).unwrap(), b"{}");
@@ -1079,11 +1084,11 @@ fn stale_defaults_cannot_replace_a_file_fixed_while_the_process_runs() {
     let error = stale.write_to(&file.path).unwrap_err();
     let message = format!("{error:#}");
     assert!(
-        message.contains("couldn't be read when Hex loaded it"),
+        message.contains("couldn't be read when Appa loaded it"),
         "{message}"
     );
     assert!(
-        message.contains("Restart Hex to load the fixed file"),
+        message.contains("Restart Appa to load the fixed file"),
         "{message}"
     );
     assert_eq!(fs::read(&file.path).unwrap(), fixed);
@@ -1096,7 +1101,7 @@ fn stale_defaults_cannot_replace_a_file_fixed_while_the_process_runs() {
     let (read, _) = AppSettings::read_from(&file.path).unwrap();
     assert_eq!(read.sound_effect_volume, 0.37);
     let error = stale.write_to(&file.path).unwrap_err();
-    assert!(format!("{error:#}").contains("couldn't be read when Hex loaded it"));
+    assert!(format!("{error:#}").contains("couldn't be read when Appa loaded it"));
     assert_eq!(fs::read(&file.path).unwrap(), fixed);
     assert!(file.backups().is_empty());
 
@@ -1118,7 +1123,7 @@ fn non_object_json_uses_defaults_and_refuses_to_be_replaced() {
         let message = format!("{error:#}");
         assert!(message.contains("must be a JSON object"), "{message}");
         assert!(
-            message.contains("Fix or remove it, then restart Hex"),
+            message.contains("Fix or remove it, then restart Appa"),
             "{message}"
         );
         assert_eq!(fs::read(&file.path).unwrap(), original);
@@ -1132,7 +1137,7 @@ fn a_broken_settings_file_is_named_at_launch_with_its_parse_error() {
     let note = launch_note(&file.path).unwrap();
     assert!(note.contains("started with defaults"), "{note}");
     assert!(note.contains("Your file wasn't changed"), "{note}");
-    assert!(note.contains("then restart Hex"), "{note}");
+    assert!(note.contains("then restart Appa"), "{note}");
     assert!(note.contains("line 4 column 1"), "{note}");
 
     let file = SettingsFile::new(b"[]");
@@ -1244,13 +1249,9 @@ fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     let file = SettingsFile::new(
         br#"{"meetings":{"enabled":true,"summarize_with_apple_intelligence":false,"summarize_with_opencode":true},"labs":{"live_text":true}}"#,
     );
-    let policy = Policy::default()
-        .with(Lock::Meetings)
-        .with(Lock::OpenCodeProcessing)
-        .with(Lock::Labs);
+    let policy = Policy::default().with(Lock::Meetings).with(Lock::Labs);
     let (mut settings, _) = AppSettings::read_managed_from(&file.path, policy).unwrap();
     assert!(!settings.meetings.enabled);
-    assert_eq!(settings.meetings.summaries, MeetingSummaries::Off);
     assert!(!settings.labs.live_text);
 
     // Saving another change, or the locked switch itself, keeps the file's.
@@ -1259,7 +1260,7 @@ fn a_managed_lock_reads_off_and_never_rewrites_the_saved_switch() {
     settings.write_managed_to(&file.path, policy).unwrap();
     let saved: serde_json::Value = serde_json::from_slice(&fs::read(&file.path).unwrap()).unwrap();
     assert_eq!(saved["meetings"]["enabled"], json!(true));
-    assert_eq!(saved["meetings"]["summaries"], json!("opencode"));
+    assert!(saved["meetings"].get("summaries").is_none());
     assert_eq!(saved["labs"]["live_text"], json!(true));
     assert_eq!(saved["sound_effects"], json!(false));
 
@@ -1326,4 +1327,36 @@ fn a_model_switch_swap_saves_both_selections() {
     let reloaded = AppSettings::load_from(&file.path).unwrap();
     assert_eq!(reloaded.transcription, saved.transcription);
     assert_eq!(reloaded.model_switch_other, saved.model_switch_other);
+}
+
+#[test]
+fn a_removed_model_is_saved_over_without_a_backup_and_keeps_its_language() {
+    for (model, language) in [("parakeet_unified_en", "en"), ("apple_speech", "fi")] {
+        let raw = format!(
+            r#"{{
+            "transcription": {{"model": "{model}", "language": "{language}"}},
+            "transcription_recents": [
+                {{"model": "{model}", "language": "{language}"}},
+                {{"model": "whisper_large_v3_turbo", "language": "{language}"}}
+            ]
+        }}"#
+        );
+        let file = SettingsFile::new(raw.as_bytes());
+        let policy = Policy::default();
+        let base = AppSettings::read_managed_from(&file.path, policy)
+            .unwrap()
+            .0;
+        assert_eq!(
+            base.transcription,
+            crate::transcription::models::recommended_selection(language),
+            "{model} moves to {language}'s recommended model"
+        );
+        let mut candidate = base.clone();
+        candidate.sound_effect_volume = 0.37;
+        base.update_at(&candidate, &file.path, policy).unwrap();
+        assert!(file.backups().is_empty(), "{model} is not damage");
+        let saved = String::from_utf8(fs::read(&file.path).unwrap()).unwrap();
+        assert!(!saved.contains(model), "{saved}");
+        assert!(saved.contains("whisper_large_v3_turbo"), "{saved}");
+    }
 }

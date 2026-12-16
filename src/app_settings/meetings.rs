@@ -54,14 +54,6 @@ pub struct MeetingSettings {
     pub hotkey: Option<HotkeyBinding>,
     /// Folder for finished Markdown transcripts; `None` uses the default.
     pub output_folder: Option<PathBuf>,
-    /// Who titles finished meetings and writes their two-sentence summary.
-    pub summaries: MeetingSummaries,
-    /// Retired: read once by the summaries migration, never written.
-    #[serde(default, skip_serializing)]
-    pub summarize_with_apple_intelligence: Option<bool>,
-    /// Retired: read once by the summaries migration, never written.
-    #[serde(default, skip_serializing)]
-    pub summarize_with_opencode: Option<bool>,
     /// Show the floating recording indicator while a meeting is recording.
     pub show_recording_indicator: bool,
     /// Screen corner the floating recording indicator snaps to after dragging.
@@ -99,19 +91,11 @@ pub struct MeetingSettings {
     /// Name remote speakers in meeting transcripts from Slack huddles
     /// (macOS and Windows); on by default.
     pub speaker_names: bool,
-    /// Split a meeting's text into chapters while it records; on by
-    /// default.
-    pub live_chapters: bool,
-    /// A recording Hex started on its own stops once its call app has left
+    /// A recording Appa started on its own stops once its call app has left
     /// the microphone and gone quiet for 30 s (macOS).
     pub stop_when_call_ends: bool,
     /// How finished meetings are written to `output_folder`.
     pub export: MeetingExportSettings,
-    /// The OpenCode `provider/model` that writes meeting notes when
-    /// `summaries` is OpenCode; left out of the file while unset, when
-    /// OpenCode's own default model writes them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub opencode_model: Option<String>,
 }
 
 /// How finished meetings are written to the meetings folder.
@@ -124,60 +108,6 @@ pub struct MeetingExportSettings {
     /// The transcript exports as `<stem>.transcript.md` and the notes go to
     /// `<stem>.notes.md` beside it, linking back to the transcript.
     pub notes_file: bool,
-}
-
-/// Who writes meeting titles and summaries. There is no fallback: Mac never
-/// sends the transcript to OpenCode, and OpenCode never runs on this Mac.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-#[repr(u8)]
-pub enum MeetingSummaries {
-    Off = 0,
-    /// Apple Intelligence on this Mac (macOS only).
-    Mac = 1,
-    /// The OpenCode model, which the transcript is sent to.
-    #[serde(rename = "opencode")]
-    OpenCode = 2,
-}
-
-impl MeetingSummaries {
-    #[cfg(test)]
-    pub const ALL: [Self; 3] = [Self::Off, Self::Mac, Self::OpenCode];
-
-    /// On this Mac on macOS, otherwise off.
-    pub const fn platform_default() -> Self {
-        if cfg!(target_os = "macos") {
-            Self::Mac
-        } else {
-            Self::Off
-        }
-    }
-
-    pub(super) const fn decode(value: u8) -> Self {
-        match value {
-            1 => Self::Mac,
-            2 => Self::OpenCode,
-            _ => Self::Off,
-        }
-    }
-
-    /// What the two retired switches meant: Apple Intelligence on wins on a
-    /// Mac (its OpenCode fallback is gone); elsewhere only OpenCode counted.
-    pub(super) fn from_retired(apple_intelligence: bool, opencode: bool) -> Self {
-        if cfg!(target_os = "macos") && apple_intelligence {
-            Self::Mac
-        } else if opencode {
-            Self::OpenCode
-        } else {
-            Self::Off
-        }
-    }
-}
-
-impl Default for MeetingSummaries {
-    fn default() -> Self {
-        Self::platform_default()
-    }
 }
 
 /// How long a finished meeting is kept, counted from when it ended.
@@ -241,7 +171,7 @@ impl MeetingRetention {
 #[serde(default)]
 pub struct CalendarSettings {
     /// Set once the user clicks Connect calendar and macOS grants access;
-    /// Hex never asks for calendar access before that.
+    /// Appa never asks for calendar access before that.
     pub connected: bool,
     /// Calendars left out of reminders, by EventKit identifier. Every
     /// calendar is included by default, so new ones are too.
@@ -291,7 +221,7 @@ impl CalendarSettings {
     }
 }
 
-/// The common call services Hex names, by provider key (the app's
+/// The common call services Appa names, by provider key (the app's
 /// canonical bundle ID, or the website host for browser services) and
 /// English name.
 pub const KNOWN_MEETING_PROVIDERS: [(&str, &str); 8] = [
@@ -305,7 +235,7 @@ pub const KNOWN_MEETING_PROVIDERS: [(&str, &str); 8] = [
     ("com.hnc.Discord", "Discord"),
 ];
 
-/// The other call services Hex names and offers, by the same provider keys.
+/// The other call services Appa names and offers, by the same provider keys.
 pub const MORE_MEETING_PROVIDERS: [(&str, &str); 41] = [
     ("org.whispersystems.signal-desktop", "Signal"),
     ("ru.keepcoder.Telegram", "Telegram"),
@@ -350,7 +280,7 @@ pub const MORE_MEETING_PROVIDERS: [(&str, &str); 41] = [
     ("app.karat.io", "Karat"),
 ];
 
-/// What Hex does when it detects a call from a provider. Shown as Ask each
+/// What Appa does when it detects a call from a provider. Shown as Ask each
 /// time, Always record, and Don't offer; the stored names predate
 /// those and stay so older builds can read the file.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -406,7 +336,6 @@ fn legacy_never_offer() -> MeetingPolicy {
 
 pub(super) const DEFAULT_SHOW_RECORDING_INDICATOR: bool = true;
 pub(super) const DEFAULT_SPEAKER_NAMES: bool = true;
-pub(super) const DEFAULT_LIVE_CHAPTERS: bool = true;
 
 impl Default for MeetingSettings {
     fn default() -> Self {
@@ -414,9 +343,6 @@ impl Default for MeetingSettings {
             enabled: false,
             hotkey: None,
             output_folder: None,
-            summaries: MeetingSummaries::platform_default(),
-            summarize_with_apple_intelligence: None,
-            summarize_with_opencode: None,
             show_recording_indicator: DEFAULT_SHOW_RECORDING_INDICATOR,
             recording_indicator_corner: MeetingIndicatorCorner::TopRight,
             recording_indicator_display: None,
@@ -426,10 +352,8 @@ impl Default for MeetingSettings {
             retention: None,
             audio_retention: None,
             speaker_names: DEFAULT_SPEAKER_NAMES,
-            live_chapters: DEFAULT_LIVE_CHAPTERS,
             stop_when_call_ends: false,
             export: MeetingExportSettings::default(),
-            opencode_model: None,
         }
     }
 }
@@ -488,13 +412,8 @@ pub fn meetings_off_reason() -> &'static str {
     if crate::policy::Policy::current().locks(crate::policy::Lock::Meetings) {
         crate::policy::Lock::Meetings.refusal()
     } else {
-        "Meetings are off; turn them on with `hex settings set meetings.enabled on`"
+        "Meetings are off; turn them on with `appa settings set meetings.enabled on`"
     }
-}
-
-/// Who writes meeting notes, as last applied.
-pub fn meeting_summaries() -> MeetingSummaries {
-    MeetingSummaries::decode(MEETING_SUMMARIES.load(Ordering::Acquire))
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -536,7 +455,7 @@ pub fn meeting_default_policy() -> MeetingPolicy {
 
 /// [`MeetingSettings::retention`] for the running meeting controller.
 /// The retention the user chose, `None` until they choose. A process that
-/// never loaded settings (`hex mcp`, `hex meetings`) reads it from
+/// never loaded settings (`appa mcp`, `appa meetings`) reads it from
 /// `settings.json` without migrating or writing anything.
 pub fn meeting_retention() -> Option<MeetingRetention> {
     match MEETING_RETENTION.load(Ordering::Acquire) {
@@ -603,13 +522,6 @@ pub fn meeting_speaker_names() -> bool {
     cfg!(any(target_os = "macos", target_os = "windows"))
         && !crate::policy::Policy::current().locks(crate::policy::Lock::Meetings)
         && MEETING_SPEAKER_NAMES.load(Ordering::Acquire)
-}
-
-/// Meetings › Settings' Live chapters, as last applied (`meetings.live_chapters`,
-/// while Meetings is not locked by policy).
-pub fn meeting_live_chapters() -> bool {
-    !crate::policy::Policy::current().locks(crate::policy::Lock::Meetings)
-        && MEETING_LIVE_CHAPTERS.load(Ordering::Acquire)
 }
 
 /// Meetings › Settings' Stop when the call ends, as last applied (read on
@@ -848,9 +760,7 @@ mod tests {
     fn graduated_meeting_settings_default_on_even_for_older_files() {
         let defaults = MeetingSettings::default();
         assert!(defaults.speaker_names);
-        assert!(defaults.live_chapters);
         let parsed: MeetingSettings = serde_json::from_str(r#"{"enabled":true}"#).unwrap();
         assert!(parsed.speaker_names);
-        assert!(parsed.live_chapters);
     }
 }

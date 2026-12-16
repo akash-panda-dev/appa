@@ -16,7 +16,7 @@ use crate::durable::{lock_contended, sync_directory, sync_file};
 const SAMPLE_RATE: u32 = 16_000;
 /// A recording's first-audio time before any audio has arrived.
 const NO_AUDIO_YET: u64 = u64::MAX;
-/// Beside the manifest of a meeting Hex quit while recording or during its
+/// Beside the manifest of a meeting Appa quit while recording or during its
 /// final transcription: its audio is
 /// saved and its final transcript runs at the next launch.
 const FINAL_PENDING_FILE: &str = "final.pending";
@@ -59,10 +59,8 @@ mod entry;
 mod export_name;
 mod finish;
 pub(crate) mod finished_events;
-pub(crate) mod generator;
 #[cfg(target_os = "macos")]
 pub(crate) mod import;
-mod language;
 #[cfg(any(target_os = "windows", test))]
 mod loopback_route;
 mod markdown;
@@ -70,7 +68,6 @@ pub(crate) mod mcp;
 mod notes;
 mod notes_file;
 pub mod query;
-pub mod radar;
 mod recording;
 mod recovery;
 mod retention;
@@ -88,8 +85,6 @@ mod warning;
 pub(crate) mod watcher;
 mod write;
 pub use capture::{TrackActivity, microphone_muted, track_activity, track_levels};
-#[cfg(all(debug_assertions, target_os = "macos"))]
-pub use chapters::chapters_file;
 #[cfg(target_os = "macos")]
 pub use chapters::section_for_id;
 pub use chapters::{Chapter, chapter_entries};
@@ -102,10 +97,7 @@ pub(crate) use finish::keep_or_discard;
 pub use markdown::{
     live_transcript_markdown, render_turns_markdown, section_markdown, transcript_markdown,
 };
-pub use notes::{MeetingNotes, display_title, notes_in_progress, notes_wanted, spawn_summary};
-#[cfg(all(debug_assertions, target_os = "macos"))]
-pub use notes::{summarize, summarize_file};
-pub use radar::playback_muted;
+pub use notes::{MeetingNotes, display_title, notes_in_progress};
 pub use recording::recording;
 #[cfg(test)]
 pub use retention::audio_expired;
@@ -138,7 +130,7 @@ pub struct MeetingStart {
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TitleSource {
-    /// The app-and-time title Hex made up.
+    /// The app-and-time title Appa made up.
     #[default]
     Default,
     /// The detected call's own name, such as a browser tab's.
@@ -163,9 +155,13 @@ pub struct MeetingCalendar {
 pub enum RecordingUpdate {
     /// Capture started; `id` identifies the meeting folder and `title` is the one it shows.
     Started { id: String, title: String },
-    /// A provisional title from the transcript so far.
+    /// A provisional title from the transcript so far. Nothing sends it
+    /// since meeting summaries were removed; kept until the live-title UI goes.
+    #[allow(dead_code)]
     Retitled { title: String },
-    /// The live chapters so far (Labs).
+    /// The live chapters so far. Nothing sends it since live chapters were
+    /// removed; kept until the chapters UI goes.
+    #[allow(dead_code)]
     Chapters(Vec<Chapter>),
     /// The microphone's captured audio became digitally silent, or its
     /// audio returned.
@@ -183,7 +179,7 @@ pub fn toggle_from_shortcut() {
     }
     #[cfg(target_os = "macos")]
     let result = crate::macos_rune::runtime()
-        .ok_or_else(|| "Hex's runtime is not running".to_owned())
+        .ok_or_else(|| "Appa's runtime is not running".to_owned())
         .and_then(|runtime| runtime.meeting(MeetingRequest::Toggle));
     #[cfg(not(target_os = "macos"))]
     let result = runtime::request(MeetingRequest::Toggle);
@@ -220,8 +216,6 @@ pub enum MeetingRequest {
     /// Start a manual meeting when idle, or stop the active recording
     /// (Labs › Meeting shortcut).
     Toggle,
-    /// Regenerate Apple Intelligence notes for a completed meeting.
-    Summarize(String),
     /// Import a local audio file as a meeting (macOS; Labs › Import audio).
     Import(PathBuf),
     /// Delete selected lines from a saved meeting's transcript
@@ -230,12 +224,9 @@ pub enum MeetingRequest {
         id: String,
         entries: Vec<TranscriptEntryKey>,
     },
-    /// Leave Hex's microphone out of the recording under way, or put it back
+    /// Leave Appa's microphone out of the recording under way, or put it back
     /// (macOS; Labs › Mute the microphone while recording).
     SetMicrophoneMuted(bool),
-    /// Mute call playback to ears while continuing to record and transcribe,
-    /// or restore it (macOS; Labs › Meeting radar).
-    SetPlaybackMuted(bool),
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -267,7 +258,7 @@ pub struct MeetingManifest {
     /// while `title` is the default and no notes title exists.
     #[serde(default)]
     pub provisional_title: Option<String>,
-    /// Apple Intelligence notes generated after final publication.
+    /// Notes generated after final publication.
     #[serde(default)]
     pub notes: Option<MeetingNotes>,
     #[serde(default)]
@@ -293,7 +284,7 @@ pub struct MeetingManifest {
     /// kept 7 days by default. Older meetings stay until then.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub retention_applies: bool,
-    /// SHA-256 of the exported Markdown as Hex last wrote it, so Hex's own
+    /// SHA-256 of the exported Markdown as Appa last wrote it, so Appa's own
     /// rewrites know the copy is still the one it wrote.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub export_sha256: Option<String>,
@@ -301,12 +292,12 @@ pub struct MeetingManifest {
     /// wrote one, tracked so renames, Trash, and retention follow it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes_export_path: Option<PathBuf>,
-    /// SHA-256 of the notes file as Hex last wrote it. A later notes
+    /// SHA-256 of the notes file as Appa last wrote it. A later notes
     /// regeneration rewrites it only while it still matches, so a copy the
     /// user edited stays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes_export_sha256: Option<String>,
-    /// The tracked notes file was deleted outside Hex. Hex forgets its path
+    /// The tracked notes file was deleted outside Appa. Appa forgets its path
     /// and never writes another notes file for this meeting.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub notes_export_removed: bool,
@@ -480,14 +471,11 @@ pub fn record(
     updates: Option<SyncSender<RecordingUpdate>>,
 ) -> Result<MeetingManifest> {
     if crate::desktop::process_exit::quitting() {
-        return Err(eyre!("Hex is quitting"));
+        return Err(eyre!("Appa is quitting"));
     }
     let (_, transcription_selection) = crate::app_settings::transcription_selection();
     let transcription_model = crate::transcription::models::validate(&transcription_selection)?;
-    if !crate::transcription::models::is_installed(
-        &transcription_model,
-        &transcription_selection.language,
-    ) {
+    if !crate::transcription::models::is_installed(&transcription_model) {
         return Err(eyre!("{} is not installed", transcription_model.name));
     }
     os::ensure_system_audio()?;
@@ -503,7 +491,7 @@ pub fn record(
     if crate::desktop::process_exit::quitting() {
         drop(_active);
         recovery::discard_refused_start(&meeting_dir);
-        return Err(eyre!("Hex is quitting"));
+        return Err(eyre!("Appa is quitting"));
     }
     // Held until this recording returns: a quit or a restart to update can
     // see it and wait for the audio to be finalised.
@@ -641,17 +629,8 @@ pub fn record(
             first_audio,
             rolling.floor_transitions(),
         );
-        let titles = notes::ProvisionalTitles::start(manifest.id.clone());
-        let live_chapters = crate::app_settings::meeting_live_chapters()
-            .then(|| chapters::LiveChapters::start(manifest.id.clone()));
         println!("Recording '{}' (Ctrl-C to stop)", manifest.title);
         let take_updates = |manifest: &mut MeetingManifest| {
-            if let Some(title) = titles.take() {
-                record_provisional_title(&meeting_dir, manifest, title, updates.as_ref());
-            }
-            if let Some(chapters) = live_chapters.as_ref().and_then(|live| live.take()) {
-                record_chapters(&meeting_dir, manifest, chapters, updates.as_ref());
-            }
             if let Some(speakers) = live_speakers.take() {
                 record_speakers(&meeting_dir, manifest, speakers);
             }
@@ -664,11 +643,6 @@ pub fn record(
             thread::sleep(Duration::from_millis(100));
         }
         take_updates(&mut manifest);
-        if let Some(chapters) = live_chapters.as_ref().and_then(|live| live.finish()) {
-            record_chapters(&meeting_dir, &mut manifest, chapters, updates.as_ref());
-        }
-        drop(titles);
-        drop(live_chapters);
         keep_rename(&meeting_dir, &mut manifest);
         drop(system_capture);
         drop(microphone_capture);
@@ -702,7 +676,7 @@ pub fn record(
             write_manifest(&meeting_dir, &manifest)?;
             tracing::info!(
                 meeting = manifest.id,
-                "Hex quit while recording; the transcript finishes at the next launch"
+                "Appa quit while recording; the transcript finishes at the next launch"
             );
             return Ok(manifest);
         }
@@ -736,7 +710,7 @@ pub fn record(
                 tracing::info!(
                     meeting = manifest.id,
                     %error,
-                    "Hex quit during final transcription; the transcript finishes at the next launch"
+                    "Appa quit during final transcription; the transcript finishes at the next launch"
                 );
                 return Ok(manifest);
             }
@@ -759,47 +733,6 @@ pub fn record(
     result
 }
 
-fn record_provisional_title(
-    directory: &Path,
-    manifest: &mut MeetingManifest,
-    title: String,
-    updates: Option<&SyncSender<RecordingUpdate>>,
-) {
-    keep_rename(directory, manifest);
-    manifest.provisional_title = Some(title);
-    if let Err(error) = write_manifest(directory, manifest) {
-        tracing::warn!(%error, meeting = manifest.id, "could not record provisional meeting title");
-        return;
-    }
-    if let Some(updates) = updates {
-        let _ = updates.try_send(RecordingUpdate::Retitled {
-            title: display_title(manifest),
-        });
-    }
-}
-
-fn record_chapters(
-    directory: &Path,
-    manifest: &mut MeetingManifest,
-    chapters: Vec<Chapter>,
-    updates: Option<&SyncSender<RecordingUpdate>>,
-) {
-    keep_rename(directory, manifest);
-    let previous_title = display_title(manifest);
-    manifest.chapters = chapters;
-    if let Err(error) = write_manifest(directory, manifest) {
-        tracing::warn!(%error, meeting = manifest.id, "could not record meeting chapters");
-        return;
-    }
-    if let Some(updates) = updates {
-        let _ = updates.try_send(RecordingUpdate::Chapters(manifest.chapters.clone()));
-        let title = display_title(manifest);
-        if title != previous_title {
-            let _ = updates.try_send(RecordingUpdate::Retitled { title });
-        }
-    }
-}
-
 /// Saves the speaker table the in-call transcript's lines now point into.
 fn record_speakers(directory: &Path, manifest: &mut MeetingManifest, speakers: Speakers) {
     keep_rename(directory, manifest);
@@ -809,13 +742,10 @@ fn record_speakers(directory: &Path, manifest: &mut MeetingManifest, speakers: S
     }
 }
 
-/// Records where the title came from, which live chapters read; with
-/// `meetings.live_chapters` off, a manifest that has neither stays as it was.
+/// Records where the title came from, which chapters read; a manifest that
+/// has neither stays as it was.
 fn set_title_source(manifest: &mut MeetingManifest, source: TitleSource) {
-    if manifest.title_source.is_some()
-        || !manifest.chapters.is_empty()
-        || crate::app_settings::meeting_live_chapters()
-    {
+    if manifest.title_source.is_some() || !manifest.chapters.is_empty() {
         manifest.title_source = Some(source);
     }
 }
@@ -1032,7 +962,7 @@ pub(super) fn publish_transcript_files(
     Ok(())
 }
 
-/// Meetings Hex left with `final.pending` (quit while recording or
+/// Meetings Appa left with `final.pending` (quit while recording or
 /// importing), oldest first.
 pub fn pending_final_transcripts() -> Vec<String> {
     let Ok(entries) = root().and_then(|root| Ok(fs::read_dir(root)?)) else {
@@ -1220,7 +1150,7 @@ impl RevealTarget {
     }
 }
 
-/// The lowercase hex SHA-256 of a file, `None` when it can't be read.
+/// The lowercase appa SHA-256 of a file, `None` when it can't be read.
 fn file_sha256(path: &Path) -> Option<String> {
     fs::read(path).ok().map(|bytes| text_sha256(&bytes))
 }
@@ -1262,7 +1192,7 @@ fn rename_meeting_with(
 pub fn transcribe_meeting(id: &str) -> Result<MeetingManifest> {
     let (_, selection) = crate::app_settings::transcription_selection();
     let model = crate::transcription::models::validate(&selection)?;
-    if !crate::transcription::models::is_installed(&model, &selection.language) {
+    if !crate::transcription::models::is_installed(&model) {
         return Err(eyre!("{} is not installed", model.name));
     }
     let directory = root()?.join(id);

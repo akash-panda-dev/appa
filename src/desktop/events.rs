@@ -12,9 +12,6 @@ use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
-/// The reason a deliberately empty voice prompt records on its discard.
-pub const VOICE_PROMPT_NOTHING_REASON: &str = "voice prompt asked nothing";
-
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum VoiceEvent {
@@ -126,7 +123,7 @@ pub enum DictationPhase {
     /// window in front could not take one (the Windows desktop or a taskbar),
     /// or Labs › Copy dictation only is on.
     Copied,
-    /// `hex dictation stop --print` received the text instead of a paste.
+    /// `appa dictation stop --print` received the text instead of a paste.
     Printed,
     Edited,
     VoiceAction,
@@ -143,12 +140,10 @@ pub enum DictationPhase {
 pub struct DictationProcessing {
     pub profile: String,
     pub latency_ms: u64,
-    /// The OpenCode rewrite model this processing ran against, as
-    /// `provider/id`: the one that answered, or on failure the one the request
-    /// asked for. Absent when no model was named (OpenCode's own default
-    /// answered, or an automatic choice failed before any model answered),
-    /// for the on-device Apple Intelligence cleanup pass, and in events
-    /// written before the model was recorded.
+    /// The model this processing ran against, as `provider/id`, when one was
+    /// recorded (events written by the retired rewrite step). Absent for the
+    /// on-device Apple Intelligence cleanup pass and in events written before
+    /// the model was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -372,12 +367,6 @@ impl EventLog {
         })
     }
 
-    /// A voice prompt that deliberately asked nothing.
-    #[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
-    pub fn discarded_voice_prompt(&self) -> io::Result<()> {
-        self.discarded_dictation(Some(VOICE_PROMPT_NOTHING_REASON))
-    }
-
     /// A recording shortcut whose microphone failed kept the audio delivered
     /// before the loss; it is transcribed and copied instead of pasted.
     pub fn salvaged_dictation(&self) -> io::Result<()> {
@@ -409,7 +398,7 @@ impl EventLog {
 impl VoiceEvent {
     /// The event as it is written: what was said stays out of the log. The
     /// log is a plain file kept for diagnosis, never trimmed by History's
-    /// retention or Clear all, and `hex logs` prints it, so dictated words
+    /// retention or Clear all, and `appa logs` prints it, so dictated words
     /// live only in History.
     fn without_words(&self) -> Self {
         let mut event = self.clone();
@@ -798,7 +787,7 @@ mod tests {
     #[test]
     fn reopening_log_preserves_existing_events() {
         let path = std::env::temp_dir().join(format!(
-            "hex-events-{}-{}.ndjson",
+            "appa-events-{}-{}.ndjson",
             std::process::id(),
             now_ms()
         ));
@@ -817,7 +806,7 @@ mod tests {
     #[test]
     fn reader_tails_complete_records_and_resets_at_session_boundaries() {
         let path = std::env::temp_dir().join(format!(
-            "hex-event-reader-{}-{}.ndjson",
+            "appa-event-reader-{}-{}.ndjson",
             std::process::id(),
             now_ms()
         ));
@@ -859,7 +848,7 @@ mod tests {
     fn the_log_is_private() {
         use std::os::unix::fs::PermissionsExt;
         let directory = std::env::temp_dir().join(format!(
-            "hex-private-log-{}-{}",
+            "appa-private-log-{}-{}",
             std::process::id(),
             now_ms()
         ));
@@ -881,7 +870,7 @@ mod tests {
     #[test]
     fn the_log_never_keeps_what_was_said() {
         let path = std::env::temp_dir().join(format!(
-            "hex-no-words-{}-{}.ndjson",
+            "appa-no-words-{}-{}.ndjson",
             std::process::id(),
             now_ms()
         ));
@@ -907,7 +896,7 @@ mod tests {
     #[test]
     fn a_reader_starts_over_when_the_log_is_trimmed_under_it() {
         let path = std::env::temp_dir().join(format!(
-            "hex-trimmed-reader-{}-{}.ndjson",
+            "appa-trimmed-reader-{}-{}.ndjson",
             std::process::id(),
             now_ms()
         ));
@@ -943,7 +932,7 @@ mod tests {
     #[test]
     fn a_bounded_flush_writes_every_queued_event() {
         let path = std::env::temp_dir().join(format!(
-            "hex-bounded-flush-{}-{}.ndjson",
+            "appa-bounded-flush-{}-{}.ndjson",
             std::process::id(),
             now_ms()
         ));
@@ -960,7 +949,7 @@ mod tests {
     #[test]
     fn reader_streams_large_logs_and_keeps_context_outside_the_retained_rows() {
         let path = std::env::temp_dir().join(format!(
-            "hex-large-event-reader-{}-{}.ndjson",
+            "appa-large-event-reader-{}-{}.ndjson",
             std::process::id(),
             now_ms()
         ));
@@ -1000,7 +989,7 @@ mod tests {
     #[test]
     fn reader_skips_oversized_records_through_their_newline_and_recovers() {
         let path = std::env::temp_dir().join(format!(
-            "hex-oversized-event-reader-{}-{}.ndjson",
+            "appa-oversized-event-reader-{}-{}.ndjson",
             std::process::id(),
             now_ms()
         ));
@@ -1034,7 +1023,7 @@ mod tests {
     #[cfg_attr(windows, ignore = "replacement detection uses Unix file identity")]
     fn reader_resets_partial_record_state_on_truncation_and_replacement() {
         let path = std::env::temp_dir().join(format!(
-            "hex-replaced-event-reader-{}-{}.ndjson",
+            "appa-replaced-event-reader-{}-{}.ndjson",
             std::process::id(),
             now_ms()
         ));

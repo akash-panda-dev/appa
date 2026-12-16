@@ -96,7 +96,7 @@ pub struct ScrawlBundle {
     pub video_offset_ms: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio: Option<String>,
-    /// Where the capture's audio stops on the bundle's clock (ms), when Hex had to stop
+    /// Where the capture's audio stops on the bundle's clock (ms), when Appa had to stop
     /// keeping it (a streamed capture's disk guard, or a failed write). Everything after
     /// it is silence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -130,35 +130,14 @@ pub struct ScrawlBundle {
     /// editing after the source movie has been pruned.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clean_frames: Option<String>,
-    /// The OpenCode session a Mac capture of a dev site was sent to (`routing`), so `scrawl send`
-    /// recovers to the same place.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub destination: Option<Destination>,
-    /// Why the capture has no picture of the screen ("Screen Recording is off for Hex"), when
+    /// Why the capture has no picture of the screen ("Screen Recording is off for Appa"), when
     /// it recorded no frame: it carries its voice and marks alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_screen: Option<String>,
     /// Additive v1.x fields written by newer builds (such as non-destructive `inkEdits` layers),
-    /// preserved across destination updates and re-transcription without a v2 format break.
+    /// preserved across republishing and re-transcription without a v2 format break.
     #[serde(default, flatten, skip_serializing_if = "BTreeMap::is_empty")]
     pub extra: BTreeMap<String, serde_json::Value>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Destination {
-    pub session: String,
-    #[serde(default)]
-    pub title: String,
-    /// `"sdk"` (the page registered through `/sdk.js`) or `"localhost"` (matched by the port's
-    /// process directory).
-    pub via: String,
-    /// The browser tab the capture was of.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub url: Option<String>,
-    /// The project directory the session was chosen by, when it was.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub directory: Option<String>,
 }
 
 fn is_zero_u64(v: &u64) -> bool {

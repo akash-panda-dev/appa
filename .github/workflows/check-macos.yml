@@ -1,9 +1,7 @@
 name: Check macOS
 
-# The full macOS suite (tests, clippy, app identity, CA roots). It runs where
-# it matters: Release's check and stable channels call it on the candidate
-# commit and publish nothing until it passes, and anyone can run it by hand.
-# Pull requests only compile (compile.yml).
+# The full macOS suite (tests, clippy, app identity, CA roots). Run it by
+# hand. Pull requests only compile (compile.yml).
 on:
   workflow_call:
     inputs:
@@ -41,7 +39,7 @@ jobs:
         run: xcrun --sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
       - run: cargo fmt --all --check
       - run: scripts/test-app-identity.sh
-      - run: cargo clippy --locked -p "$(cargo pkgid)" -p scrawl-capture --bin hex --lib --tests -- -D warnings
-      - run: cargo nextest run --locked --profile ci -p "$(cargo pkgid)" -p scrawl-capture --bin hex --lib
+      - run: cargo clippy --locked -p "$(cargo pkgid)" -p scrawl-capture --bin appa --lib --tests -- -D warnings
+      - run: cargo nextest run --locked --profile ci -p "$(cargo pkgid)" -p scrawl-capture --bin appa --lib
       - name: No compromised eMudhra CA roots
-        run: cargo build --locked --bin hex && scripts/check-ca-roots.sh target/debug/hex
+        run: cargo build --locked --bin appa && scripts/check-ca-roots.sh target/debug/appa

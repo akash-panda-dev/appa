@@ -1,12 +1,9 @@
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) mod apple_cleanup;
 #[cfg(target_os = "macos")]
 pub(crate) mod audio;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod browser_page;
 pub(crate) mod cancel_confirm;
-pub(crate) mod caret_prompt;
-pub(crate) mod caret_text;
 pub(crate) mod cleanup;
 pub(crate) mod clipboard_phrase;
 #[cfg(target_os = "macos")]
@@ -31,16 +28,15 @@ pub(crate) mod live_text;
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) mod modes;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) mod neutral_voice;
 mod numbers;
 mod opening_head;
 pub(crate) mod paste_last;
 #[cfg_attr(not(any(target_os = "windows", test)), allow(dead_code))]
 pub(crate) mod paste_target;
+pub(crate) mod phrase;
 #[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
 pub(crate) mod processor;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) mod prompt_rewrite;
 mod release_tail;
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 pub(crate) mod screen_vocabulary;
@@ -57,7 +53,6 @@ pub(crate) mod tech_words;
 pub(crate) mod text_replacements;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) mod vocabulary;
-pub(crate) mod voice_prompt;
 pub(crate) mod yolo_mode;
 
 use std::collections::VecDeque;
@@ -492,7 +487,7 @@ impl DictationClip {
 
     /// A cancel keeps neither warm pre-roll nor a live stream that may have
     /// heard beyond the physical key event. Never hand it to normal output.
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", appa_capture))]
     fn into_cancel_samples(mut self) -> Vec<f32> {
         self.samples
             .truncate(self.samples.len().saturating_sub(self.tail_samples));
@@ -676,7 +671,7 @@ struct Recording {
     recorded_through: Option<CaptureInstant>,
     /// How much of the recording precedes the press.
     pre_press: Duration,
-    /// Clip samples through which Hex's output suppression has actually
+    /// Clip samples through which Appa's output suppression has actually
     /// reached the microphone, as the environment reported it. Zero when
     /// nothing was suppressed or the report has not arrived.
     output_suppression_through: usize,
@@ -717,15 +712,10 @@ struct Recording {
     suppression_reports: Option<mpsc::Receiver<CaptureInstant>>,
     #[cfg(target_os = "macos")]
     capture: Option<crate::audio::recording_environment::CaptureMarker>,
-    /// Keeps Apple's on-device model loaded for Labs › Clean up with Apple
-    /// Intelligence from the moment this recording is intentional (at start,
-    /// or when it passes the hold threshold) until it is dropped.
-    #[cfg(target_os = "macos")]
-    apple_warmth: Option<crate::dictation::apple_cleanup::warmth::Warmth>,
-    /// Filters Hex Microphone from the hold threshold until the recording
+    /// Filters Appa Microphone from the hold threshold until the recording
     /// ends (macOS follows its recording environment instead).
     #[cfg(target_os = "linux")]
-    voice_filter: Option<crate::audio::hex_microphone::Dictation>,
+    voice_filter: Option<crate::audio::appa_microphone::Dictation>,
 }
 
 impl Recording {
@@ -783,8 +773,6 @@ impl Recording {
             suppression_reports: None,
             #[cfg(target_os = "macos")]
             capture: None,
-            #[cfg(target_os = "macos")]
-            apple_warmth: None,
             #[cfg(target_os = "linux")]
             voice_filter: None,
         })
@@ -869,27 +857,12 @@ impl Recording {
         }
         self.intentional = true;
         #[cfg(target_os = "macos")]
-        {
-            self.begin_apple_warmth();
-            self.environment.activate(&mut self.suppression_reports);
-        }
+        self.environment.activate(&mut self.suppression_reports);
         #[cfg(target_os = "linux")]
         {
-            self.voice_filter = Some(crate::audio::hex_microphone::Dictation::begin());
+            self.voice_filter = Some(crate::audio::appa_microphone::Dictation::begin());
         }
         true
-    }
-
-    /// Starts keeping Apple's on-device model loaded for this recording, once
-    /// it is intentional. Only the app's own capture has a recording
-    /// environment, so tests and resamplers never prewarm the model.
-    #[cfg(target_os = "macos")]
-    fn begin_apple_warmth(&mut self) {
-        if self.apple_warmth.is_none()
-            && !matches!(self.environment, RecordingEnvironmentState::Disabled)
-        {
-            self.apple_warmth = crate::dictation::apple_cleanup::warmth::Warmth::begin();
-        }
     }
 
     /// Raises the head for the moment output suppression actually took
@@ -905,7 +878,7 @@ impl Recording {
         Some(self.head_ignored())
     }
 
-    /// Clip samples of Hex's own audio at the capture's head, which a stream
+    /// Clip samples of Appa's own audio at the capture's head, which a stream
     /// that hears it has not lost any speech over.
     fn head_ignored(&self) -> usize {
         opening_head::ignored_head(self.pre_press, self.output_suppression_through)
@@ -1124,7 +1097,7 @@ impl DictationCapture {
         #[cfg(target_os = "linux")]
         {
             recording.voice_filter =
-                intentional.then(crate::audio::hex_microphone::Dictation::begin);
+                intentional.then(crate::audio::appa_microphone::Dictation::begin);
         }
         #[cfg(target_os = "macos")]
         {
@@ -1146,11 +1119,6 @@ impl DictationCapture {
                 .recording_environment
                 .is_some()
                 .then(crate::audio::recording_environment::CaptureMarker::new);
-            // Like the environment, the prewarm waits for intent: a tap or
-            // chord that never holds loads no model.
-            if intentional {
-                recording.begin_apple_warmth();
-            }
         }
         recording.pre_press = crate::audio::duration_for_frames(pre_roll, self.sample_rate);
         let skip = self.ring.len() - pre_roll;
@@ -2886,10 +2854,10 @@ mod tests {
 
         let (engine, commands) = TranscriptionEngine::for_test_with_selection(
             TranscriptionSelection {
-                model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                model: TranscriptionModelId::CohereTranscribe2,
                 language: "en".into(),
             },
-            true,
+            false,
         );
         let engine = engine.with_prewarm();
         let start = capture_time();
@@ -2912,17 +2880,17 @@ mod tests {
     }
 
     #[test]
-    fn unified_english_without_live_text_uses_pause_chunks_only_for_long_captures() {
+    fn whole_clip_english_uses_pause_chunks_only_for_long_captures() {
         use crate::transcription::engine::Command;
         use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
         use crate::transcription::pause_segmenter::tests::utterance;
 
         let (engine, commands) = TranscriptionEngine::for_test_with_selection(
             TranscriptionSelection {
-                model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                model: TranscriptionModelId::CohereTranscribe2,
                 language: "en".into(),
             },
-            true,
+            false,
         );
         let start = capture_time();
 
@@ -2987,7 +2955,7 @@ mod tests {
         crate::dictation::screen_vocabulary::set_live_for_test(&[]);
         let (engine, commands) = TranscriptionEngine::for_test_with_selection(
             TranscriptionSelection {
-                model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                model: TranscriptionModelId::Nemotron35Asr,
                 language: "en".into(),
             },
             true,

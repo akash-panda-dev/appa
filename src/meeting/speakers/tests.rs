@@ -1,10 +1,8 @@
 use std::fs;
-use std::time::{Duration, Instant};
 
 use super::*;
-use crate::meeting::generator::GeneratedNotes;
 use crate::meeting::query::{Library, ListQuery, OffsetRange, SearchQuery, TranscriptQuery};
-use crate::meeting::{chapter_entries, markdown, notes, section_markdown, transcript_markdown};
+use crate::meeting::{chapter_entries, markdown, section_markdown, transcript_markdown};
 
 const APP: NameSource = NameSource::CallApp;
 
@@ -98,7 +96,7 @@ fn said(
     }
 }
 
-/// A call where Hex named two of the remote speakers and was unsure of one
+/// A call where Appa named two of the remote speakers and was unsure of one
 /// line.
 fn named_call() -> (MeetingManifest, Vec<TranscriptEntry>) {
     let mut manifest = manifest();
@@ -154,7 +152,7 @@ fn speakers_are_saved_as_a_table_and_an_id_on_each_named_line() {
         serde_json::to_string(&entries[1]).unwrap(),
         r#"{"source":"system","start_ms":12000,"end_ms":12900,"text":"Thursday works.","speaker":"s1"}"#
     );
-    // A line Hex was not sure of is saved as it always was.
+    // A line Appa was not sure of is saved as it always was.
     assert_eq!(
         serde_json::to_string(&entries[2]).unwrap(),
         r#"{"source":"system","start_ms":19000,"end_ms":19900,"text":"Yeah."}"#
@@ -242,7 +240,7 @@ fn a_name_keeps_what_real_names_need() {
 }
 
 #[test]
-fn a_name_can_never_be_one_of_hexs_own_labels_or_nothing() {
+fn a_name_can_never_be_one_of_appas_own_labels_or_nothing() {
     for shown in [
         "You",
         " you ",
@@ -270,7 +268,7 @@ fn a_table_read_from_disk_is_cleaned_like_one_built_here() {
         {"id": "s1", "name": "A second s1", "from": "user"},
         {"id": "s2", "name": "You", "from": "call_app"},
         {"id": "s3", "name": "  ", "from": "calendar"},
-        // Not ids Hex could have minted, an origin it does not know, and a
+        // Not ids Appa could have minted, an origin it does not know, and a
         // row that is not a row: each is dropped without losing the rest.
         {"id": "U024BE7LH", "name": "Ana", "from": "call_app"},
         {"id": "s04", "name": "Ben", "from": "call_app"},
@@ -453,53 +451,10 @@ fn exported_markdown_parses_back_into_turns_whoever_is_named() {
 }
 
 #[test]
-fn the_notes_prompt_gives_each_line_its_speaker() {
-    let (manifest, entries) = named_call();
-    let prompt_under = |labels: Labels<'_>| {
-        let mut prompt = String::new();
-        notes::summarize_with_calendar(
-            &entries,
-            labels,
-            None,
-            &[],
-            12_000,
-            Instant::now() + Duration::from_secs(60),
-            |_, text, _: Duration| {
-                prompt = text.to_owned();
-                Ok(GeneratedNotes {
-                    title: "Launch".into(),
-                    summary: "They met.".into(),
-                    ..Default::default()
-                })
-            },
-        )
-        .unwrap();
-        prompt
-    };
-    assert_eq!(
-        prompt_under(Labels::by_track(&manifest.speakers)),
-        "Meeting transcript:\n\n\
-         [00:05] You: Can we still ship Thursday?\n\
-         [00:12] Priya Nair: Thursday works.\n\
-         [00:19] Them: Yeah.\n\
-         [00:21] Marcus Webb: I can take the migration."
-    );
-    // A table that knows nobody: every remote line is Them again.
-    assert_eq!(
-        prompt_under(Labels::default()),
-        "Meeting transcript:\n\n\
-         [00:05] You: Can we still ship Thursday?\n\
-         [00:12] Them: Thursday works.\n\
-         [00:19] Them: Yeah.\n\
-         [00:21] Them: I can take the migration."
-    );
-}
-
-#[test]
 fn agents_and_the_cli_read_the_name_in_transcripts_search_and_the_list() {
     const NOW: u64 = 1_790_100_000_000;
     let (manifest, entries) = named_call();
-    let root = std::env::temp_dir().join(format!("hex-speaker-names-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("appa-speaker-names-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     let folder = root.join(&manifest.id);
     fs::create_dir_all(&folder).unwrap();

@@ -1,5 +1,5 @@
 ---
-"@kitlangton/hex": patch
+"appa-sdk": patch
 ---
 
 `ModelId` gains `parakeet_ultra`, Moondream's Parakeet Ultra (Labs › Parakeet Ultra).

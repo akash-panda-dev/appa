@@ -57,12 +57,7 @@ pub(crate) fn validate_gguf_artifact(
     selection: &TranscriptionSelection,
     supports_language_detect: bool,
 ) -> Result<Option<String>> {
-    let ModelRuntime::Gguf(artifact) = &definition.runtime else {
-        return Err(eyre!(
-            "{} is not a GGUF transcription model",
-            definition.name
-        ));
-    };
+    let ModelRuntime::Gguf(artifact) = &definition.runtime;
     if architecture != artifact.architecture || variant != artifact.variant {
         return Err(eyre!(
             "{} contains {architecture}/{variant}, expected {}/{}",
@@ -368,9 +363,9 @@ impl OfflineGgufSession {
     /// [`STREAM_PREWARM_SAMPLES`]). Without an extension, or with one the
     /// model's menu rejects, Parakeet buffers with its largest left, chunk,
     /// and right context (Unified English: 5.6 s, 1.04 s, 1.04 s), its most
-    /// accurate and least compute-intensive setting. `HEX_STREAMING=0` keeps
-    /// the model offline and `HEX_STREAMING=1` streams on any device
-    /// (diagnostics and CI); `HEX_STREAM_CHUNK_MS` and `HEX_STREAM_RIGHT_MS`
+    /// accurate and least compute-intensive setting. `APPA_STREAMING=0` keeps
+    /// the model offline and `APPA_STREAMING=1` streams on any device
+    /// (diagnostics and CI); `APPA_STREAM_CHUNK_MS` and `APPA_STREAM_RIGHT_MS`
     /// override the geometry, and Labs › Faster live text picks a shorter
     /// tuple from the model's own menus.
     ///
@@ -378,7 +373,7 @@ impl OfflineGgufSession {
     /// later: a session that fails one never streams at all.
     pub(crate) fn probe_stream(&mut self, options: &transcribe_cpp::RunOptions, model_path: &Path) {
         use transcribe_cpp::DeviceType;
-        let forced = match std::env::var("HEX_STREAMING").as_deref() {
+        let forced = match std::env::var("APPA_STREAMING").as_deref() {
             Ok("0") => return,
             Ok("1") => true,
             _ => false,

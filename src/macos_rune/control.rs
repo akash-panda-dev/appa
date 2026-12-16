@@ -1,8 +1,8 @@
-//! The macOS host of `hex` control commands ([`crate::control`]). The main
+//! The macOS host of `appa` control commands ([`crate::control`]). The main
 //! thread answers what it owns (the window, the menu bar's meeting state,
 //! settings saves) and hands commands that wait on the listener or the
 //! window to a short-lived thread, so a slow answer never stalls the run loop.
-//! Commands only the listener answers (`hex dictation`, `hex paste-last`)
+//! Commands only the listener answers (`appa dictation`, `appa paste-last`)
 //! skip the main thread: the control thread hands them over at once
 //! ([`answer_off_main`]).
 
@@ -16,7 +16,6 @@ use crate::control::{
     ControlReply, ControlResponse, FeatureReport, ListenerReport, MeetingReport, ModelReport, Pane,
     PermissionReport, StatusReport, WindowReport, settings,
 };
-use crate::desktop::host::{DesktopAction, DesktopUpdateStatus};
 use crate::desktop::onboarding::PermissionState;
 use crate::meeting::watcher::{ControllerEvent, MeetingMenuState};
 use crate::recognition::RecognitionControl;
@@ -30,7 +29,7 @@ const WINDOW_TIMEOUT: Duration = Duration::from_secs(1);
 /// How long `meetings record|stop` and `model use` wait to confirm, inside
 /// the local API's own control deadline.
 const CONFIRM_WAIT: Duration = Duration::from_secs(8);
-/// Lets the local API write the reply before Hex quits.
+/// Lets the local API write the reply before Appa quits.
 const QUIT_GRACE: Duration = Duration::from_millis(250);
 
 /// A `meetings record|stop` waiting for the controller to confirm.
@@ -80,7 +79,7 @@ impl Pump {
                         if restart && !crate::desktop::onboarding::spawn_relaunch() {
                             return Err(ControlError::new(
                                 "unsupported",
-                                "only an installed Hex.app can restart itself; quit it and open \
+                                "only an installed Appa.app can restart itself; quit it and open \
                                  it again",
                             ));
                         }
@@ -89,8 +88,8 @@ impl Pump {
                     let quitting = answer.is_ok();
                     let _ = reply.send(
                         match answer {
-                            Ok(()) if restart => ControlReply::done("Restarting Hex"),
-                            Ok(()) => ControlReply::done("Quitting Hex"),
+                            Ok(()) if restart => ControlReply::done("Restarting Appa"),
+                            Ok(()) => ControlReply::done("Quitting Appa"),
                             Err(error) => error.into(),
                         }
                         .into(),
@@ -103,7 +102,7 @@ impl Pump {
                 });
                 None
             }
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             ControlCommand::ScrawlCapture { action } => {
                 background(reply, move || {
                     listener_ready(&runtime)?;
@@ -114,53 +113,20 @@ impl Pump {
                 });
                 None
             }
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             ControlCommand::ScrawlCaptureList { limit } => {
                 background(reply, move || crate::capture_host::list_captures(limit));
                 None
             }
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             ControlCommand::ScrawlCaptureShow { capture } => {
                 background(reply, move || crate::capture_host::show_capture(&capture));
                 None
             }
-            #[cfg(hex_capture)]
-            ControlCommand::ScrawlCaptureSend {
-                capture,
-                to,
-                always,
-            } => {
-                background(reply, move || {
-                    listener_ready(&runtime)?;
-                    crate::capture_host::send_capture(&capture, to, always)
-                });
-                None
-            }
-            #[cfg(hex_capture)]
-            ControlCommand::ScrawlCaptureUndo => {
-                background(reply, move || {
-                    listener_ready(&runtime)?;
-                    ask(&runtime, |reply| RecognitionControl::CaptureCommand {
-                        command: crate::capture_host::CaptureCommand::Undo,
-                        reply,
-                    })
-                });
-                None
-            }
-            #[cfg(hex_capture)]
-            ControlCommand::ScrawlCaptureRoute { capture, ask_jev } => {
-                background(reply, move || {
-                    crate::capture_host::explain_capture(&capture, ask_jev)
-                });
-                None
-            }
-            #[cfg(not(hex_capture))]
+            #[cfg(not(appa_capture))]
             ControlCommand::ScrawlCapture { .. }
             | ControlCommand::ScrawlCaptureList { .. }
-            | ControlCommand::ScrawlCaptureShow { .. }
-            | ControlCommand::ScrawlCaptureSend { .. }
-            | ControlCommand::ScrawlCaptureUndo
-            | ControlCommand::ScrawlCaptureRoute { .. } => Some(ControlReply::error(
+            | ControlCommand::ScrawlCaptureShow { .. } => Some(ControlReply::error(
                 "unsupported",
                 "this build has no capture engine: it is a build option (`--features capture`), off in public builds",
             )),
@@ -224,13 +190,11 @@ impl Pump {
                     Err(error) => return Some(error.into()),
                 };
                 let definition = crate::transcription::models::definition(selection.model);
-                if !crate::transcription::readiness::readiness(&definition, &selection.language)
-                    .installed
-                {
+                if !crate::transcription::readiness::readiness(&definition).installed {
                     return Some(ControlReply::error(
                         "not-installed",
                         format!(
-                            "{} isn't installed; `hex model install {}` downloads it ({})",
+                            "{} isn't installed; `appa model install {}` downloads it ({})",
                             definition.name,
                             selection.model.as_str(),
                             definition.size_label()
@@ -258,9 +222,7 @@ impl Pump {
                     return Some(error.into());
                 }
                 let definition = crate::transcription::models::definition(selection.model);
-                if crate::transcription::readiness::readiness(&definition, &selection.language)
-                    .installed
-                {
+                if crate::transcription::readiness::readiness(&definition).installed {
                     return start_model_use(runtime, selection, reply);
                 }
                 Some(reply_with(
@@ -272,8 +234,8 @@ impl Pump {
                         .map_err(|error| ControlError::new("unavailable", error.to_string()))
                         .map(|()| {
                             ControlReply::done(format!(
-                                "Downloading {} ({}); Hex switches to it once it's ready. \
-                                 `hex status` shows progress, `hex model cancel` stops it",
+                                "Downloading {} ({}); Appa switches to it once it's ready. \
+                                 `appa status` shows progress, `appa model cancel` stops it",
                                 definition.name,
                                 definition.size_label()
                             ))
@@ -293,7 +255,7 @@ impl Pump {
                 if capture.recording.is_some() || capture.pending_jobs > 0 {
                     return Some(ControlReply::error(
                         "busy",
-                        "Hex is dictating; try again once it finishes",
+                        "Appa is dictating; try again once it finishes",
                     ));
                 }
                 let plan = match other_model::planned(&settings) {
@@ -315,7 +277,7 @@ impl Pump {
                 }
                 match runtime.send(Request::SwapModel) {
                     Ok(()) => Some(ControlReply::done(format!(
-                        "Switching to {} · {}; Hex keeps the current model if it fails",
+                        "Switching to {} · {}; Appa keeps the current model if it fails",
                         crate::transcription::models::definition(plan.to.model).name,
                         crate::transcription::models::language_name(&plan.to.language)
                     ))),
@@ -355,18 +317,6 @@ impl Pump {
                 background(reply, move || launch_at_login(enabled));
                 None
             }
-            ControlCommand::CheckForUpdates => Some(match crate::macos_rune::update_status() {
-                DesktopUpdateStatus::Managed => {
-                    ControlReply::error("unsupported", "updates are managed by your organization")
-                }
-                DesktopUpdateStatus::Unavailable | DesktopUpdateStatus::SourceBuild => {
-                    ControlReply::error("unavailable", "this Hex build doesn't update itself")
-                }
-                _ => match crate::macos_rune::update_action(&DesktopAction::CheckForUpdates) {
-                    Ok(()) => ControlReply::done("Checking for updates; Hex shows what it finds"),
-                    Err(error) => ControlReply::error("unavailable", format!("{error:#}")),
-                },
-            }),
             ControlCommand::VocabularyList => Some(reply_with(load().map(|settings| {
                 ControlReply::Vocabulary {
                     entries: settings.vocabulary,
@@ -429,12 +379,12 @@ impl Pump {
             let answer = match (event, waiter.stop) {
                 (Some(ControllerEvent::RecordingStarted { id, title, .. }), false) => {
                     let message = format!(
-                        "Recording “{title}”; `hex meetings stop` stops and transcribes it"
+                        "Recording “{title}”; `appa meetings stop` stops and transcribes it"
                     );
                     ControlReply::done_with_id(message, id.clone())
                 }
                 // A stop replies once the recorder has begun transcribing,
-                // as `hex meetings stop` documents, or once it discarded a
+                // as `appa meetings stop` documents, or once it discarded a
                 // recording with no speech; Stopping only says it is on its
                 // way there.
                 (Some(ControllerEvent::Discarded(_)), true) => {
@@ -447,9 +397,9 @@ impl Pump {
                     ControlReply::error("failed", format!("{title}: {error}"))
                 }
                 _ if now >= waiter.deadline => ControlReply::done(if waiter.stop {
-                    "Asked the meeting to stop; `hex status` shows when it's transcribing"
+                    "Asked the meeting to stop; `appa status` shows when it's transcribing"
                 } else {
-                    "Hex is starting the recording; `hex status` shows when it's recording"
+                    "Appa is starting the recording; `appa status` shows when it's recording"
                 }),
                 _ => return true,
             };
@@ -506,9 +456,6 @@ impl Pump {
                     );
                 }
                 settings::Effect::DockIcon => {}
-                settings::Effect::CheckForUpdates => {
-                    let _ = crate::macos_rune::update_action(&DesktopAction::CheckForUpdates);
-                }
             }
         }
         Ok(ControlReply::done(change.message))
@@ -534,14 +481,14 @@ fn reply_with(result: Result<ControlReply, ControlError>) -> ControlReply {
 
 fn spawn(work: impl FnOnce() + Send + 'static) {
     if let Err(error) = thread::Builder::new()
-        .name("hex-control".into())
+        .name("appa-control".into())
         .spawn(work)
     {
         tracing::error!(%error, "could not start a control thread");
     }
 }
 
-/// Answers a call that needs only the listener (`hex dictation`, `hex
+/// Answers a call that needs only the listener (`appa dictation`, `appa
 /// paste-last`) from a thread of its own, or returns it for the main thread,
 /// whose pump drains its channels on a timer.
 pub(super) fn answer_off_main(runtime: &RuntimeHandle, call: ControlCall) -> Option<ControlCall> {
@@ -622,15 +569,15 @@ fn listener_command(
 }
 
 /// Answers `reply` from a thread; a dropped reply reads as `control-unavailable`.
-/// `hex screenshot`: the display under the pointer, saved and copied as
+/// `appa screenshot`: the display under the pointer, saved and copied as
 /// the shortcut's shots are, or with `pick` the picker.
 fn screenshot(pick: bool, reply: &SyncSender<ControlResponse>) -> Option<ControlReply> {
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     {
         if !crate::labs::screenshots() {
             return Some(ControlReply::error(
                 "disabled",
-                "Labs › Screenshots is off; turn it on with `hex settings set labs.screenshots on`",
+                "Labs › Screenshots is off; turn it on with `appa settings set labs.screenshots on`",
             ));
         }
         if pick {
@@ -647,7 +594,7 @@ fn screenshot(pick: bool, reply: &SyncSender<ControlResponse>) -> Option<Control
         });
         None
     }
-    #[cfg(not(hex_capture))]
+    #[cfg(not(appa_capture))]
     {
         let _ = (pick, reply);
         Some(ControlReply::error(
@@ -667,7 +614,7 @@ fn background(
     });
 }
 
-/// A refused `hex model switch`, with the code the CLI prints.
+/// A refused `appa model switch`, with the code the CLI prints.
 fn switch_error_reply(error: crate::transcription::other_model::SwitchError) -> ControlReply {
     let code = if matches!(
         &error,
@@ -686,7 +633,7 @@ fn load() -> Result<AppSettings, ControlError> {
     })
 }
 
-/// `hex dictation --mic`: the connected input the name picks, as Settings
+/// `appa dictation --mic`: the connected input the name picks, as Settings
 /// lists inputs.
 fn connected_microphone(requested: Option<&str>) -> Result<Option<String>, ControlError> {
     let Some(requested) = requested else {
@@ -696,7 +643,7 @@ fn connected_microphone(requested: Option<&str>) -> Result<Option<String>, Contr
         return Err(ControlError::new(
             "disabled",
             "Labs › Pick the microphone from the CLI is off; turn it on with \
-             `hex labs on dictation-mic`",
+             `appa labs on dictation-mic`",
         ));
     }
     let devices = crate::audio::input_devices().map_err(|error| {
@@ -714,12 +661,12 @@ fn listener_ready(runtime: &RuntimeHandle) -> Result<(), ControlError> {
     if let Some(failure) = listener.and_then(|listener| listener.warning.as_ref()) {
         return Err(ControlError::new(
             "listener-stopped",
-            format!("the listener stopped ({failure}); restart Hex"),
+            format!("the listener stopped ({failure}); restart Appa"),
         ));
     }
     Err(ControlError::new(
         "not-ready",
-        "Hex is waiting for setup (permissions or the dictation model); run `hex status`",
+        "Appa is waiting for setup (permissions or the dictation model); run `appa status`",
     ))
 }
 
@@ -735,7 +682,7 @@ fn ask<T: Send + 'static>(
     receiver.recv_timeout(LISTENER_TIMEOUT).map_err(|_| {
         ControlError::new(
             "unavailable",
-            "the listener didn't answer in time; check `hex status`",
+            "the listener didn't answer in time; check `appa status`",
         )
     })
 }
@@ -804,7 +751,7 @@ fn launch_at_login(enabled: Option<bool>) -> Result<ControlReply, ControlError> 
     if !bundled {
         return Err(ControlError::new(
             "unsupported",
-            "only an installed Hex.app can launch at login",
+            "only an installed Appa.app can launch at login",
         ));
     }
     let after = crate::desktop::login_item::set_now(Some(enabled)).map_err(|error| {
@@ -819,7 +766,7 @@ fn launch_at_login(enabled: Option<bool>) -> Result<ControlReply, ControlError> 
     )))
 }
 
-/// What `hex model use` asks the runtime: the installed-only path, which
+/// What `appa model use` asks the runtime: the installed-only path, which
 /// verifies the model on disk and never downloads or repairs it.
 fn use_request(selection: crate::transcription::models::TranscriptionSelection) -> Request {
     Request::UseInstalledSelection(selection)
@@ -857,7 +804,7 @@ fn wait_for_model(
     };
     let ready = || {
         crate::transcription::models::validate(&selection)
-            .is_ok_and(|model| crate::transcription::models::is_ready(&model, &selection.language))
+            .is_ok_and(|model| crate::transcription::models::is_ready(&model))
     };
     if ready() && load().is_ok_and(|settings| matches(&settings)) {
         return Ok(ControlReply::unchanged(format!(
@@ -893,7 +840,7 @@ fn wait_for_model(
         }
     }
     Ok(ControlReply::done(format!(
-        "Loading {name}; `hex status` shows when it's ready"
+        "Loading {name}; `appa status` shows when it's ready"
     )))
 }
 
@@ -942,7 +889,7 @@ fn status(
 ) -> Result<ControlReply, ControlError> {
     let published = runtime
         .published()
-        .ok_or_else(|| ControlError::new("not-ready", "Hex is still starting; try again"))?;
+        .ok_or_else(|| ControlError::new("not-ready", "Appa is still starting; try again"))?;
     // A stopped listener cannot say what it was doing.
     let snapshot = match &published.listener.warning {
         Some(failure) => Err(ControlError::new("listener-stopped", failure.clone())),
@@ -983,7 +930,7 @@ fn status(
                 .map(|model| model.as_str().into()),
             downloaded_bytes: published.preparation.downloaded_bytes,
             error: published.preparation.error.clone(),
-            // The shared engine reports no device for Metal or Apple Speech.
+            // The shared engine reports no device for Metal.
             backend: crate::transcription::engine::TranscriptionEngine::shared()
                 .and_then(|engine| engine.held_backend()),
             ..ModelReport::saved(&settings.transcription)
@@ -1006,7 +953,6 @@ fn status(
             open,
             pane: open.then(|| current_pane(window)).flatten(),
         },
-        update: control::update_label(&published.update_status).into(),
         labs: crate::labs::active_names(settings),
         capabilities: crate::rune_ui::capabilities(),
     })))

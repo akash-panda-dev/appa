@@ -1,18 +1,18 @@
 # Third-Party Notices
 
-Hex's own source is covered by the root `LICENSE`. The following notices cover
-vendored icon assets, the speech models Hex downloads under their own licences,
-and the Rust and native components compiled into Hex's binaries. Each GGUF below
+Appa's own source is covered by the root `LICENSE`. The following notices cover
+vendored icon assets, the speech models Appa downloads under their own licences,
+and the Rust and native components compiled into Appa's binaries. Each GGUF below
 was converted by the repository named beside it, which repackages the upstream
 weights, renaming and re-laying-out tensors, and stores them at reduced numeric
 precision (Q8_0, Q5_0, or F32 where noted); no model was retrained or fine-tuned
-by Hex. Hex downloads every model on demand and does not ship the weights.
+by Appa. Appa downloads every model on demand and does not ship the weights.
 
 ## Parakeet Ultra
 
 Parakeet Ultra by Moondream, based on NVIDIA Parakeet TDT 0.6B v3. GGUF
 conversion and quantization by handy-computer. Creative Commons Attribution
-4.0 International (CC BY 4.0). Hex downloads `parakeet-ultra-Q8_0.gguf` from
+4.0 International (CC BY 4.0). Appa downloads `parakeet-ultra-Q8_0.gguf` from
 https://huggingface.co/handy-computer/parakeet-ultra-gguf/tree/a1539be1b849ea7463b88343e5277b373d0c4ea9
 only while Labs › Parakeet Ultra is on; it does not ship the weights.
 
@@ -33,7 +33,7 @@ The weights are provided as-is, without warranties, as the licence states.
 
 Orukeet by Oruk AI, based on NVIDIA Parakeet TDT 0.6B v3. GGUF conversion and
 quantization by handy-computer. Creative Commons Attribution-ShareAlike 4.0
-International (CC BY-SA 4.0). Hex downloads `orukeet-Q8_0.gguf` from
+International (CC BY-SA 4.0). Appa downloads `orukeet-Q8_0.gguf` from
 https://huggingface.co/handy-computer/orukeet-gguf/tree/c5511a3850fce1cbbfa5d94ef815966e1d99275f
 and does not ship the weights.
 
@@ -139,7 +139,7 @@ The weights are provided as-is, without warranties, as the licence states.
 
 Fluid Speech Pro by FluidVoice, based on NVIDIA Parakeet TDT 0.6B v3 and
 Moondream Parakeet Ultra. GGUF conversion and quantization by TalkMate.
-Creative Commons Attribution 4.0 International (CC BY 4.0). Hex downloads
+Creative Commons Attribution 4.0 International (CC BY 4.0). Appa downloads
 `fluid-speech-pro-Q8_0.gguf` from
 https://huggingface.co/TalkMate/fluid-speech-pro-gguf/tree/d59dc79f7e04715c5b0ba07f01106f71ebea97dc
 and does not ship the weights.
@@ -161,23 +161,12 @@ Notice supplied with the files:
 
 The weights are provided as-is, without warranties, as the licence states.
 
-## Parakeet Unified English
-
-NVIDIA's Parakeet Unified English 0.6B (`nvidia/parakeet-unified-en-0.6b`), the
-default English model, converted to GGUF and quantized by handy-computer.
-NVIDIA Open Model License. Hex downloads
-`parakeet-unified-en-0.6b-Q8_0.gguf` from
-https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/tree/7e948f21b7bdbac698d3318db9d350f1096f3b6c
-and does not ship the weights.
-
-License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-
 ## Parakeet v2 and v3
 
 NVIDIA's Parakeet TDT 0.6B v2 and v3 (`nvidia/parakeet-tdt-0.6b-v2` and
 `nvidia/parakeet-tdt-0.6b-v3`), converted to GGUF and quantized by
 handy-computer. Creative Commons Attribution 4.0 International (CC BY 4.0).
-Hex downloads:
+Appa downloads:
 
 - `parakeet-tdt-0.6b-v2-Q8_0.gguf` from
   https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v2-gguf/tree/07cee0616125a08ef619729bb47f40ef747e4bc4
@@ -191,7 +180,7 @@ License: https://creativecommons.org/licenses/by/4.0/legalcode.en
 ## Whisper large-v3-turbo
 
 OpenAI's Whisper large-v3-turbo (`openai/whisper-large-v3-turbo`), converted to
-GGUF and quantized by handy-computer. The MIT License. Hex downloads
+GGUF and quantized by handy-computer. The MIT License. Appa downloads
 `whisper-large-v3-turbo-Q8_0.gguf` from
 https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/tree/d222c9f621c1128299248f2ded4d8a1820519780
 and does not ship the weights.
@@ -202,7 +191,7 @@ License: https://opensource.org/license/mit
 
 Alibaba Qwen's Qwen3-ASR 0.6B and 1.7B (`Qwen/Qwen3-ASR-0.6B` and
 `Qwen/Qwen3-ASR-1.7B`), converted to GGUF and quantized by handy-computer. The
-Apache License 2.0. Hex downloads:
+Apache License 2.0. Appa downloads:
 
 - `Qwen3-ASR-0.6B-Q8_0.gguf` from
   https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/tree/e4e16599b900eb0cb36e524514756bb92eb092b7
@@ -217,7 +206,7 @@ License: https://www.apache.org/licenses/LICENSE-2.0
 
 Mohammed Aly's QwenCleo-ASR (`mohammedaly22/QwenCleo-ASR`), an Egyptian Arabic
 and Arabic/English code-switching fine-tune of Qwen3-ASR 1.7B, converted to GGUF
-and quantized by reomar15. The Apache License 2.0. Hex downloads
+and quantized by reomar15. The Apache License 2.0. Appa downloads
 `QwenCleo-ASR-1.7B-Q8_0.gguf` from
 https://huggingface.co/reomar15/QwenCleo-ASR-transcribe-cpp-GGUF/tree/08c66976a0496e1e3f1a88965eea123631e634fa
 and does not ship the weights.
@@ -228,7 +217,7 @@ License: https://www.apache.org/licenses/LICENSE-2.0
 
 ivrit.ai's Hebrew fine-tune of Whisper large-v3-turbo
 (`ivrit-ai/whisper-large-v3-turbo`), converted to GGUF and quantized by adolan.
-The Apache License 2.0. Hex downloads `ivrit-whisper-large-v3-turbo-Q8_0.gguf`
+The Apache License 2.0. Appa downloads `ivrit-whisper-large-v3-turbo-Q8_0.gguf`
 from
 https://huggingface.co/adolan/ivrit-whisper-large-v3-turbo-gguf/tree/a12befaff80add995ac6a8fe10cbb7f38438c7b5
 and does not ship the weights.
@@ -239,7 +228,7 @@ License: https://www.apache.org/licenses/LICENSE-2.0
 
 Cohere's Cohere Transcribe models (`CohereLabs/cohere-transcribe-03-2026`,
 `CohereLabs/cohere-transcribe-2.0`, and `CohereLabs/cohere-transcribe-2.0-nano`),
-converted to GGUF and quantized by handy-computer. The Apache License 2.0. Hex
+converted to GGUF and quantized by handy-computer. The Apache License 2.0. Appa
 downloads:
 
 - `cohere-transcribe-03-2026-Q8_0.gguf` from
@@ -249,7 +238,7 @@ downloads:
 - `cohere-transcribe-2.0-nano-Q8_0.gguf` from
   https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/tree/e964315c3683c5c767418452ccce0819f455ac11
 
-Hex does not ship the weights.
+Appa does not ship the weights.
 
 License: https://www.apache.org/licenses/LICENSE-2.0
 
@@ -258,7 +247,7 @@ License: https://www.apache.org/licenses/LICENSE-2.0
 Conway Research's Underdog Bark 3.0 Pro and Clean
 (`ConwayResearch/Underdog-Bark-3.0-Pro` and `-Clean`), Parakeet TDT 0.6B v3
 fine-tunes converted to GGUF and quantized by joshthomasdev. Creative Commons
-Attribution 4.0 International (CC BY 4.0). Hex downloads:
+Attribution 4.0 International (CC BY 4.0). Appa downloads:
 
 - `underdog-bark-3.0-pro-Q8_0.gguf` from
   https://huggingface.co/joshthomasdev/underdog-bark-3.0-pro-gguf/tree/5c10586263806666c0a8b4905a3346a7c679803e
@@ -273,7 +262,7 @@ License: https://creativecommons.org/licenses/by/4.0/legalcode.en
 
 NVIDIA's Nemotron 3.5 ASR Streaming 0.6B
 (`nvidia/nemotron-3.5-asr-streaming-0.6b`), converted to GGUF and quantized by
-handy-computer. Open Model Development Weight License 1.1 (OpenMDW-1.1). Hex
+handy-computer. Open Model Development Weight License 1.1 (OpenMDW-1.1). Appa
 downloads `nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf` from
 https://huggingface.co/handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf/tree/53ce288f69326b415aeef030cfcb02a08a8096dd
 and does not ship the weights.
@@ -283,7 +272,7 @@ License: https://openmdw.ai/license/1-1/
 ## GigaAM v3
 
 ai-sage's GigaAM v3 e2e RNN-T (`ai-sage/GigaAM-v3`), Russian only, converted to
-GGUF and quantized by handy-computer. The MIT License. Hex downloads
+GGUF and quantized by handy-computer. The MIT License. Appa downloads
 `gigaam-v3-e2e-rnnt-Q8_0.gguf` from
 https://huggingface.co/handy-computer/gigaam-v3-e2e-rnnt-gguf/tree/3efd5b39882ceadca5570a8fb9fa1a2c801d6d6d
 and does not ship the weights.
@@ -295,8 +284,8 @@ License: https://opensource.org/license/mit
 The National Library of Norway's NB-Whisper Medium
 (`NbAiLab/nb-whisper-medium`) and the National Library of Sweden's KB-Whisper
 Medium (`KBLab/kb-whisper-medium`), Whisper medium fine-tunes for Norwegian and
-Swedish. Both repositories publish whisper.cpp Q5_0 files, which Hex downloads
-unchanged. The Apache License 2.0. Hex downloads:
+Swedish. Both repositories publish whisper.cpp Q5_0 files, which Appa downloads
+unchanged. The Apache License 2.0. Appa downloads:
 
 - `ggml-model-q5_0.bin` from
   https://huggingface.co/NbAiLab/nb-whisper-medium/tree/0ed074d5985bd56ca4140159a9dbffbc3fb5117e
@@ -312,7 +301,7 @@ License: https://www.apache.org/licenses/LICENSE-2.0
 
 IBM's Granite Speech 5.0 470M TurboCTC
 (`ibm-granite/granite-speech-5.0-470m-turboctc`), the multilingual release,
-converted to GGUF and quantized by 17slever17. The Apache License 2.0. Hex
+converted to GGUF and quantized by 17slever17. The Apache License 2.0. Appa
 downloads `granite-speech-5.0-470m-turboctc-multilingual-Q8_0.gguf` from
 https://huggingface.co/17slever17/granite-speech-5.0-470m-turboctc-multilingual-GGUF/tree/62f64d9d5ad35989b06caf199cafe7155944a22b
 and does not ship the weights.
@@ -322,7 +311,7 @@ License: https://www.apache.org/licenses/LICENSE-2.0
 ## Silero VAD v6.2
 
 Silero VAD v6.2 by Silero (`snakers4/silero-vad`), converted to GGUF by
-handy-computer. The MIT License. Hex downloads `silero-vad-v6.2-F32.gguf` from
+handy-computer. The MIT License. Appa downloads `silero-vad-v6.2-F32.gguf` from
 https://huggingface.co/handy-computer/silero-vad-v6.2-gguf/tree/a9b2d61c20ae4ddf3644edb34969e8185a485448
 with every speech model, so dictation and meetings can skip audio with no
 speech; it does not ship the weights.
@@ -331,10 +320,10 @@ License: https://opensource.org/license/mit
 
 ## Cleanup Tagger
 
-Hex's cleanup tagger (`CleanupTaggerV3.1`) is Hex's own model, fine-tuned from
+Appa's cleanup tagger (`CleanupTaggerV3.1`) is Appa's own model, fine-tuned from
 Answer.AI's ModernBERT (`ModernBERT-base`,
 https://huggingface.co/answerdotai/ModernBERT-base), which is licensed under
-the Apache License 2.0. Hex downloads `HexCleanupTagger-3-macos.zip` (macOS and
+the Apache License 2.0. Appa downloads `HexCleanupTagger-3-macos.zip` (macOS and
 iOS) or `HexCleanupTagger-3-onnx.zip` (Windows and Linux) from
 https://github.com/anomalyco/hex/releases/tag/model-cleanup-tagger-3 only while
 Clean up what I say is on; it does not ship the weights in the app or keyboard
@@ -348,7 +337,7 @@ License: https://www.apache.org/licenses/LICENSE-2.0
 DAMO Academy / ModelScope (`https://github.com/modelscope/3D-Speaker`), with
 ONNX packaging from `k2-fsa/sherpa-onnx`
 (`https://github.com/k2-fsa/sherpa-onnx`), both licensed under the Apache
-License 2.0. Hex downloads
+License 2.0. Appa downloads
 `3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx` only while Labs ›
 Speaker names is on; it does not ship the weights, and speaker embeddings live
 only in memory for a single meeting.
@@ -357,7 +346,7 @@ License: https://www.apache.org/licenses/LICENSE-2.0
 
 ## Compiled Rust And Native Third-Party Components
 
-Hex's binaries link the Rust crates locked in `Cargo.lock` and the native
+Appa's binaries link the Rust crates locked in `Cargo.lock` and the native
 libraries below. Each keeps its own license. The MIT License text is reproduced
 under Lucide And Feather above.
 
@@ -399,7 +388,7 @@ License: https://www.mozilla.org/en-US/MPL/2.0/
   the speech engine behind every GGUF model, statically linked through the
   `transcribe-cpp` and `transcribe-cpp-sys` crates. It vendors ggml (MIT), the
   Silero VAD runtime code (MIT), and miniz (MIT); its `THIRD-PARTY-LICENSES.md`
-  is the authority for those terms. The Silero VAD weights Hex downloads are a
+  is the authority for those terms. The Silero VAD weights Appa downloads are a
   separate GGUF, covered above.
 - `libwebp` 1.3.1 (BSD-3-Clause), statically linked through `libwebp-sys` 0.9.6
   and the `webp` crate for WebP screenshots:
@@ -437,6 +426,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 Upstream: https://chromium.googlesource.com/webm/libwebp
+
+## Inter and IBM Plex Mono
+
+Appa's interface text is set in Inter (Copyright (c) 2016 The Inter Project
+Authors, https://github.com/rsms/inter) and IBM Plex Mono (Copyright (c) 2017
+IBM Corp., with Reserved Font Name "Plex"), compiled in from Rune's OpenCode
+theme (`rune_theme_opencode::FONTS`). Both are licensed under the SIL Open Font
+License, Version 1.1; the full licence texts ship beside the fonts in that
+crate (`themes/opencode/assets/fonts/`).
+
+License: https://openfontlicense.org/open-font-license-official-text/
 
 ## Wayland Input Method Protocol
 

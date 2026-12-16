@@ -18,8 +18,8 @@ use crate::rune_ui::Ui;
 use crate::rune_ui::controls::{ButtonKind, Paint, PushSize, button, status_dot};
 use crate::transcription::model_benchmarks::ErrorMetric;
 use crate::transcription::models::{
-    self as transcription_models, AUTO_LANGUAGE, ModelDefinition, ModelRef, ModelRuntime,
-    Recommendation, TranscriptionModelId, VocabularyUse, language_name,
+    self as transcription_models, AUTO_LANGUAGE, ModelDefinition, ModelRef, Recommendation,
+    TranscriptionModelId, VocabularyUse, language_name,
 };
 
 /// The one state a model shows.
@@ -78,13 +78,13 @@ pub(super) fn entries(ui: &Ui, language: &str, models: &[PickerModel]) -> Vec<En
 
 fn state(ui: &Ui, def: &ModelDefinition, language: &str) -> State {
     let language = def.language_for(language);
-    let installed = ui.picker.installed(def, language);
-    let ready = ui.picker.ready(def, language);
+    let installed = ui.picker.installed(def);
+    let ready = ui.picker.ready(def);
     if let Some((label, fraction)) = picker::preparation(ui, def) {
         State::Preparing { label, fraction }
     } else if picker::transcription_selection_is_active(&ui.settings.transcription, def, ready)
         && ui.settings.transcription.language == language
-        // A selected import that is missing or changed isn't what Hex runs.
+        // A selected import that is missing or changed isn't what Appa runs.
         && (!def.id.is_custom() || def.available())
     {
         State::InUse
@@ -165,7 +165,7 @@ pub(super) fn errors_heading(metric: ErrorMetric) -> &'static str {
     }
 }
 
-/// The languages Hex offers with `def`.
+/// The languages Appa offers with `def`.
 pub(super) fn language_count(def: &ModelDefinition) -> usize {
     def.language_choices()
         .iter()
@@ -193,12 +193,9 @@ pub(super) fn reads_vocabulary(ui: &Ui, def: &ModelDefinition) -> bool {
     }
 }
 
-/// The download's size, or who keeps the model when Hex downloads none.
+/// The download's size.
 pub(super) fn size_text(def: &ModelDefinition) -> String {
-    match def.runtime {
-        ModelRuntime::AppleSpeech => tr("Managed by macOS").into(),
-        ModelRuntime::Gguf(_) => def.size_label(),
-    }
+    def.size_label()
 }
 
 /// Whether choosing it starts a download.
@@ -210,14 +207,11 @@ fn downloads(entry: &Entry) -> bool {
 pub(super) fn blurb(def: &ModelDefinition) -> &'static str {
     use TranscriptionModelId as M;
     match def.id {
-        M::ParakeetUnifiedEnglish => {
-            tr("Writes while you talk, so the text is ready when you let go")
-        }
         M::CohereTranscribe => tr("The 14-language Cohere model before Cohere 2.0. A big download"),
         M::CohereTranscribe2 => tr("Cohere 2.0 in 14 languages, with auto-detect and word timing"),
         M::CohereTranscribe2Nano => tr("Smaller, faster Cohere 2.0 in 14 languages"),
         M::WhisperLargeV3Turbo => tr("Almost any language, and it reads your vocabulary"),
-        M::ParakeetV2 => tr("The English model before Parakeet Unified"),
+        M::ParakeetV2 => tr("NVIDIA's English-only Parakeet"),
         M::ParakeetV3 => tr("25 European languages, and it hears which one you speak"),
         M::Orukeet => tr("A Parakeet v3 fine-tune, a bit more accurate in 20 of its 25 languages"),
         M::FluidSpeechPro => tr("A Parakeet v3 retrain with fewer wrong words in its 25 languages"),
@@ -233,7 +227,6 @@ pub(super) fn blurb(def: &ModelDefinition) -> &'static str {
         M::NbWhisperMedium => tr("Whisper, tuned for Norwegian by its National Library"),
         M::KbWhisperMedium => tr("Whisper, tuned for Swedish by its National Library"),
         M::GraniteSpeech5 => tr("IBM's model for seven languages, with punctuation"),
-        M::AppleSpeech => tr("Apple's speech recognition, kept up to date by macOS"),
         M::Custom(_) => "",
     }
 }

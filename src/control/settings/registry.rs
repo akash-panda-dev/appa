@@ -1,4 +1,4 @@
-//! The `hex settings` key registry: every key, its kind, the retired names,
+//! The `appa settings` key registry: every key, its kind, the retired names,
 //! and the capability each key needs.
 
 use crate::app_settings::HotkeySlot;
@@ -10,7 +10,7 @@ pub(super) enum Kind {
         min: f64,
         max: f64,
     },
-    #[cfg_attr(not(hex_capture), allow(dead_code))]
+    #[cfg_attr(not(appa_capture), allow(dead_code))]
     Integer {
         min: u64,
         max: u64,
@@ -80,7 +80,7 @@ const fn read_only(key: &'static str, kind: Kind, about: &'static str, why: &'st
 }
 
 const UNIT: Kind = Kind::Number { min: 0.0, max: 1.0 };
-const MODEL_CHANGE: &str = "change the transcription model with `hex model use`";
+const MODEL_CHANGE: &str = "change the transcription model with `appa model use`";
 
 pub(super) const KEYS: &[Key] = &[
     key(
@@ -181,7 +181,7 @@ pub(super) const KEYS: &[Key] = &[
         "cancel_hotkey",
         Kind::Shortcut(HotkeySlot::Cancel),
         "Toggle mode's cancel shortcut, Escape by default: discards the recording, \
-         nothing pasted or saved. Hex takes the key only while a toggled recording runs, \
+         nothing pasted or saved. Appa takes the key only while a toggled recording runs, \
          and in every trigger mode with labs.cancel_any_mode on",
     ),
     optional(
@@ -247,7 +247,7 @@ pub(super) const KEYS: &[Key] = &[
     optional(
         "screenshots.folder",
         Kind::Path,
-        "Labs: folder screenshots are saved to; none uses ~/Pictures/Hex (macOS)",
+        "Labs: folder screenshots are saved to; none uses ~/Pictures/Appa (macOS)",
     ),
     key(
         "screenshots.scale_to_1x",
@@ -312,7 +312,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "show_dock_icon",
         Kind::Bool,
-        "Keep Hex in the Dock when Settings is closed (macOS)",
+        "Keep Appa in the Dock when Settings is closed (macOS)",
     ),
     read_only(
         "transcription.model",
@@ -350,13 +350,13 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "learn_from_corrections",
         Kind::Bool,
-        "Add names corrected in text Hex just pasted to Vocabulary, watching only that field for up to 5 minutes; on by default, nothing leaves this Mac (macOS)",
+        "Add names corrected in text Appa just pasted to Vocabulary, watching only that field for up to 5 minutes; on by default, nothing leaves this Mac (macOS)",
     ),
     read_only(
         "transcription_recents",
         Kind::Json,
         "Recently used models, each with its language",
-        "Hex records these as you switch models",
+        "Appa records these as you switch models",
     ),
     key(
         "vocabulary_boost",
@@ -406,7 +406,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.meeting_api_status",
         Kind::Bool,
-        "Labs: apps using Hex's local API can read a recording meeting's microphone and system \
+        "Labs: apps using Appa's local API can read a recording meeting's microphone and system \
          levels (GET /meetings/active/levels) and the final transcript's progress in status",
     ),
     key(
@@ -425,8 +425,8 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.vocabulary_spellings",
         Kind::Bool,
-        "Labs: models that take no vocabulary (Cohere Transcribe 2, GigaAM, SenseVoice, \
-         Apple Speech) write each vocabulary term in place of its \
+        "Labs: models that take no vocabulary (Cohere Transcribe 2, GigaAM, SenseVoice) \
+         write each vocabulary term in place of its \
          \"misheard as\" spellings after a whole-clip run; off, they ignore the vocabulary",
     ),
     key(
@@ -452,11 +452,6 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Bool,
         "Labs: the menu bar's Vocabulary submenu lists the last five saved terms and offers \
          Add term… and Open vocabulary… (macOS)",
-    ),
-    key(
-        "labs.cursor_context",
-        Kind::Bool,
-        "Labs: the mode's OpenCode rewrite reads the text around the cursor, so names and terms match where the result lands (macOS); password fields are never read",
     ),
     key(
         "labs.mouse_shortcuts",
@@ -491,7 +486,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.dictation_mic",
         Kind::Bool,
-        "Labs: `hex dictation start|toggle --mic <name>` records that dictation from the microphone \
+        "Labs: `appa dictation start|toggle --mic <name>` records that dictation from the microphone \
          named, without changing the saved microphone (macOS)",
     ),
     key(
@@ -514,17 +509,12 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.airpods_stereo",
         Kind::Bool,
-        "Labs: keep supported AirPods in 48 kHz stereo with faster microphone startup while Hex uses them to dictate, instead of switching to call-quality mono (macOS)",
+        "Labs: keep supported AirPods in 48 kHz stereo with faster microphone startup while Appa uses them to dictate, instead of switching to call-quality mono (macOS)",
     ),
     key(
         "labs.keep_on_clipboard",
         Kind::Bool,
         "Labs: leave the dictation on the clipboard after pasting instead of restoring what was there",
-    ),
-    key(
-        "labs.paste_dictation_audio",
-        Kind::Bool,
-        "Labs: paste the dictation's audio alongside the words when dictating into the OpenCode desktop app, without saving anything to disk (macOS)",
     ),
     key(
         "labs.copy_only",
@@ -569,26 +559,6 @@ pub(super) const KEYS: &[Key] = &[
          apostrophe slips such as perchè and pò, without an AI model",
     ),
     key(
-        "labs.clean_up_with_apple_intelligence",
-        Kind::Bool,
-        "Labs: fix clearly misheard words and spoken self-corrections in each dictation, on this Mac with Apple Intelligence",
-    ),
-    key(
-        "labs.neutral_voice",
-        Kind::Bool,
-        "Labs: rewrite dictations in chosen modes into plain, neutral wording on this Mac, so your writing style doesn't show (macOS)",
-    ),
-    key(
-        "labs.prompt_rewrite",
-        Kind::Bool,
-        "Labs: turn dictations in chosen modes into a short prompt for coding agents on this Mac: the goal, then constraints, done when, and open questions (macOS)",
-    ),
-    key(
-        "labs.skip_short_rewrites",
-        Kind::Bool,
-        "Labs: paste dictations shorter than a mode's word cutoff without the OpenCode rewrite; set the cutoff for each mode in Modes",
-    ),
-    key(
         "labs.second_dictation_shortcut",
         Kind::Bool,
         "Labs: second_dictation_hotkey dictates like the dictation shortcut",
@@ -621,12 +591,6 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Bool,
         "Labs: terminal_paste_hotkey dictates like the dictation shortcut and always pastes \
          with Ctrl+Shift+V (Windows, Linux)",
-    ),
-    key(
-        "labs.opencode_in_wsl",
-        Kind::Bool,
-        "Labs: use an OpenCode service running in the default WSL distribution for Modes \
-         rewriting and the Modes model picker; looking for it can start WSL (Windows)",
     ),
     key(
         "labs.smart_spacing",
@@ -665,8 +629,7 @@ pub(super) const KEYS: &[Key] = &[
         "labs.modes_editor",
         Kind::Bool,
         "Labs: a Modes pane in the main sidebar edits each mode's apps and websites, \
-         corrections, OpenCode rewrite (on or off, and its model), and transformations; \
-         Output stays the read-only view",
+         corrections, and transformations; Output stays the read-only view",
     ),
     key(
         "labs.benchmark_details",
@@ -708,7 +671,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.history_stats",
         Kind::Bool,
-        "Labs: a summary of retained dictations at the top of History, with a year-long heatmap and all-time totals from a daily rollup in usage.json (counts only, no text or app names) kept beyond History's retention. While off, the rollup is never written or read; hex history stats prints it too",
+        "Labs: a summary of retained dictations at the top of History, with a year-long heatmap and all-time totals from a daily rollup in usage.json (counts only, no text or app names) kept beyond History's retention. While off, the rollup is never written or read; appa history stats prints it too",
     ),
     key(
         "labs.history_stats_strip",
@@ -723,17 +686,17 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.hide_menu_bar_icon",
         Kind::Bool,
-        "Labs: hide Hex's menu bar icon while nothing records; shortcuts keep working, and opening Hex again from Finder or Spotlight shows Settings (macOS)",
+        "Labs: hide Appa's menu bar icon while nothing records; shortcuts keep working, and opening Appa again from Finder or Spotlight shows Settings (macOS)",
     ),
     key(
         "labs.start_in_menu_bar",
         Kind::Bool,
-        "Labs: Hex starts with its window closed and opens it only from the menu bar icon, even          with the Dock icon shown (macOS)",
+        "Labs: Appa starts with its window closed and opens it only from the menu bar icon, even          with the Dock icon shown (macOS)",
     ),
     key(
         "labs.caps_lock_dictation",
         Kind::Bool,
-        "Labs: a Caps Lock press starts and stops dictation hands-free, and its light shows when Hex records and transcribes; Caps Lock stays off so typing is unchanged (macOS)",
+        "Labs: a Caps Lock press starts and stops dictation hands-free, and its light shows when Appa records and transcribes; Caps Lock stays off so typing is unchanged (macOS)",
     ),
     key(
         "labs.middle_mouse_dictation",
@@ -786,12 +749,12 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.liquid_glass_hud",
         Kind::Bool,
-        "Labs: give the dictation HUD and Hex's other floating panels one smoked Liquid Glass shell with a hairline edge, show the HUD at once when recording starts, and add a hover control that locks a held dictation hands-free and submits it once locked; processing stays stock (macOS)",
+        "Labs: give the dictation HUD and Appa's other floating panels one smoked Liquid Glass shell with a hairline edge, show the HUD at once when recording starts, and add a hover control that locks a held dictation hands-free and submits it once locked; processing stays stock (macOS)",
     ),
     key(
         "labs.classic_indicator",
         Kind::Bool,
-        "Labs: draw the dictation indicator as Hex's classic slim red recording bar, morphing into a small blue or violet orb while transcribing and processing; off, Dot scope draws as usual",
+        "Labs: draw the dictation indicator as Appa's classic slim red recording bar, morphing into a small blue or violet orb while transcribing and processing; off, Dot scope draws as usual",
     ),
     key(
         "labs.rise_and_fall_sounds",
@@ -816,7 +779,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.annotate_replay",
         Kind::Bool,
-        "Labs: keep a rolling 15-second screen buffer so hex capture replay or capture.replay_hotkey saves what just happened; macOS shows the screen-recording dot the whole time it's on (macOS 27+)",
+        "Labs: keep a rolling 15-second screen buffer so appa capture replay or capture.replay_hotkey saves what just happened; macOS shows the screen-recording dot the whole time it's on (macOS 27+)",
     ),
     key(
         "labs.copy_capture_zip",
@@ -826,27 +789,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.annotate_agent_tools",
         Kind::Bool,
-        "Labs: hex annotate inspect, zoom, frames, and skill read a capture bundle in the CLI process, for a coding agent (macOS, Linux, Windows)",
-    ),
-    key(
-        "labs.annotate_agent_install",
-        Kind::Bool,
-        "Labs: Annotate gains an Agents section that writes the hex-annotate skill into Claude Code, Codex, OpenCode, or Pi, copies the npx skills add command, and on macOS links hex onto PATH without replacing another program's hex (macOS, Linux, Windows)",
-    ),
-    key(
-        "labs.annotate_last_session",
-        Kind::Bool,
-        "Labs: a capture's suggestions lead with the session the last capture of the same site, terminal folder or app was sent to by hand in the past day; a suggestion only, never sent on its own, and saved rules still decide first (macOS, Linux, Windows)",
-    ),
-    key(
-        "labs.annotate_repeat_send",
-        Kind::Bool,
-        "Labs: a capture made within five minutes of sending one of the same site, terminal folder or app to a session by hand is sent to that session after the Undo countdown, and each send keeps the run going; Undo ends the run, and saved rules still decide first (macOS, Linux, Windows)",
-    ),
-    key(
-        "labs.annotate_arrow_suggestions",
-        Kind::Bool,
-        "Labs: a finished capture with sessions to offer opens its top five, most likely first; Up and Down move the highlight, Return sends to it (Shift-Return also saves a rule), and Escape or a click away folds the list and gives the keys back to the app in front (macOS)",
+        "Labs: appa annotate inspect, zoom, and frames read a capture bundle in the CLI process (macOS, Linux, Windows)",
     ),
     key(
         "labs.screenshot_auto_close",
@@ -891,27 +834,17 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.meeting_microphone_mute",
         Kind::Bool,
-        "Labs: while a meeting records, Mute microphone leaves Hex's microphone out of the recording and Unmute microphone puts it back; the call's own audio keeps recording and transcribing (macOS)",
-    ),
-    key(
-        "labs.meeting_radar",
-        Kind::Bool,
-        "Labs: mute call playback to your ears while Hex keeps recording and transcribing, and alert on watched names or topics in remote speech (macOS, developer builds)",
-    ),
-    key(
-        "labs.meeting_radar_terms",
-        Kind::Json,
-        "Labs: watched names or topics for Meeting radar, as a JSON list of strings or comma-separated text (macOS, developer builds)",
+        "Labs: while a meeting records, Mute microphone leaves Appa's microphone out of the recording and Unmute microphone puts it back; the call's own audio keeps recording and transcribing (macOS)",
     ),
     key(
         "labs.meet_app_speaker_names",
         Kind::Bool,
-        "Labs: with meetings.speaker_names on, while a meeting records a call in the installed Google Meet app, Hex reads who the app's window shows speaking, through UI Automation, and names remote speakers in the transcript; browser tabs are never read (Windows)",
+        "Labs: with meetings.speaker_names on, while a meeting records a call in the installed Google Meet app, Appa reads who the app's window shows speaking, through UI Automation, and names remote speakers in the transcript; browser tabs are never read (Windows)",
     ),
     key(
         "labs.hide_meeting_menu_bar_timer",
         Kind::Bool,
-        "Labs: while a meeting records, hide the elapsed-time timer beside Hex's icon in the menu bar; the recording icon and the timer inside the menu stay (macOS)",
+        "Labs: while a meeting records, hide the elapsed-time timer beside Appa's icon in the menu bar; the recording icon and the timer inside the menu stay (macOS)",
     ),
     key(
         "labs.output_fixes",
@@ -926,7 +859,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.k_quant_models",
         Kind::Bool,
-        "Labs: add your own speech model files that use Q6_K, Q5_K, or Q4_K weights (macOS); they are smaller than Q8_0 but Hex hasn't verified them",
+        "Labs: add your own speech model files that use Q6_K, Q5_K, or Q4_K weights (macOS); they are smaller than Q8_0 but Appa hasn't verified them",
     ),
     key(
         "labs.picker_downloaded",
@@ -948,7 +881,7 @@ pub(super) const KEYS: &[Key] = &[
         "labs.drop_transcribe",
         Kind::Bool,
         "Labs: a WAV, MP3, AAC, M4A, MP4, MOV, AIFF, CAF, FLAC, OGG, Opus, WebM, or MKV file \
-         dropped on the Hex window is transcribed with the selected dictation model and saved \
+         dropped on the Appa window is transcribed with the selected dictation model and saved \
          as a text file next to it",
     ),
     key(
@@ -960,20 +893,20 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.api_processing",
         Kind::Bool,
-        "Labs: apps using Hex's local API can ask for transcripts with Global mode's corrections, \
+        "Labs: apps using Appa's local API can ask for transcripts with Global mode's corrections, \
          rewrite, and transformations applied (process=global)",
     ),
     key(
         "labs.api_timestamps",
         Kind::Bool,
-        "Labs: apps using Hex's local API can ask for each segment's or word's start and end times \
+        "Labs: apps using Appa's local API can ask for each segment's or word's start and end times \
          in a transcript, as the speech model heard them (timestamps=segment|word)",
     ),
     key(
         "labs.speakers_only",
         Kind::Bool,
         "Labs: While dictating applies only while the default output is speakers; headphones are \
-         left alone, and outputs Hex can't classify count as speakers",
+         left alone, and outputs Appa can't classify count as speakers",
     ),
     key(
         "labs.calendar_menu",
@@ -985,32 +918,14 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.pause_menu",
         Kind::Bool,
-        "Labs: the menu bar offers Pause Hex, which makes every capture shortcut inert until \
+        "Labs: the menu bar offers Pause Appa, which makes every capture shortcut inert until \
          Resume; a restart starts unpaused (macOS)",
     ),
     key(
         "labs.dictation_menu",
         Kind::Bool,
         "Labs: the menu bar offers Start Dictation, or Stop Dictation while one records, which \
-         does what the dictation shortcut and `hex dictation toggle` do (macOS)",
-    ),
-    key(
-        "labs.voice_remote",
-        Kind::Bool,
-        "Labs: short standalone spoken commands scroll and switch OpenCode sessions silently \
-         with a brief HUD echo instead of pasting (macOS, developer builds)",
-    ),
-    key(
-        "labs.voice_prompt",
-        Kind::Bool,
-        "Labs: a spoken phrase inside a dictation hands the mode's OpenCode model a one-off \
-         instruction for that dictation",
-    ),
-    key(
-        "labs.voice_prompt_phrase",
-        Kind::Text,
-        "Labs: the words that start a voice prompt, at least two words and six letters; \
-         \"rewrite this\" by default",
+         does what the dictation shortcut and `appa dictation toggle` do (macOS)",
     ),
     key(
         "labs.stop_phrase",
@@ -1034,7 +949,7 @@ pub(super) const KEYS: &[Key] = &[
         "labs.signature_text",
         Kind::Text,
         "Labs: the line added to each normal dictation, one line of at most 200 characters; \
-         \"Sent from Hex\" by default, and empty adds nothing",
+         \"Sent from Appa\" by default, and empty adds nothing",
     ),
     key(
         "labs.signature_same_line",
@@ -1085,12 +1000,12 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "labs.meeting_retranscribe",
         Kind::Bool,
-        "Labs: a finished meeting's saved audio can be transcribed again in another language, keeping the old transcript to restore (hex meetings retranscribe)",
+        "Labs: a finished meeting's saved audio can be transcribed again in another language, keeping the old transcript to restore (appa meetings retranscribe)",
     ),
     key(
         "labs.meeting_lifecycle_events",
         Kind::Bool,
-        "Labs: hex status and /control also name a transcribing meeting's id, and GET /meetings/events?events=lifecycle also streams meeting.starting, started, stopping, transcribing, discarded, and failed (ids only)",
+        "Labs: appa status and /control also name a transcribing meeting's id, and GET /meetings/events?events=lifecycle also streams meeting.starting, started, stopping, transcribing, discarded, and failed (ids only)",
     ),
     key(
         "labs.meeting_tags",
@@ -1115,17 +1030,7 @@ pub(super) const KEYS: &[Key] = &[
     optional(
         "meetings.output_folder",
         Kind::Path,
-        "Folder for meeting Markdown; none uses ~/Documents/Hex Meetings",
-    ),
-    key(
-        "meetings.summaries",
-        SUMMARIES,
-        "Who titles and summarizes meetings: off, mac (Apple Intelligence, nothing leaves this Mac), or opencode (sends the transcript to the OpenCode model)",
-    ),
-    optional(
-        "meetings.opencode_model",
-        Kind::Text,
-        "The OpenCode provider/model meeting notes use when meetings.summaries is opencode; none uses OpenCode's default model",
+        "Folder for meeting Markdown; none uses ~/Documents/Appa Meetings",
     ),
     key(
         "meetings.show_recording_indicator",
@@ -1158,14 +1063,9 @@ pub(super) const KEYS: &[Key] = &[
         "Name remote speakers in meeting transcripts from Slack huddles, using ephemeral in-memory voiceprints that never touch disk; on by default (macOS and Windows)",
     ),
     key(
-        "meetings.live_chapters",
-        Kind::Bool,
-        "Split a meeting's text into chapters while it records; on by default",
-    ),
-    key(
         "meetings.stop_when_call_ends",
         Kind::Bool,
-        "A meeting recording Hex started on its own stops 30 s after its call app leaves the microphone and goes quiet, unless you keep recording",
+        "A meeting recording Appa started on its own stops 30 s after its call app leaves the microphone and goes quiet, unless you keep recording",
     ),
     key(
         "meetings.export.descriptive_filenames",
@@ -1209,12 +1109,12 @@ pub(super) const KEYS: &[Key] = &[
         "Minutes before a meeting its reminder shows",
     ),
     key(
-        "experimental.hex_microphone",
+        "experimental.appa_microphone",
         Kind::Bool,
-        "Labs: the Voice Filter and its Hex Microphone virtual input",
+        "Labs: the Voice Filter and its Appa Microphone virtual input",
     ),
     key(
-        "experimental.hex_microphone_mode",
+        "experimental.appa_microphone_mode",
         Kind::Choice(&[
             "normal",
             "muffled",
@@ -1226,22 +1126,22 @@ pub(super) const KEYS: &[Key] = &[
             "underwater",
             "far",
         ]),
-        "What Hex Microphone does to your voice while you dictate",
+        "What Appa Microphone does to your voice while you dictate",
     ),
     key(
-        "experimental.hex_microphone_comfort_noise",
+        "experimental.appa_microphone_comfort_noise",
         Kind::Bool,
-        "Hex Microphone fills silence with soft noise",
+        "Appa Microphone fills silence with soft noise",
     ),
     key(
-        "experimental.hex_microphone_strength",
+        "experimental.appa_microphone_strength",
         UNIT,
-        "How strongly Hex Microphone applies its filter, from 0 to 1",
+        "How strongly Appa Microphone applies its filter, from 0 to 1",
     ),
     key(
         "enable_on_launch",
         Kind::Bool,
-        "Start listening when Hex opens (Windows and Linux)",
+        "Start listening when Appa opens (Windows and Linux)",
     ),
     key(
         "paste_with_shift",
@@ -1251,7 +1151,7 @@ pub(super) const KEYS: &[Key] = &[
     key(
         "gnome_keyboard_shortcuts",
         Kind::Bool,
-        "Hex's own GNOME custom keyboard shortcuts, for GNOME without a shortcuts portal (Linux)",
+        "Appa's own GNOME custom keyboard shortcuts, for GNOME without a shortcuts portal (Linux)",
     ),
     key(
         "share_dictation_shortcut",
@@ -1275,15 +1175,10 @@ pub(super) const KEYS: &[Key] = &[
         Kind::Choice(&["top", "bottom", "hidden"]),
         "Where the dictation HUD appears",
     ),
-    optional(
-        "updates.channel",
-        Kind::Choice(&["stable", "dev"]),
-        "Update channel; none follows the build (dev builds use dev, others stable)",
-    ),
 ];
 
 /// Captures exist only in builds with the `capture` build option.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub(super) const CAPTURE_KEYS: &[Key] = &[
     key(
         "capture.enabled",
@@ -1300,15 +1195,10 @@ pub(super) const CAPTURE_KEYS: &[Key] = &[
         Kind::Shortcut(HotkeySlot::CaptureReplay),
         "Labs: shortcut to export the last 15 s from Annotate's rolling replay buffer, or hold to narrate over it (macOS 27+, with labs.annotate_replay); none turns it off",
     ),
-    key(
-        "capture.transcriber",
-        Kind::Choice(&["parakeet", "apple"]),
-        "What transcribes a capture's narration: Hex's loaded model or Apple's",
-    ),
     optional(
         "capture.folder",
         Kind::Path,
-        "Folder for new captures; none uses the annotations folder in Hex's application data",
+        "Folder for new captures; none uses the annotations folder in Appa's application data",
     ),
     optional(
         "capture.media_days",
@@ -1321,46 +1211,18 @@ pub(super) const CAPTURE_KEYS: &[Key] = &[
         "Days a capture is kept; none keeps it",
     ),
     key(
-        "capture.routing",
-        Kind::Json,
-        "Where captures go among OpenCode sessions: router settings (autoSend, sites, apps, smartRouting, …) as a JSON object",
-    ),
-    optional(
-        "capture.routing.agent_host",
-        Kind::Text,
-        "SSH host running OpenCode when sessions live on another computer; none uses this computer",
-    ),
-    optional(
-        "capture.routing.agent_opencode",
-        Kind::Text,
-        "The `opencode` command on `capture.routing.agent_host`; none uses direct HTTP over SSH (falling back to `opencode`)",
-    ),
-    key(
         "capture.show_overlays_in_recordings",
         Kind::Bool,
-        "Let screen recordings, captures included, show Hex's capsules, ink, and HUD (for demos)",
+        "Let screen recordings, captures included, show Appa's capsules, ink, and HUD (for demos)",
     ),
 ];
-#[cfg(not(hex_capture))]
+#[cfg(not(appa_capture))]
 pub(super) const CAPTURE_KEYS: &[Key] = &[];
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 const RETENTION_DAYS: Kind = Kind::Integer { min: 1, max: 3650 };
-
-#[cfg(target_os = "macos")]
-const SUMMARIES: Kind = Kind::Choice(&["off", "mac", "opencode"]);
-#[cfg(not(target_os = "macos"))]
-const SUMMARIES: Kind = Kind::Choice(&["off", "opencode"]);
 
 /// Keys that were replaced, and what replaced them.
 pub(super) const RETIRED: &[(&str, &str)] = &[
-    (
-        "meetings.summarize_with_apple_intelligence",
-        "meetings.summaries mac",
-    ),
-    (
-        "meetings.summarize_with_opencode",
-        "meetings.summaries opencode",
-    ),
     (
         "labs.stop_when_call_ends",
         "meetings.stop_when_call_ends true",
@@ -1377,10 +1239,9 @@ pub(super) const RETIRED: &[(&str, &str)] = &[
     ("labs.screen_vocabulary", "screen_vocabulary true"),
     ("labs.learn_from_corrections", "learn_from_corrections true"),
     ("labs.meeting_speaker_names", "meetings.speaker_names true"),
-    ("labs.live_chapters", "meetings.live_chapters true"),
 ];
 
-/// Settings that act only where Hex has a capability (by its
+/// Settings that act only where Appa has a capability (by its
 /// `rune_ui::capabilities` name), the same one that shows their row in the
 /// window. The first matching prefix decides.
 pub(super) const NEEDS: &[(&str, &str)] = &[
@@ -1396,9 +1257,8 @@ pub(super) const NEEDS: &[(&str, &str)] = &[
     ("labs.stop_any_call_recording", "meetings"),
     ("labs.meeting_api_status", "meetings"),
     ("labs.meeting_microphone_mute", "meetings"),
-    ("labs.meeting_radar", "meetings"),
     ("labs.hide_meeting_menu_bar_timer", "meetings"),
-    ("experimental.hex_microphone", "fun"),
+    ("experimental.appa_microphone", "fun"),
     ("typed_text_hotkey", "typed_text"),
     ("show_dock_icon", "dock_icon"),
     ("screen_vocabulary", "screen_vocabulary"),

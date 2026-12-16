@@ -1,31 +1,28 @@
 //! The Annotate pane (macOS, Linux, and Windows): Scrawl's captures inside
 //! The shortcut and recording permissions, what happens after an annotation,
 //! optional agent setup, recording options, and a fold with the walkthrough.
-//! Scrawl keeps its own shortcut until "Use Hex for annotations" asks it to quit.
+//! Scrawl keeps its own shortcut until "Use Appa for annotations" asks it to quit.
 
 #[cfg(not(target_os = "macos"))]
 pub(super) mod folder;
-pub(super) mod routing_rules;
 mod setup;
 
 use crate::rune_ui::lists::row_button;
-use rune::{El, Tx, col, row, text};
+use rune::{El, Tx, col, row};
 use scrawl_capture::retention::{Policy, Preset};
 
 use super::controls::{
     ButtonKind, CardRow, Choice, Paint, card, folder_label, folding, icon_row, icon_toggle_row,
-    nested, note, page, section, section_with, segmented, segmented_tx, select, setting_row,
-    step_row,
+    nested, note, page, section, segmented_tx, select, setting_row, step_row,
 };
 use super::general::keys_button;
-use super::icons::{CLOCK, FOLDER, KEYBOARD, WAVE};
+use super::icons::{CLOCK, FOLDER, KEYBOARD};
 use super::lists::permission_control;
 use super::platform::{PlatformRequest, ScrawlRequest, ScrawlView};
 use super::settings::cancel_capture;
 use super::sidebar::SCRAWL_ICON;
 use super::{Menu, Pane, ShortcutTarget, Ui};
-use crate::agent_install::{self, Agent, AgentStatus, SkillState};
-use crate::app_settings::{AppSettings, CaptureTranscriber};
+use crate::app_settings::AppSettings;
 use crate::desktop::i18n::{tr, tr_fill};
 use crate::desktop::onboarding::{PermissionAction, PermissionKind};
 
@@ -83,13 +80,6 @@ pub(super) fn toggle(ui: &mut Ui) {
     }
 }
 
-fn transcriber_description(transcriber: CaptureTranscriber) -> &'static str {
-    match transcriber {
-        CaptureTranscriber::Parakeet => tr("Uses Hex's dictation model"),
-        CaptureTranscriber::Apple => tr("Apple's speech recognizer"),
-    }
-}
-
 /// What the Keep menu calls `policy`: one of Scrawl's presets, or the days
 /// imported from Scrawl.
 fn retention_label(policy: Policy) -> String {
@@ -121,7 +111,7 @@ fn retention_description(policy: Policy) -> Option<String> {
 /// draw. The Shortcut row above them shows its keys. `brief` keeps each
 /// step to what fits one line of the setup screen's narrow card.
 fn how_it_works_steps(p: Paint, brief: bool) -> Vec<El> {
-    // Wayland tells Hex nothing of Shift outside its own windows.
+    // Wayland tells Appa nothing of Shift outside its own windows.
     let draw_how = if cfg!(not(target_os = "linux")) && !brief {
         tr(
             "While it records, hold the shortcut and move the pointer. No click needed. Shift draws too.",
@@ -190,7 +180,7 @@ fn scrawl_running(p: Paint, view: &ScrawlView) -> El {
     let description = if view.quitting_scrawl {
         tr("Waiting for Scrawl to quit…")
     } else {
-        tr("Hex leaves the Annotate shortcut to Scrawl until you switch")
+        tr("Appa leaves the Annotate shortcut to Scrawl until you switch")
     };
     card(
         p,
@@ -202,8 +192,8 @@ fn scrawl_running(p: Paint, view: &ScrawlView) -> El {
             Some(description),
             row_button(
                 p,
-                "use-hex-for-captures",
-                tr("Use Hex for annotations"),
+                "use-appa-for-captures",
+                tr("Use Appa for annotations"),
                 ButtonKind::Primary,
                 |ui: &mut Ui, _| scrawl_request(ui, ScrawlRequest::QuitScrawl),
             ),
@@ -262,7 +252,7 @@ fn top_rows(ui: &Ui, p: Paint, view: &ScrawlView) -> Vec<CardRow> {
                     "capture-command",
                     tr("Annotate"),
                     tr("Start and stop an annotation"),
-                    &["hex annotate toggle"],
+                    &["appa annotate toggle"],
                 )
                 .into(),
             );
@@ -296,11 +286,11 @@ fn screen_recording_row(ui: &Ui, p: Paint, view: &ScrawlView) -> Option<El> {
             p,
             "screen-recording",
             tr("Screen Recording"),
-            Some(tr("Turns on when Hex restarts")),
+            Some(tr("Turns on when Appa restarts")),
             row_button(
                 p,
                 "screen-recording-restart",
-                tr("Restart Hex"),
+                tr("Restart Appa"),
                 ButtonKind::Secondary,
                 |ui: &mut Ui, _| ui.ask(PlatformRequest::Permission(PermissionAction::Restart)),
             ),
@@ -315,9 +305,9 @@ fn screen_recording_row(ui: &Ui, p: Paint, view: &ScrawlView) -> Option<El> {
         "screen-recording",
         tr("Screen Recording"),
         Some(if stale {
-            tr("An older Hex entry can keep this off")
+            tr("An older Appa entry can keep this off")
         } else {
-            tr("Hex can't see your screen yet")
+            tr("Appa can't see your screen yet")
         }),
         permission_control(
             p,
@@ -363,7 +353,6 @@ fn after_rows(ui: &Ui, p: Paint, view: &ScrawlView, layer: &mut Vec<El>) -> Vec<
     let kept = retention_description(policy);
     let folder = folder_label(&ui.settings.capture.captures_dir());
     let mut rows = vec![
-        routing_rules::settings_row(ui, p),
         icon_row(
             p,
             "capture-retention",
@@ -418,11 +407,11 @@ fn after_rows(ui: &Ui, p: Paint, view: &ScrawlView, layer: &mut Vec<El>) -> Vec<
     rows
 }
 
-/// The transcriber, showing Hex in screen recordings for demos, and the
-/// replay Lab: settings most people never change. macOS only.
+/// Showing Appa in screen recordings for demos, and the replay Lab: settings
+/// most people never change. macOS only.
 fn more_rows(ui: &Ui, p: Paint) -> Vec<El> {
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
-    let mut rows = vec![transcriber_row(ui, p), recordings_row(ui, p)];
+    let mut rows = vec![recordings_row(ui, p)];
     #[cfg(target_os = "macos")]
     if crate::labs::Feature::AnnotateReplay.on_this_os()
         && crate::labs::Feature::AnnotateReplay.on(&ui.settings)
@@ -457,13 +446,13 @@ fn more_rows(ui: &Ui, p: Paint) -> Vec<El> {
     rows
 }
 
-/// Lets screen recordings, captures included, show Hex's overlays.
+/// Lets screen recordings, captures included, show Appa's overlays.
 fn recordings_row(ui: &Ui, p: Paint) -> El {
     icon_toggle_row(
         p,
         "capture-show-in-recordings",
         &rune_kit::glyphs::EYE,
-        tr("Show Hex in screen recordings"),
+        tr("Show Appa in screen recordings"),
         tr("Include the capsule, ink, and HUD"),
         ui.settings.capture.show_overlays_in_recordings,
         |ui: &mut Ui| {
@@ -472,348 +461,6 @@ fn recordings_row(ui: &Ui, p: Paint) -> El {
                     !settings.capture.show_overlays_in_recordings;
             });
         },
-    )
-}
-
-fn transcriber_row(ui: &Ui, p: Paint) -> El {
-    let transcriber = ui.settings.capture.transcriber;
-    let selected = CaptureTranscriber::ALL
-        .iter()
-        .position(|choice| *choice == transcriber)
-        .unwrap_or(0);
-    icon_row(
-        p,
-        "capture-transcriber",
-        &WAVE,
-        tr("Transcriber"),
-        Some(transcriber_description(transcriber)),
-        segmented(
-            p,
-            "capture-transcriber-choice",
-            // The first choice runs whichever speech model General selects,
-            // so it is named for that, not for one model.
-            &[tr("Dictation model"), "Apple"],
-            selected,
-            |ui: &mut Ui, index| {
-                let transcriber = CaptureTranscriber::ALL[index];
-                ui.update(|settings| settings.capture.transcriber = transcriber);
-            },
-        ),
-    )
-}
-
-/// The command the copy row hands to people who manage skills themselves.
-const SKILLS_COMMAND: &str = "npx skills add anomalyco/hex --skill hex-annotate";
-
-/// The Annotate pane's Agents section (Labs › Install agent skill from
-/// Annotate): each coding agent's skill folder and, on macOS, the hex link.
-/// The folders are read when the pane opens and after an install, never
-/// while drawing.
-#[derive(Default)]
-pub(super) struct Agents {
-    paths: Option<agent_install::Paths>,
-    statuses: Vec<AgentStatus>,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    cli: Option<agent_install::cli::Status>,
-    /// One per `statuses` row: checked means Install writes there.
-    selected: Vec<bool>,
-    error: Option<String>,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    cli_error: Option<String>,
-}
-
-impl Agents {
-    /// Reads every agent's folder and the hex link, and checks each found
-    /// agent that cannot read this Hex's skill.
-    pub(super) fn refresh(&mut self) {
-        self.paths = agent_install::Paths::current();
-        self.read();
-    }
-
-    fn read(&mut self) {
-        if let Some(paths) = &self.paths {
-            self.statuses = agent_install::status(paths);
-        }
-        #[cfg(target_os = "macos")]
-        {
-            self.cli = Some(agent_install::cli::status(
-                &agent_install::cli::Environment::current(),
-            ));
-        }
-        self.selected = self
-            .statuses
-            .iter()
-            .map(|status| status.found && !status.linked && status.skill != SkillState::Current)
-            .collect();
-    }
-
-    /// Whether Install has anything to write.
-    fn any_selected(&self) -> bool {
-        self.selected.iter().any(|selected| *selected)
-    }
-
-    fn selected_for(&self, agent: Agent) -> bool {
-        self.statuses
-            .iter()
-            .position(|status| status.agent == agent)
-            .and_then(|index| self.selected.get(index).copied())
-            .unwrap_or(false)
-    }
-
-    fn toggle(&mut self, agent: Agent) {
-        let Some(index) = self
-            .statuses
-            .iter()
-            .position(|status| status.agent == agent && status.found && !status.linked)
-        else {
-            return;
-        };
-        if let Some(selected) = self.selected.get_mut(index) {
-            *selected = !*selected;
-        }
-    }
-
-    /// Writes the skill into every checked agent's folder, then reads them
-    /// again so each row says Installed.
-    fn install(&mut self) {
-        let Some(paths) = self.paths.clone() else {
-            return;
-        };
-        let mut failure = None;
-        for (index, status) in self.statuses.iter().enumerate() {
-            if !self.selected.get(index).copied().unwrap_or(false) || status.linked {
-                continue;
-            }
-            if let Err(error) = agent_install::install(&paths, status.agent) {
-                failure.get_or_insert(error);
-            }
-        }
-        self.read();
-        self.error = failure;
-    }
-
-    #[cfg(target_os = "macos")]
-    fn install_cli(&mut self) {
-        use agent_install::cli::LinkError;
-        self.cli_error = None;
-        match agent_install::cli::install(&agent_install::cli::Environment::current()) {
-            Ok(status) => self.cli = Some(status),
-            Err(LinkError::Translocation) => {
-                self.cli_error = Some(tr("Move Hex to Applications first").to_string());
-            }
-            Err(LinkError::Io(error)) => self.cli_error = Some(error),
-        }
-    }
-
-    /// A scene's rows: one current, one ready to install, one outdated, one
-    /// not found, and the link already installed.
-    pub(super) fn fixture() -> Self {
-        let home = std::path::PathBuf::from("/Users/you");
-        Self {
-            statuses: vec![
-                AgentStatus {
-                    agent: Agent::OpenCode,
-                    found: true,
-                    skill: SkillState::Current,
-                    path: home.join(".config/opencode/skills/hex-annotate/SKILL.md"),
-                    linked: false,
-                },
-                AgentStatus {
-                    agent: Agent::ClaudeCode,
-                    found: true,
-                    skill: SkillState::Missing,
-                    path: home.join(".claude/skills/hex-annotate/SKILL.md"),
-                    linked: false,
-                },
-                AgentStatus {
-                    agent: Agent::Codex,
-                    found: true,
-                    skill: SkillState::Outdated,
-                    path: home.join(".agents/skills/hex-annotate/SKILL.md"),
-                    linked: false,
-                },
-                AgentStatus {
-                    agent: Agent::Pi,
-                    found: false,
-                    skill: SkillState::Missing,
-                    path: home.join(".pi/agent/skills/hex-annotate/SKILL.md"),
-                    linked: false,
-                },
-            ],
-            selected: vec![false, true, true, false],
-            cli: Some(agent_install::cli::Status {
-                state: agent_install::cli::State::Installed,
-                path: std::path::PathBuf::from("/opt/homebrew/bin/hex"),
-                off_path: false,
-            }),
-            ..Self::default()
-        }
-    }
-}
-
-/// One agent's row: its name, whether it is found and has this Hex's skill,
-/// and a switch that checks it for Install. A not-found agent, and a skill
-/// someone else manages through a symlink, has no switch: it is read by
-/// content and never written here.
-fn agent_row(ui: &Ui, p: Paint, status: &AgentStatus) -> El {
-    // A symlinked skill or folder is someone else's to update; the row says
-    // so rather than offering a state Hex can't change.
-    let label = if status.linked {
-        tr("Managed elsewhere")
-    } else {
-        match (status.found, status.skill) {
-            (false, _) => tr("Not found"),
-            (true, SkillState::Missing) => tr("Not installed"),
-            (true, SkillState::Current) => tr("Installed"),
-            (true, SkillState::Outdated) => tr("Update available"),
-        }
-    };
-    let key = format!("agent-{}", status.agent.key());
-    if !status.found || status.linked {
-        return setting_row(p, &key, status.agent.name(), Some(label), row());
-    }
-    let checked = ui.agents.selected_for(status.agent);
-    let row = setting_row(
-        p,
-        &key,
-        status.agent.name(),
-        Some(label),
-        super::controls::row_switch(p, checked),
-    );
-    let agent = status.agent;
-    super::controls::pressable_row(row, checked)
-        .on_press(move |ui: &mut Ui| ui.agents.toggle(agent))
-}
-
-/// The command people who manage skills themselves run, with its copy.
-fn agent_command_row(p: Paint) -> El {
-    let command = row()
-        .key("command")
-        .gap(8.0)
-        .center_y()
-        .child(
-            text(SKILLS_COMMAND)
-                .key("line")
-                .font(p.k.ty.mono)
-                .color(p.muted())
-                .a11y_hidden(),
-        )
-        .child(row_button(
-            p,
-            "agents-skill-copy",
-            tr("Copy"),
-            ButtonKind::Secondary,
-            |_, tx| tx.copy(SKILLS_COMMAND.to_owned()),
-        ));
-    setting_row(
-        p,
-        "agents-skill-command",
-        tr("Install with the skills CLI"),
-        Some(tr("For skills you manage yourself")),
-        command,
-    )
-}
-
-/// The macOS Command-line tool row, with its Install, and where the link is
-/// when it landed in `~/.local/bin`, which may not be on PATH.
-#[cfg(target_os = "macos")]
-fn cli_rows(ui: &Ui, p: Paint) -> Vec<El> {
-    use agent_install::cli::{State, Status};
-    let status: Option<&Status> = ui.agents.cli.as_ref();
-    let (label, installable) = match status {
-        Some(Status {
-            state: State::Installed,
-            path,
-            ..
-        }) => (tr_fill("Installed at {}", &folder_label(path)), false),
-        Some(Status {
-            state: State::OwnedByAnother,
-            ..
-        }) => (tr("Owned by another program").to_string(), false),
-        Some(_) | None => (tr("Not installed").to_string(), true),
-    };
-    let control = if installable {
-        row_button(
-            p,
-            "agents-cli-install",
-            tr("Install"),
-            ButtonKind::Secondary,
-            |ui: &mut Ui, _| ui.agents.install_cli(),
-        )
-    } else {
-        row()
-    };
-    let mut rows = vec![setting_row(
-        p,
-        "agents-cli",
-        tr("Command-line tool"),
-        Some(label.as_str()),
-        control,
-    )];
-    if let Some(Status {
-        path,
-        off_path: true,
-        ..
-    }) = status
-    {
-        let folder = path.parent().unwrap_or(path);
-        rows.push(note(
-            "agents-cli-path",
-            &tr_fill("{} isn't on your PATH", &folder_label(folder)),
-            p.muted(),
-        ));
-    }
-    if let Some(error) = &ui.agents.cli_error {
-        rows.push(note(
-            "agents-cli-error",
-            &tr_fill("Couldn't link the command-line tool: {}", error),
-            p.danger(),
-        ));
-    }
-    rows
-}
-
-/// The Agents section: the intro, each agent's row, the copyable skills
-/// command, and on macOS the Command-line tool.
-fn agents_section(ui: &Ui, p: Paint) -> El {
-    let mut rows = vec![note(
-        "agents-intro",
-        tr("Let coding agents read your captures with the hex-annotate skill"),
-        p.muted(),
-    )];
-    for status in &ui.agents.statuses {
-        rows.push(agent_row(ui, p, status));
-    }
-    if let Some(error) = &ui.agents.error {
-        rows.push(note(
-            "agents-error",
-            &tr_fill("Couldn't install the skill: {}", error),
-            p.danger(),
-        ));
-    }
-    rows.push(agent_command_row(p));
-    #[cfg(target_os = "macos")]
-    rows.extend(cli_rows(ui, p));
-    if !ui.settings.labs.annotate_agent_tools {
-        rows.push(note(
-            "agents-tools-off",
-            tr("The skill's zoom, inspect, and frames commands need Labs › Agent tools for captures on"),
-            p.muted(),
-        ));
-    }
-    section_with(
-        p,
-        "agents",
-        tr("Agents"),
-        super::controls::button_enabled(
-            p,
-            "agents-install",
-            tr("Install"),
-            ButtonKind::Secondary,
-            ui.agents.any_selected(),
-            |ui: &mut Ui, _| ui.agents.install(),
-        ),
-        rows,
     )
 }
 
@@ -926,11 +573,8 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
         tr("After an annotation"),
         after_rows(ui, p, &view, layer),
     ));
-    if ui.settings.labs.annotate_agent_install {
-        content = content.child(agents_section(ui, p));
-    }
-    // Apple's speech recognizer, keeping Hex out of recordings, and replay
-    // are macOS's; Linux and Windows transcribe with Hex's model.
+    // Apple's speech recognizer, keeping Appa out of recordings, and replay
+    // are macOS's; Linux and Windows transcribe with Appa's model.
     if cfg!(target_os = "macos") {
         content = content.child(section(p, "advanced", tr("Recording"), more_rows(ui, p)));
     }
@@ -1024,55 +668,6 @@ mod tests {
         rt
     }
 
-    /// A fresh folder under the temp directory, removed when the test ends,
-    /// panic or not.
-    struct TempDir {
-        path: std::path::PathBuf,
-    }
-
-    impl TempDir {
-        fn new(name: &str) -> Self {
-            use std::sync::atomic::{AtomicU32, Ordering};
-            static SEQUENCE: AtomicU32 = AtomicU32::new(0);
-            let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "hex-scrawl-agents-{}-{name}-{sequence}",
-                std::process::id()
-            ));
-            let _ = std::fs::remove_dir_all(&path);
-            std::fs::create_dir_all(&path).unwrap();
-            Self { path }
-        }
-
-        fn path(&self) -> &std::path::Path {
-            &self.path
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.path);
-        }
-    }
-
-    /// The Annotate pane with the Agents lab on and these agents' folders.
-    fn agents_pane(home: &std::path::Path) -> rune::Runtime<Ui> {
-        use crate::rune_ui::{Pane, Service};
-        let mut state = Ui::with(AppSettings::default(), Service::Fixture(Vec::new()));
-        state.settings.capture.enabled = true;
-        state.settings.labs.annotate_agent_install = true;
-        state.platform.scrawl = Some(ScrawlView::preview());
-        state.captures.view = View::Settings;
-        state.pane = Pane::Annotate;
-        state.agents.paths = Some(agent_install::Paths {
-            home: home.to_path_buf(),
-            ..agent_install::Paths::default()
-        });
-        state.agents.read();
-        // Tall enough that every agent row and the CLI row are on screen.
-        render(state, (980.0, 1720.0))
-    }
-
     /// The text shown, without the recorder's invisible sizing faces.
     fn texts(rt: &rune::Runtime<Ui>) -> Vec<String> {
         rt.elements()
@@ -1136,7 +731,6 @@ mod tests {
     #[test]
     fn rare_settings_always_show() {
         let rt = pane("mac-scrawl");
-        assert!(rt.find("capture-transcriber").is_some());
         assert!(rt.find("capture-show-in-recordings").is_some());
     }
 
@@ -1171,7 +765,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn a_grant_this_hex_cant_use_yet_offers_a_restart() {
+    fn a_grant_this_appa_cant_use_yet_offers_a_restart() {
         let mut rt = pane("mac-scrawl-restart");
         assert!(
             rt.find(ALLOW).is_none(),
@@ -1241,158 +835,6 @@ mod tests {
         assert_eq!(
             retention_description(video_only).as_deref(),
             Some("Annotations stay until you remove them")
-        );
-    }
-
-    /// The Agents section is exactly absent while its lab is off.
-    #[test]
-    fn the_agents_section_needs_its_lab() {
-        let off = pane("mac-scrawl");
-        assert!(off.find("agents").is_none());
-        assert!(off.find("agents-install").is_none());
-        assert!(
-            !texts(&off)
-                .iter()
-                .any(|text| text
-                    == "Let coding agents read your captures with the hex-annotate skill")
-        );
-
-        let on = pane("mac-scrawl-agents");
-        assert!(on.find("agents").is_some());
-        assert!(on.find("agents-install").is_some());
-        assert!(on.find("agents-skill-copy").is_some());
-        for agent in Agent::ALL {
-            assert!(
-                on.find(&format!("agent-{}", agent.key())).is_some(),
-                "{} has no row",
-                agent.name()
-            );
-        }
-        let shown = texts(&on);
-        for status in [
-            "Not installed",
-            "Update available",
-            "Installed",
-            "Not found",
-        ] {
-            assert!(shown.iter().any(|text| text == status), "{status}");
-        }
-        // The skill's agent commands are their own lab, named here while off.
-        assert!(shown.iter().any(|text| text
-            == "The skill's zoom, inspect, and frames commands need Labs › Agent tools for captures on"));
-        #[cfg(target_os = "macos")]
-        {
-            assert!(on.find("agents-cli").is_some());
-            assert!(
-                shown
-                    .iter()
-                    .any(|text| text == "Installed at /opt/homebrew/bin/hex")
-            );
-        }
-    }
-
-    /// Install writes the skill into each checked, found agent's own folder
-    /// and never creates one for an agent this computer doesn't have.
-    #[test]
-    fn installing_writes_each_checked_agents_skill() {
-        let temp = TempDir::new("install");
-        let home = temp.path();
-        std::fs::create_dir_all(home.join(".claude")).unwrap();
-        std::fs::create_dir_all(home.join(".codex")).unwrap();
-        let mut rt = agents_pane(home);
-        assert_eq!(
-            rt.state.agents.selected,
-            vec![false, true, true, false],
-            "found agents without the skill start checked"
-        );
-        tap(&mut rt, "agents-install");
-        assert_eq!(
-            std::fs::read(home.join(".claude/skills/hex-annotate/SKILL.md")).unwrap(),
-            agent_install::SKILL.as_bytes()
-        );
-        assert_eq!(
-            std::fs::read(home.join(".agents/skills/hex-annotate/SKILL.md")).unwrap(),
-            agent_install::SKILL.as_bytes(),
-            "Codex reads the shared copy"
-        );
-        assert!(
-            std::fs::read(home.join(".pi/agent/skills/hex-annotate/SKILL.md")).is_err(),
-            "Pi was not found, so nothing was written for it"
-        );
-        assert_eq!(
-            rt.state.agents.statuses[1].skill,
-            SkillState::Current,
-            "the row says Installed now"
-        );
-        assert_eq!(rt.state.agents.selected, vec![false; 4]);
-        // Nothing is checked now, so Install is disabled.
-        let install = crate::rune_ui::accessibility_tests::node(&rt, "agents-install");
-        assert!(
-            install["states"]
-                .as_array()
-                .is_some_and(|states| states.iter().any(|state| state == "disabled")),
-            "Install is disabled while nothing is checked: {install}"
-        );
-    }
-
-    /// Clicking one agent's row checks or unchecks only that agent, and a
-    /// not-found agent's row does nothing.
-    #[test]
-    fn an_agents_row_checks_only_that_agent() {
-        let temp = TempDir::new("toggle");
-        let home = temp.path();
-        std::fs::create_dir_all(home.join(".claude")).unwrap();
-        std::fs::create_dir_all(home.join(".pi")).unwrap();
-        let mut rt = agents_pane(home);
-        assert_eq!(rt.state.agents.selected, vec![false, true, false, true]);
-        tap(&mut rt, "agent-claude-code");
-        assert_eq!(rt.state.agents.selected, vec![false, false, false, true]);
-        tap(&mut rt, "agent-claude-code");
-        assert_eq!(rt.state.agents.selected, vec![false, true, false, true]);
-        // Pi is found, so its row toggles; OpenCode is not found, so its row
-        // has no switch and tapping it does nothing.
-        tap(&mut rt, "agent-pi");
-        assert_eq!(rt.state.agents.selected, vec![false, true, false, false]);
-        tap(&mut rt, "agent-opencode");
-        assert_eq!(rt.state.agents.selected, vec![false, true, false, false]);
-    }
-
-    /// A skill someone else manages through a symlink is read by content but
-    /// has no switch, so Install never writes through the link.
-    #[cfg(unix)]
-    #[test]
-    fn a_linked_skill_has_no_switch() {
-        let temp = TempDir::new("linked");
-        let home = temp.path().join("home");
-        let outside = temp.path().join("outside");
-        std::fs::create_dir_all(home.join(".claude/skills")).unwrap();
-        std::fs::create_dir_all(outside.join("hex-annotate")).unwrap();
-        std::fs::write(outside.join("hex-annotate/SKILL.md"), "an older skill").unwrap();
-        std::os::unix::fs::symlink(
-            outside.join("hex-annotate"),
-            home.join(".claude/skills/hex-annotate"),
-        )
-        .unwrap();
-        let mut rt = agents_pane(&home);
-        assert!(rt.state.agents.statuses[1].linked);
-        assert_eq!(rt.state.agents.statuses[1].skill, SkillState::Outdated);
-        assert!(
-            texts(&rt).iter().any(|text| text == "Managed elsewhere"),
-            "the row says someone else manages it: {:?}",
-            texts(&rt)
-        );
-        assert_eq!(
-            rt.state.agents.selected,
-            vec![false; 4],
-            "a linked skill is never checked"
-        );
-        tap(&mut rt, "agent-claude-code");
-        assert_eq!(rt.state.agents.selected, vec![false; 4]);
-        tap(&mut rt, "agents-install");
-        assert_eq!(
-            std::fs::read_to_string(outside.join("hex-annotate/SKILL.md")).unwrap(),
-            "an older skill",
-            "nothing was written through the link"
         );
     }
 

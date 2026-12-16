@@ -195,7 +195,7 @@ struct CapabilitiesResponse {
 #[derive(Default)]
 pub struct LocalApiOptions {
     pub developer_control: Option<SyncSender<crate::control::developer_control::DeveloperCall>>,
-    /// The `hex` control commands (`POST /control`).
+    /// The `appa` control commands (`POST /control`).
     pub control: Option<SyncSender<crate::control::ControlCall>>,
     /// Running-app dictation (`/dictations`): the macOS recognition loop or
     /// the Linux or Windows listener.
@@ -211,7 +211,7 @@ pub struct LocalApiOptions {
     /// Where `/streams` finds its engine; the running app's shared engine
     /// when unset.
     pub(crate) stream_engine: Option<crate::transcription::stream::EngineSource>,
-    /// A `hex service` process, which has no dictation engine: `/streams`
+    /// A `appa service` process, which has no dictation engine: `/streams`
     /// answers `503 engine-unavailable` and capabilities say so.
     pub(crate) without_streams: bool,
 }
@@ -229,7 +229,7 @@ impl LocalApi {
         )
     }
 
-    /// Start the running Linux or Windows app's local API. Hex runs on
+    /// Start the running Linux or Windows app's local API. Appa runs on
     /// without it, so a failure is only logged.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub fn start_for_app(
@@ -331,7 +331,7 @@ impl LocalApi {
         let stop_observed = Arc::new(AtomicBool::new(false));
         let worker_stop_observed = stop_observed.clone();
         let unexpected_shutdown = worker_shutdown.clone();
-        // A `hex service` has no dictation engine to stream on.
+        // A `appa service` has no dictation engine to stream on.
         let stream_engine: crate::transcription::stream::EngineSource = match options.stream_engine
         {
             _ if options.without_streams => Arc::new(|| Err("engine-unavailable")),
@@ -429,7 +429,7 @@ impl LocalApi {
         let Some(worker) = self.worker.take() else {
             return;
         };
-        // Retract discovery before draining so a replacement Hex can publish
+        // Retract discovery before draining so a replacement Appa can publish
         // while this listener is still bound and finishing in-flight requests.
         if let Some(discovery) = &self.discovery {
             discovery.remove_if_owned();
@@ -451,7 +451,7 @@ impl LocalApi {
     }
 }
 
-/// Runs `hex service`: the local API without the app, until `shutdown`.
+/// Runs `appa service`: the local API without the app, until `shutdown`.
 /// Published, it is the one discoverable service. Embedded (`--embedded`,
 /// the TypeScript SDK's direct child), it prints its endpoint as one JSON line
 /// on stdout instead and exits when its host closes stdin.
@@ -1158,7 +1158,7 @@ fn transcription_action(
         }
     };
     let model = crate::transcription::models::definition(selection.model);
-    if !crate::transcription::readiness::is_ready(&model, &selection.language) {
+    if !crate::transcription::readiness::is_ready(&model) {
         return RequestAction::Respond(HttpResponse::code(409, "model-not-ready"));
     }
     let Some(admission) = transcription.admit_audio() else {
@@ -1218,7 +1218,7 @@ fn dictation_path(path: &str) -> Option<(u64, &str)> {
     (parts.next().is_none()).then_some((id, action))
 }
 
-/// Hands one `hex` control request to the app and waits for its reply.
+/// Hands one `appa` control request to the app and waits for its reply.
 /// Refusals travel as a 200 `ControlReply::Error`; an HTTP error means the
 /// request never reached the app.
 fn control(
@@ -1242,7 +1242,7 @@ fn control(
     }
     let request = match serde_json::from_slice::<ControlRequest>(&body) {
         Ok(request) => request,
-        // A newer `hex` may name a command this app doesn't know.
+        // A newer `appa` may name a command this app doesn't know.
         Err(_) => match serde_json::from_slice::<serde_json::Value>(&body)
             .ok()
             .and_then(|value| value.get("version")?.as_u64())
@@ -1432,7 +1432,7 @@ struct ModelInfo {
     languages: Vec<&'static str>,
     supports_language_detection: bool,
     /// `found: owner/name@abcdef1` (another app's download, used where it
-    /// is), `imported`, `hex`, or `download`.
+    /// is), `imported`, `appa`, or `download`.
     source: String,
 }
 
@@ -1491,7 +1491,7 @@ mod tests {
         let unauthorized = request(document.port, None, "/health");
         assert!(unauthorized.starts_with("HTTP/1.1 401"));
         assert_eq!(response_body(&unauthorized), "");
-        let wrong_token = request(document.port, Some("hex_wrong"), "/health");
+        let wrong_token = request(document.port, Some("appa_wrong"), "/health");
         assert!(wrong_token.starts_with("HTTP/1.1 401"));
         let preflight = raw_request(
             document.port,
@@ -1555,7 +1555,7 @@ mod tests {
                 .filter(|model| model.available())
                 .count()
         );
-        assert_eq!(models[0]["id"], "parakeet_unified_en");
+        assert_eq!(models[0]["id"], "parakeet_v2");
         assert!(models[0]["downloadBytes"].is_number());
         assert_eq!(models[0]["supportsLanguageDetection"], false);
         let whisper = models
@@ -1706,7 +1706,7 @@ mod tests {
         );
 
         let unauthorized = post(
-            "hex_wrong",
+            "appa_wrong",
             &format!(r#"{{"version":{CONTROL_VERSION},"command":"status"}}"#),
         );
         assert!(unauthorized.starts_with("HTTP/1.1 401"));
@@ -1787,7 +1787,7 @@ mod tests {
                 panic!("expected dictation start")
             };
             assert_eq!(source, "tp7");
-            assert!(owner_token.starts_with("hex_"));
+            assert!(owner_token.starts_with("appa_"));
             reply
                 .send(Ok(crate::dictation::service::ProgrammaticDictationStart {
                     id: 7,
@@ -1865,7 +1865,7 @@ mod tests {
         assert_eq!(started["id"], 7);
         assert_eq!(started["sampleRate"], 48_000);
         let owner_token = started["ownerToken"].as_str().unwrap().to_owned();
-        assert!(owner_token.starts_with("hex_"));
+        assert!(owner_token.starts_with("appa_"));
 
         let missing_owner = request_with_method(port, Some(&token), "POST", "/dictations/7/finish");
         assert!(missing_owner.starts_with("HTTP/1.1 404"));
@@ -1880,7 +1880,7 @@ mod tests {
         assert!(heartbeat.starts_with("HTTP/1.1 204"));
 
         let wrong_levels =
-            request_with_dictation_token(port, &token, "hex_wrong", "GET", "/dictations/7/levels");
+            request_with_dictation_token(port, &token, "appa_wrong", "GET", "/dictations/7/levels");
         assert!(wrong_levels.starts_with("HTTP/1.1 404"));
 
         let level_token = token.clone();
@@ -1891,7 +1891,7 @@ mod tests {
             raw_request_signalling(
                 port,
                 &format!(
-                    "GET /dictations/7/levels HTTP/1.1\r\nAuthorization: Bearer {level_token}\r\nX-Hex-Dictation-Token: {level_owner}\r\nConnection: close\r\n\r\n"
+                    "GET /dictations/7/levels HTTP/1.1\r\nAuthorization: Bearer {level_token}\r\nX-Appa-Dictation-Token: {level_owner}\r\nConnection: close\r\n\r\n"
                 ),
                 b"rmsDb",
                 subscribed,
@@ -1968,16 +1968,6 @@ mod tests {
     }
 
     #[test]
-    fn model_preparation_rejects_disabled_apple_speech() {
-        let apple = crate::transcription::models::definition(
-            crate::transcription::models::TranscriptionModelId::AppleSpeech,
-        );
-        assert!(
-            installation_selection(&apple, "/models/apple_speech/prepare?language=de").is_err()
-        );
-    }
-
-    #[test]
     fn model_selection_accepts_auto_only_for_detection_models() {
         assert!(
             transcription_selection("/transcriptions?model=whisper_large_v3_turbo&language=auto")
@@ -2046,7 +2036,7 @@ mod tests {
         let discovery_path = directory.join("local-api.json");
         let stale = DiscoveryDocument {
             port: unused_port(),
-            token: "hex_0000000000000000000000000000000000000000000000000000000000000000".into(),
+            token: "appa_0000000000000000000000000000000000000000000000000000000000000000".into(),
             api_version: API_VERSION.into(),
             pid: std::process::id(),
         };
@@ -2068,7 +2058,7 @@ mod tests {
         let api = start_published(discovery_path.clone(), events).unwrap();
         let replacement = DiscoveryDocument {
             port: 1234,
-            token: "hex_replacement".into(),
+            token: "appa_replacement".into(),
             api_version: API_VERSION.into(),
             pid: std::process::id(),
         };
@@ -2502,7 +2492,7 @@ mod tests {
                 raw_request_signalling(
                     port,
                     &format!(
-                        "GET /dictations/{id}/levels HTTP/1.1\r\nAuthorization: Bearer {level_token}\r\nX-Hex-Dictation-Token: {level_owner}\r\nConnection: close\r\n\r\n"
+                        "GET /dictations/{id}/levels HTTP/1.1\r\nAuthorization: Bearer {level_token}\r\nX-Appa-Dictation-Token: {level_owner}\r\nConnection: close\r\n\r\n"
                     ),
                     b"rmsDb",
                     subscribed,
@@ -2644,7 +2634,7 @@ mod tests {
         raw_request(
             port,
             &format!(
-                "{method} {path} HTTP/1.1\r\nAuthorization: Bearer {token}\r\nX-Hex-Dictation-Token: {owner_token}\r\nConnection: close\r\n\r\n"
+                "{method} {path} HTTP/1.1\r\nAuthorization: Bearer {token}\r\nX-Appa-Dictation-Token: {owner_token}\r\nConnection: close\r\n\r\n"
             ),
         )
     }
@@ -2653,7 +2643,7 @@ mod tests {
         raw_request_bytes(
             port,
             &format!(
-                "GET {path} HTTP/1.1\r\nAuthorization: Bearer {token}\r\nX-Hex-Dictation-Token: {owner_token}\r\nConnection: close\r\n\r\n"
+                "GET {path} HTTP/1.1\r\nAuthorization: Bearer {token}\r\nX-Appa-Dictation-Token: {owner_token}\r\nConnection: close\r\n\r\n"
             ),
         )
     }
@@ -2664,7 +2654,7 @@ mod tests {
 
     fn temp_directory() -> PathBuf {
         let path = std::env::temp_dir().join(format!(
-            "hex-local-api-{}-{}",
+            "appa-local-api-{}-{}",
             std::process::id(),
             NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
         ));

@@ -13,9 +13,7 @@ pub(in crate::rune_ui) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     if !ui.records_shortcuts() {
         content = content.child(s::desktop_commands(ui, p));
     }
-    content = content
-        .child(basics(ui, p, layer))
-        .child(crate::rune_ui::agent_card::section(ui, p));
+    content = content.child(basics(ui, p, layer));
     for (key, title, rows) in [
         ("audio", tr("Audio"), audio(ui, p, layer)),
         ("more-dictation", tr("Dictation"), dictation(ui, p, layer)),
@@ -141,8 +139,8 @@ fn history_section(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
 
 /// A cancel shortcut. In Toggle it discards the recording; Labs › Cancel in
 /// any mode makes it do the same in Hold and double-tap. A shortcuts portal
-/// would hold its key from every app for as long as Hex runs, so on Wayland
-/// it says to bind `hex dictation cancel` in the desktop instead. Its
+/// would hold its key from every app for as long as Appa runs, so on Wayland
+/// it says to bind `appa dictation cancel` in the desktop instead. Its
 /// description comes back for search too.
 pub(super) fn cancel_rows(ui: &Ui, p: Paint) -> (&'static str, Vec<CardRow>) {
     if matches!(
@@ -150,7 +148,7 @@ pub(super) fn cancel_rows(ui: &Ui, p: Paint) -> (&'static str, Vec<CardRow>) {
         Some(crate::desktop::host::DesktopShortcuts::Portal(_))
     ) {
         let description =
-            tr("Bind hex dictation cancel to a key in your desktop's keyboard shortcuts");
+            tr("Bind appa dictation cancel to a key in your desktop's keyboard shortcuts");
         return (
             description,
             vec![

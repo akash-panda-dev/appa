@@ -37,10 +37,5 @@ pub(super) fn finished(manifest: meeting::MeetingManifest, events: &SyncSender<C
         let _ = events.send(ControllerEvent::Discarded(manifest.id));
         return;
     }
-    let notes = (manifest.status == meeting::MeetingStatus::Complete && meeting::notes_wanted())
-        .then(|| manifest.id.clone());
     let _ = events.send(ControllerEvent::Finished(Box::new(manifest)));
-    if let Some(id) = notes {
-        super::start_notes(id, events);
-    }
 }

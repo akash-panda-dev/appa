@@ -69,7 +69,7 @@ pub struct AudioInput {
     pub(super) stream_errors: Receiver<StreamError>,
     pub(super) watch_service_restarts: bool,
     pub(super) restart_generation: u64,
-    pub(super) hex_microphone: crate::audio::hex_microphone::CaptureFeedSwitch,
+    pub(super) appa_microphone: crate::audio::appa_microphone::CaptureFeedSwitch,
     /// How long the stream may go without delivering audio before it counts
     /// as failed; `None` for test inputs fed by hand.
     pub(super) stall_after: Option<Duration>,
@@ -190,7 +190,7 @@ impl AudioInput {
                 voice_path: VoicePath::Raw,
                 watch_service_restarts: false,
                 restart_generation: audio_service_restart_generation(),
-                hex_microphone: crate::audio::hex_microphone::capture_feed(48_000).1,
+                appa_microphone: crate::audio::appa_microphone::capture_feed(48_000).1,
                 stall_after: None,
                 last_delivery: Mutex::new(Instant::now()),
                 reported_period: AtomicBool::new(false),
@@ -225,7 +225,7 @@ impl AudioInput {
     }
 
     /// The OS's default input, or a real one standing in when the default is
-    /// Hex Microphone or missing.
+    /// Appa Microphone or missing.
     #[cfg(target_os = "windows")]
     pub fn open_system_default() -> Result<Self> {
         match open_configured_input(&OpenRequest {
@@ -352,7 +352,7 @@ impl AudioInput {
             stream_errors: started.stream_errors,
             watch_service_restarts: true,
             restart_generation,
-            hex_microphone: started.hex_microphone,
+            appa_microphone: started.appa_microphone,
             stall_after: Some(STREAM_STALL_TIMEOUT),
             last_delivery: Mutex::new(Instant::now()),
             reported_period: AtomicBool::new(false),
@@ -360,7 +360,7 @@ impl AudioInput {
         })
     }
 
-    /// Whether this stream's audio feeds Hex Microphone. Only the dictation
+    /// Whether this stream's audio feeds Appa Microphone. Only the dictation
     /// listener's current input does; a meeting's second stream on the same
     /// microphone must not.
     #[cfg(target_os = "linux")]
@@ -368,7 +368,7 @@ impl AudioInput {
         stream: crate::linux::airpods::AirPodsDoapStream,
         chunks: Receiver<(Vec<f32>, CaptureInstant)>,
         stream_errors: Receiver<StreamError>,
-        hex_microphone: crate::audio::hex_microphone::CaptureFeedSwitch,
+        appa_microphone: crate::audio::appa_microphone::CaptureFeedSwitch,
         device_name: String,
         uid: String,
     ) -> Self {
@@ -385,7 +385,7 @@ impl AudioInput {
             stream_errors,
             watch_service_restarts: false,
             restart_generation: audio_service_restart_generation(),
-            hex_microphone,
+            appa_microphone,
             stall_after: Some(STREAM_STALL_TIMEOUT),
             last_delivery: Mutex::new(Instant::now()),
             reported_period: AtomicBool::new(false),
@@ -400,8 +400,8 @@ impl AudioInput {
             .is_some_and(input_format::InputStream::has_hardware_pre_roll)
     }
 
-    pub fn feed_hex_microphone(&self, on: bool) {
-        self.hex_microphone.set(on);
+    pub fn feed_appa_microphone(&self, on: bool) {
+        self.appa_microphone.set(on);
     }
 
     /// Delivers `chunks`, already read from this stream, again before
@@ -544,7 +544,7 @@ impl StreamErrorReporter {
     fn report(&self, error: cpal::Error) {
         // Only a stream on cpal's default-input handle: WASAPI reports a
         // default change as invalidation, yet the stream keeps capturing the
-        // old device. Hex switches once capture is idle rather than failing a
+        // old device. Appa switches once capture is idle rather than failing a
         // recording. A resolved specific device gets no such report, so its
         // invalidation falls through as the failure it is.
         #[cfg(target_os = "windows")]
@@ -587,7 +587,7 @@ pub(super) fn build_stream<T: SizedSample>(
     channels: usize,
     sender: Sender<(Vec<f32>, CaptureInstant)>,
     reporter: StreamErrorReporter,
-    mut feed: crate::audio::hex_microphone::CaptureFeed,
+    mut feed: crate::audio::appa_microphone::CaptureFeed,
     convert: impl Fn(T) -> f32 + Send + 'static,
 ) -> Result<Stream> {
     let sample_rate = config.sample_rate;

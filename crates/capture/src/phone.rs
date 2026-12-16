@@ -20,7 +20,7 @@ use crate::model::{
     Stroke, TargetFrame, TargetInfo,
 };
 
-/// Standalone Scrawl's HTTP ingest port, checked by Hex so two processes never race `.deliver.json` retries.
+/// Standalone Scrawl's HTTP ingest port, checked by Appa so two processes never race `.deliver.json` retries.
 pub const DEFAULT_INGEST_PORT: u16 = 47_777;
 
 /// Keyframes are decoded from the native video and fit to this long edge (736×1600 for a
@@ -563,7 +563,7 @@ fn build_movie_bundle_with(
                 Some(HostNarration { audio, transcriber }) => {
                     let written = audio.map(|audio| -> Result<_> {
                         let bytes = audio.wav_bytes_16k()?;
-                        crate::routing::undo::write_private(&wav, &bytes)?;
+                        crate::bundle::write_private(&wav, &bytes)?;
                         Ok(audio)
                     });
                     (transcriber, written.transpose())

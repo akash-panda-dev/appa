@@ -1,4 +1,4 @@
-//! "Watch another one": short `"Without Hex"` sketches for a slow download.
+//! "Watch another one": short `"Without Appa"` sketches for a slow download.
 //!
 //! Everyone gets the same opener. When the speech model is still
 //! downloading on `"Almost ready"`, a button beside the download's bar plays
@@ -117,7 +117,7 @@ pub(crate) fn watch(s: &mut Onboard) {
     };
     let scene = Scene::play(&timing, script(index));
     let from = s.now + LEAD_IN;
-    s.sfx.on_without_hex(from, &scene);
+    s.sfx.on_without_appa(from, &scene);
     s.sketches.playing = Some(Playing { index, scene, from });
     s.sketches.played += 1;
     s.sketches.sent_seen = 0;
@@ -183,7 +183,7 @@ pub(super) fn hold(s: &mut Onboard, now: f64) -> Option<f64> {
     None
 }
 
-/// The playing sketch's lead, under `"Without Hex"`.
+/// The playing sketch's lead, under `"Without Appa"`.
 pub(super) fn lead(s: &Onboard) -> Option<&'static str> {
     on(s).map(|p| p.scene.script().lead)
 }
@@ -204,12 +204,12 @@ pub(super) fn card(p: Paint, s: &Onboard) -> Option<El> {
 }
 
 /// Scenes: `"Watch another one"` pressed on `"Almost ready"`, `secs` into
-/// the first sketch (`HEX_SKETCH_SECS` moves it).
+/// the first sketch (`APPA_SKETCH_SECS` moves it).
 pub(in crate::rune_ui) fn fixture(ui: &mut super::super::Ui, secs: f64) {
     let Some(s) = ui.first_run.as_mut() else {
         return;
     };
-    let secs = std::env::var("HEX_SKETCH_SECS")
+    let secs = std::env::var("APPA_SKETCH_SECS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(secs);
@@ -301,7 +301,7 @@ fn left(samples: &VecDeque<(f64, u64)>, d: Download) -> Option<f64> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::fixture::{Language, Speech};
+    use super::super::fixture::Language;
     use super::super::stories::Flow;
 
     use super::*;
@@ -329,7 +329,6 @@ mod tests {
 
     fn waiting() -> Onboard {
         let mut s = Onboard::new(Flow::FirstRun);
-        s.speech = Speech::AfterDownload;
         s.enter_waiting();
         s.download = Some(Download {
             language: Language::English,

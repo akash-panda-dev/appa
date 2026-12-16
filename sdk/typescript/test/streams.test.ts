@@ -1,12 +1,12 @@
 import { Effect, Stream } from "effect"
 import { describe, expect, it, vi } from "vitest"
-import { create, type HexError, type StreamEvent } from "../src/index.js"
-import * as HexEffect from "../src/effect.js"
+import { create, type AppaError, type StreamEvent } from "../src/index.js"
+import * as AppaEffect from "../src/effect.js"
 import { makeClient } from "../src/client.js"
 import { encodeSamples } from "../src/streams.js"
 import { fixtureEndpoint, options } from "./support.js"
 
-const streamEnv = { HEX_FAKE_STREAMS: "1", HEX_FAKE_SERVICE_CAPTURE: "1" }
+const streamEnv = { APPA_FAKE_STREAMS: "1", APPA_FAKE_SERVICE_CAPTURE: "1" }
 
 const collect = async <A>(iterable: AsyncIterable<A>): Promise<A[]> => {
   const values: A[] = []
@@ -49,7 +49,7 @@ describe("live streams", () => {
       await stream.cancel()
 
       await expect(host.client.streams.create({ sampleFormat: "f32le", model: "parakeet_v3" }))
-        .rejects.toMatchObject({ status: 409, remoteCode: "model-mismatch" } satisfies Partial<HexError>)
+        .rejects.toMatchObject({ status: 409, remoteCode: "model-mismatch" } satisfies Partial<AppaError>)
     } finally {
       await host.close()
     }
@@ -100,7 +100,7 @@ describe("live streams", () => {
       expect(first.value?.type).toBe("partial")
       expect(rest.length).toBeLessThanOrEqual(65)
       expect(rest.slice(-2).map((event) => event.type)).toEqual(["segment", "final"])
-      expect(new Headers(transport.mock.calls[1]?.[1]?.headers).get("x-hex-stream-token")).toBe("x".repeat(32))
+      expect(new Headers(transport.mock.calls[1]?.[1]?.headers).get("x-appa-stream-token")).toBe("x".repeat(32))
     } finally {
       lifetime.abort()
     }
@@ -108,7 +108,7 @@ describe("live streams", () => {
 
   it("exposes streams through the Effect client", async () => {
     const result = await Effect.runPromise(Effect.scoped(Effect.gen(function* () {
-      const { client } = yield* HexEffect.create({ ...options(), env: streamEnv })
+      const { client } = yield* AppaEffect.create({ ...options(), env: streamEnv })
       const stream = yield* client.streams.create({ sampleFormat: "f32le" })
       yield* stream.pushSamples(new Float32Array(1_600))
       const events = yield* Stream.runCollect(stream.events())

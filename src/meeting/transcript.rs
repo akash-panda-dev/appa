@@ -203,7 +203,7 @@ impl TrackTranscript {
             self.publish_sentences(next_seam, chunk.tail == 0);
             return;
         }
-        // A model without word timings (Apple Speech, Qwen3-ASR, Cohere) took over mid-track.
+        // A model without word timings (Qwen3-ASR, Cohere) took over mid-track.
         self.finish();
         let segments = transcript.segments;
         // Untimed models report either zero-length bounds (Cohere) or a single
@@ -665,7 +665,7 @@ impl ChunkModel {
     /// detected speech returns an empty transcript without the model.
     fn transcribe(&mut self, samples: &[f32]) -> Result<Chunked> {
         if crate::desktop::process_exit::quitting() {
-            return Ok(Chunked::Unavailable(eyre!("Hex is quitting")));
+            return Ok(Chunked::Unavailable(eyre!("Appa is quitting")));
         }
         let speech_bounds = match speech_bounds(samples) {
             ChunkSpeech::Silent => return Ok(Chunked::Done(SpokenTranscript::default())),
@@ -682,7 +682,7 @@ impl ChunkModel {
         // Quitting drops the dictation engine; a model loaded now would
         // outlast the drain.
         if crate::desktop::process_exit::quitting() {
-            return Ok(Chunked::Unavailable(eyre!("Hex is quitting")));
+            return Ok(Chunked::Unavailable(eyre!("Appa is quitting")));
         }
         let engine = crate::transcription::engine::TranscriptionEngine::shared();
         if let Some(engine) = &engine
@@ -692,7 +692,7 @@ impl ChunkModel {
             self.owned = None;
             return result;
         }
-        // In the app, follow dictation's current choice, such as Apple Speech.
+        // In the app, follow dictation's current choice.
         let mut selection = if engine.is_some() {
             crate::app_settings::transcription_selection().1
         } else {
@@ -716,7 +716,7 @@ impl ChunkModel {
             )));
         }
         if crate::desktop::process_exit::quitting() {
-            return Ok(Chunked::Unavailable(eyre!("Hex is quitting")));
+            return Ok(Chunked::Unavailable(eyre!("Appa is quitting")));
         }
         let model = match load_model(&mut self.owned, &selection) {
             Ok(model) => model,
@@ -785,7 +785,7 @@ impl ChunkModel {
             return FinalChunk::Silent;
         }
         if crate::desktop::process_exit::quitting() {
-            return FinalChunk::Fatal(eyre!("Hex is quitting"));
+            return FinalChunk::Fatal(eyre!("Appa is quitting"));
         }
         let speech_bounds = match speech_bounds(&chunk.samples) {
             ChunkSpeech::Silent => return FinalChunk::Silent,
@@ -806,15 +806,10 @@ impl ChunkModel {
     }
 }
 
-/// The engine's model when meetings can share it. Apple Speech runs outside
-/// this process, so a meeting keeps its own rather than queue dictation
-/// behind it.
+/// The engine's model when meetings can share it: the warm one, if any.
 #[cfg(target_os = "macos")]
 fn engine_model(model: &mut crate::transcription::engine::Model) -> Option<&mut Transcriber> {
-    match model.active() {
-        Some(transcriber @ Transcriber::Gguf(_)) => Some(transcriber),
-        _ => None,
-    }
+    model.active()
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -1144,7 +1139,7 @@ pub(super) use progress::Counters;
 mod reader;
 pub use reader::TranscriptReader;
 
-/// Debug CLI `hex meeting echo <dir>`: replays a recording's tracks and
+/// Debug CLI `appa meeting echo <dir>`: replays a recording's tracks and
 /// reports how many microphone lines echo suppression keeps, before (words
 /// only, one entry per model segment) and after (signal plus words, one
 /// entry per sentence). The microphone is placed `microphone_offset_ms`
@@ -1656,7 +1651,7 @@ mod tests {
     #[test]
     fn a_quiet_microphone_chunk_reaches_the_transcriber_raised_and_a_system_chunk_unchanged() {
         // Speech near -52 dBFS, the level a call app's voice processing can
-        // leave Hex's own track at when its peaks sit near 0.01 full scale, so
+        // leave Appa's own track at when its peaks sit near 0.01 full scale, so
         // every chunk is quiet but not silent.
         let quiet = speech(4)
             .iter()
@@ -2228,7 +2223,7 @@ mod tests {
     pub(super) static MODEL_LOADS: std::sync::atomic::AtomicUsize =
         std::sync::atomic::AtomicUsize::new(0);
 
-    const QUIT_CHILD: &str = "HEX_MEETING_QUIT_CHILD";
+    const QUIT_CHILD: &str = "APPA_MEETING_QUIT_CHILD";
 
     /// The child half of `quitting_mid_meeting_loads_no_model_and_finishes_in_time`.
     #[test]
@@ -2237,7 +2232,7 @@ mod tests {
             return;
         };
         let directory =
-            std::env::temp_dir().join(format!("hex-meeting-quit-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-meeting-quit-{}", std::process::id()));
         fs::create_dir_all(&directory).unwrap();
         let mut rolling = Rolling::start(
             directory.clone(),
@@ -3204,7 +3199,7 @@ mod tests {
     #[test]
     fn an_empty_track_transcribes_to_nothing() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-meeting-empty-track-{}-{}",
+            "appa-meeting-empty-track-{}-{}",
             std::process::id(),
             crate::desktop::events::now_ms()
         ));
@@ -3283,7 +3278,7 @@ mod tests {
     #[test]
     fn export_never_overwrites_and_uses_safe_names() {
         let folder = std::env::temp_dir().join(format!(
-            "hex-meeting-export-{}-{}",
+            "appa-meeting-export-{}-{}",
             std::process::id(),
             crate::desktop::events::now_ms()
         ));
@@ -3312,7 +3307,7 @@ mod tests {
     #[test]
     fn a_separated_export_names_the_transcript_and_keeps_the_pair_free() {
         let folder = std::env::temp_dir().join(format!(
-            "hex-meeting-export-pair-{}-{}",
+            "appa-meeting-export-pair-{}-{}",
             std::process::id(),
             crate::desktop::events::now_ms()
         ));
@@ -3397,7 +3392,7 @@ mod tests {
     #[test]
     fn live_floor_handoff_cuts_at_quiet_80ms_valley_with_zero_overlap() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-live-floor-handoff-{}-{}",
+            "appa-live-floor-handoff-{}-{}",
             std::process::id(),
             crate::desktop::events::now_ms()
         ));
@@ -3516,7 +3511,7 @@ mod tests {
     #[test]
     fn rapid_sub_800ms_tile_flicker_does_not_trigger_spurious_micro_cuts() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-floor-flicker-{}-{}",
+            "appa-floor-flicker-{}-{}",
             std::process::id(),
             crate::desktop::events::now_ms()
         ));
@@ -3609,7 +3604,7 @@ mod tests {
     #[test]
     fn transcribe_file_reproduces_live_floor_handoff_cuts_and_degrades_when_missing() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-transcribe-file-handoff-{}-{}",
+            "appa-transcribe-file-handoff-{}-{}",
             std::process::id(),
             crate::desktop::events::now_ms()
         ));
@@ -3730,7 +3725,7 @@ mod tests {
     #[test]
     fn finalization_skips_one_bad_chunk_with_warning_and_fails_only_if_all_speech_fails() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-finalize-resilience-{}-{}",
+            "appa-finalize-resilience-{}-{}",
             std::process::id(),
             crate::desktop::events::now_ms()
         ));

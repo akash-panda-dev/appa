@@ -1,11 +1,11 @@
 import { Context, Effect, Layer, Queue, Schema, Scope, Stream } from "effect"
-import { HexError as PromiseHexError } from "./errors.js"
+import { AppaError as PromiseAppaError } from "./errors.js"
 import { prepareTranscriber, startHost as createPromiseHost } from "./host.js"
 import type {
   Capabilities,
   CreateOptions as PromiseCreateOptions,
   Health,
-  HexHost,
+  AppaHost,
   ModelId,
   ModelInfo,
   ModelProgress,
@@ -26,17 +26,17 @@ const ErrorFields = {
 }
 
 export class StartupError extends Schema.TaggedError<StartupError>()(
-  "Hex.StartupError",
+  "Appa.StartupError",
   ErrorFields,
 ) {}
 
 export class ProtocolError extends Schema.TaggedError<ProtocolError>()(
-  "Hex.ProtocolError",
+  "Appa.ProtocolError",
   ErrorFields,
 ) {}
 
 export class RequestError extends Schema.TaggedError<RequestError>()(
-  "Hex.RequestError",
+  "Appa.RequestError",
   {
     ...ErrorFields,
     status: Schema.optionalKey(Schema.Number),
@@ -45,7 +45,7 @@ export class RequestError extends Schema.TaggedError<RequestError>()(
 ) {}
 
 export class ModelPreparationError extends Schema.TaggedError<ModelPreparationError>()(
-  "Hex.ModelPreparationError",
+  "Appa.ModelPreparationError",
   {
     ...ErrorFields,
     remoteCode: Schema.optionalKey(Schema.String),
@@ -53,11 +53,11 @@ export class ModelPreparationError extends Schema.TaggedError<ModelPreparationEr
 ) {}
 
 export class CancellationError extends Schema.TaggedError<CancellationError>()(
-  "Hex.CancellationError",
+  "Appa.CancellationError",
   ErrorFields,
 ) {}
 
-export type HexError =
+export type AppaError =
   | StartupError
   | ProtocolError
   | RequestError
@@ -72,7 +72,7 @@ export interface Transcriber {
   readonly pid: number
   readonly model: ModelId
   readonly language: string
-  readonly transcribe: (audio: ArrayBuffer | Uint8Array) => Effect.Effect<TranscriptionResult, HexError>
+  readonly transcribe: (audio: ArrayBuffer | Uint8Array) => Effect.Effect<TranscriptionResult, AppaError>
 }
 
 export interface PrepareModelOptions {
@@ -94,25 +94,25 @@ export interface StreamHandle extends Omit<
   "events" | "pushSamples" | "heartbeat" | "finish" | "cancel"
 > {
   /** A new subscription replacing the previous one; ends after `final`, `error`, or `cancelled`. */
-  readonly events: () => Stream.Stream<StreamEvent, HexError>
-  readonly pushSamples: (samples: StreamSamples) => Effect.Effect<void, HexError>
-  readonly heartbeat: () => Effect.Effect<void, HexError>
-  readonly finish: (options?: StreamFinishOptions) => Effect.Effect<StreamResult, HexError>
-  readonly cancel: () => Effect.Effect<void, HexError>
+  readonly events: () => Stream.Stream<StreamEvent, AppaError>
+  readonly pushSamples: (samples: StreamSamples) => Effect.Effect<void, AppaError>
+  readonly heartbeat: () => Effect.Effect<void, AppaError>
+  readonly finish: (options?: StreamFinishOptions) => Effect.Effect<StreamResult, AppaError>
+  readonly cancel: () => Effect.Effect<void, AppaError>
 }
 
 export interface Interface {
-  readonly health: () => Effect.Effect<Health, HexError>
-  readonly capabilities: () => Effect.Effect<Capabilities, HexError>
+  readonly health: () => Effect.Effect<Health, AppaError>
+  readonly capabilities: () => Effect.Effect<Capabilities, AppaError>
   readonly models: {
-    readonly list: (options?: ListModelsOptions) => Effect.Effect<readonly ModelInfo[], HexError>
-    readonly prepare: (id: ModelId, options?: PrepareModelOptions) => Stream.Stream<ModelProgress, HexError>
+    readonly list: (options?: ListModelsOptions) => Effect.Effect<readonly ModelInfo[], AppaError>
+    readonly prepare: (id: ModelId, options?: PrepareModelOptions) => Stream.Stream<ModelProgress, AppaError>
   }
   readonly transcribe: (
     request: Omit<TranscriptionRequest, "signal">,
-  ) => Effect.Effect<TranscriptionResult, HexError>
+  ) => Effect.Effect<TranscriptionResult, AppaError>
   readonly streams: {
-    readonly create: (options: StreamCreateOptions) => Effect.Effect<StreamHandle, HexError>
+    readonly create: (options: StreamCreateOptions) => Effect.Effect<StreamHandle, AppaError>
   }
 }
 
@@ -121,11 +121,11 @@ export interface Host {
   readonly client: Interface
 }
 
-export class Service extends Context.Service<Service, Interface>()("@kitlangton/hex/Hex") {}
+export class Service extends Context.Service<Service, Interface>()("appa-sdk/Appa") {}
 
-const toHexError = (error: unknown): HexError => {
-  if (!(error instanceof PromiseHexError)) {
-    return new RequestError({ code: "unknown", message: "HEX operation failed", cause: error })
+const toAppaError = (error: unknown): AppaError => {
+  if (!(error instanceof PromiseAppaError)) {
+    return new RequestError({ code: "unknown", message: "Appa operation failed", cause: error })
   }
   const fields = {
     code: error.code,
@@ -157,7 +157,7 @@ const toHexError = (error: unknown): HexError => {
 
 const fromPromise = <A>(
   operation: (signal: AbortSignal) => Promise<A>,
-): Effect.Effect<A, HexError> => Effect.tryPromise({ try: operation, catch: toHexError })
+): Effect.Effect<A, AppaError> => Effect.tryPromise({ try: operation, catch: toAppaError })
 
 const makeStreamHandle = (stream: PromiseStreamHandle): StreamHandle => ({
   id: stream.id,
@@ -168,36 +168,36 @@ const makeStreamHandle = (stream: PromiseStreamHandle): StreamHandle => ({
   sampleFormat: stream.sampleFormat,
   partials: stream.partials,
   leaseMs: stream.leaseMs,
-  events: () => Stream.fromAsyncIterable(stream.events(), toHexError),
-  pushSamples: Effect.fn("Hex.streams.pushSamples")(function* (samples) {
+  events: () => Stream.fromAsyncIterable(stream.events(), toAppaError),
+  pushSamples: Effect.fn("Appa.streams.pushSamples")(function* (samples) {
     return yield* fromPromise((signal) => stream.pushSamples(samples, { signal }))
   }),
-  heartbeat: Effect.fn("Hex.streams.heartbeat")(function* () {
+  heartbeat: Effect.fn("Appa.streams.heartbeat")(function* () {
     return yield* fromPromise((signal) => stream.heartbeat({ signal }))
   }),
-  finish: Effect.fn("Hex.streams.finish")(function* (options) {
+  finish: Effect.fn("Appa.streams.finish")(function* (options) {
     return yield* fromPromise((signal) => stream.finish({ ...options, signal }))
   }),
-  cancel: Effect.fn("Hex.streams.cancel")(function* () {
+  cancel: Effect.fn("Appa.streams.cancel")(function* () {
     return yield* fromPromise((signal) => stream.cancel({ signal }))
   }),
 })
 
 const makeClient = (client: Awaited<ReturnType<typeof createPromiseHost>>["client"]): Interface => ({
-  health: Effect.fn("Hex.health")(function* () {
+  health: Effect.fn("Appa.health")(function* () {
     return yield* fromPromise((signal) => client.health({ signal }))
   }),
-  capabilities: Effect.fn("Hex.capabilities")(function* () {
+  capabilities: Effect.fn("Appa.capabilities")(function* () {
     return yield* fromPromise((signal) => client.capabilities({ signal }))
   }),
   models: {
-    list: Effect.fn("Hex.models.list")(function* (options) {
+    list: Effect.fn("Appa.models.list")(function* (options) {
       return yield* fromPromise((signal) => client.models.list({
         ...(options?.language === undefined ? {} : { language: options.language }),
         signal,
       }))
     }),
-    prepare: (id, options) => Stream.callback<ModelProgress, HexError>(
+    prepare: (id, options) => Stream.callback<ModelProgress, AppaError>(
       (queue) => fromPromise((signal) => client.models.prepare(id, {
         ...options,
         signal,
@@ -209,20 +209,20 @@ const makeClient = (client: Awaited<ReturnType<typeof createPromiseHost>>["clien
       { bufferSize: 32, strategy: "sliding" },
     ),
   },
-  transcribe: Effect.fn("Hex.transcribe")(function* (request) {
+  transcribe: Effect.fn("Appa.transcribe")(function* (request) {
     return yield* fromPromise((signal) => client.transcribe({ ...request, signal }))
   }),
   streams: {
-    create: Effect.fn("Hex.streams.create")(function* (options) {
+    create: Effect.fn("Appa.streams.create")(function* (options) {
       const stream = yield* fromPromise((signal) => client.streams.create({ ...options, signal }))
       return makeStreamHandle(stream)
     }),
   },
 })
 
-export function create(options: TranscriberOptions): Effect.Effect<Transcriber, HexError, Scope.Scope>
-export function create(options?: CreateOptions): Effect.Effect<Host, HexError, Scope.Scope>
-export function create(options: CreateOptions | TranscriberOptions = {}): Effect.Effect<Host | Transcriber, HexError, Scope.Scope> {
+export function create(options: TranscriberOptions): Effect.Effect<Transcriber, AppaError, Scope.Scope>
+export function create(options?: CreateOptions): Effect.Effect<Host, AppaError, Scope.Scope>
+export function create(options: CreateOptions | TranscriberOptions = {}): Effect.Effect<Host | Transcriber, AppaError, Scope.Scope> {
   const snapshot = { ...options }
   return withHost(snapshot, (host) => {
     if (snapshot.model === undefined) {
@@ -241,13 +241,13 @@ export function create(options: CreateOptions | TranscriberOptions = {}): Effect
   })
 }
 
-const closeHost = (host: Pick<HexHost, "close">) =>
-  Effect.tryPromise({ try: host.close, catch: toHexError }).pipe(Effect.orDie)
+const closeHost = (host: Pick<AppaHost, "close">) =>
+  Effect.tryPromise({ try: host.close, catch: toAppaError }).pipe(Effect.orDie)
 
 const withHost = <A>(
   options: Omit<CreateOptions, "model">,
-  use: (host: HexHost) => Effect.Effect<A, HexError>,
-): Effect.Effect<A, HexError, Scope.Scope> => Effect.uninterruptibleMask((restore) =>
+  use: (host: AppaHost) => Effect.Effect<A, AppaError>,
+): Effect.Effect<A, AppaError, Scope.Scope> => Effect.uninterruptibleMask((restore) =>
   Effect.gen(function* () {
     const host = yield* Effect.acquireRelease(
       fromPromise((signal) => createPromiseHost({ ...options, signal })),
@@ -258,5 +258,5 @@ const withHost = <A>(
   }),
 )
 
-export const layer = (options: CreateOptions = {}): Layer.Layer<Service, HexError> =>
+export const layer = (options: CreateOptions = {}): Layer.Layer<Service, AppaError> =>
   Layer.effect(Service, withHost(options, (host) => Effect.succeed(Service.of(makeClient(host.client)))))

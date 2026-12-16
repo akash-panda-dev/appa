@@ -11,8 +11,6 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 use strings::TRANSLATIONS;
 
-mod agent_card;
-mod agents;
 mod airpods_direct;
 mod airpods_stereo;
 mod backup_microphone;
@@ -37,13 +35,11 @@ mod horizon_typing;
 mod hud_height;
 mod hungarian;
 mod labs;
-mod last_session;
 mod meet_app;
 mod meeting_audio_source;
 mod meeting_events;
 mod meeting_menu_bar_timer;
 mod meeting_mute;
-mod meeting_radar;
 mod meeting_retranscribe;
 mod meeting_shortcut;
 mod meeting_tags;
@@ -54,7 +50,6 @@ mod model_switch;
 pub(crate) mod numbers;
 mod onboarding;
 mod only_my_languages;
-mod paste_dictation_audio;
 mod paste_inspector;
 mod portuguese;
 mod rise_and_fall;
@@ -79,7 +74,6 @@ mod turkish;
 mod unified_capture;
 mod vocabulary_spellings;
 mod voice_isolation;
-mod voice_remote;
 mod window_refresh;
 
 #[cfg(test)]
@@ -274,7 +268,7 @@ pub(crate) fn tr(english: &str) -> &str {
 /// A menu label in the interface language: macOS's title case in English
 /// (`english_title`), else the window's sentence-case label translated, with
 /// the title's trailing `…` kept.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 pub(crate) fn menu_label(english_title: &str, translated: &str) -> String {
     if current() == ENGLISH {
         return english_title.into();
@@ -341,19 +335,15 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(meeting_menu_bar_timer::TRANSLATIONS)
         .chain(dictation_menu::TRANSLATIONS)
         .chain(meeting_mute::TRANSLATIONS)
-        .chain(meeting_radar::TRANSLATIONS)
         .chain(meeting_shortcut::TRANSLATIONS)
         .chain(confirm_cancel::TRANSLATIONS)
         .chain(middle_mouse::TRANSLATIONS)
         .chain(shortcut_paste::TRANSLATIONS)
         .chain(paste_inspector::TRANSLATIONS)
-        .chain(last_session::TRANSLATIONS)
         .chain(speaker_names::TRANSLATIONS)
         .chain(style::TRANSLATIONS)
         .chain(signature::TRANSLATIONS)
         .chain(clipboard_phrase::TRANSLATIONS)
-        .chain(agents::TRANSLATIONS)
-        .chain(agent_card::TRANSLATIONS)
         .chain(failures::TRANSLATIONS)
         .chain(onboarding::TRANSLATIONS)
         .chain(menu::TRANSLATIONS)
@@ -374,10 +364,8 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(meeting_tags::TRANSLATIONS)
         .chain(meeting_retranscribe::TRANSLATIONS)
         .chain(rise_and_fall::TRANSLATIONS)
-        .chain(voice_remote::TRANSLATIONS)
         .chain(window_refresh::TRANSLATIONS)
         .chain(horizon_typing::TRANSLATIONS)
-        .chain(paste_dictation_audio::TRANSLATIONS)
         .chain(vocabulary_spellings::TRANSLATIONS)
         .chain(sound_alike_vocabulary::TRANSLATIONS)
         .chain(only_my_languages::TRANSLATIONS)
@@ -680,11 +668,8 @@ mod tests {
     /// Every source that translates, on every OS.
     const SOURCES: &[&str] = &[
         include_str!("activity.rs"),
-        include_str!("opencode_catalog.rs"),
         include_str!("../rune_ui.rs"),
         include_str!("../rune_ui/activity.rs"),
-        include_str!("../rune_ui/agent_card.rs"),
-        include_str!("../rune_ui/agent_card/sheet.rs"),
         include_str!("../rune_ui/drop_transcribe.rs"),
         include_str!("../rune_ui/meetings/again.rs"),
         include_str!("../rune_ui/explainer.rs"),
@@ -708,7 +693,6 @@ mod tests {
         include_str!("../rune_ui/labs/signature.rs"),
         include_str!("../rune_ui/labs/store.rs"),
         include_str!("../rune_ui/labs/stop_phrase.rs"),
-        include_str!("../rune_ui/labs/voice_prompt.rs"),
         include_str!("../rune_ui/linux_host.rs"),
         include_str!("../rune_ui/list_detail.rs"),
         include_str!("../rune_ui/lists.rs"),
@@ -716,22 +700,16 @@ mod tests {
         include_str!("../rune_ui/meeting_capsules.rs"),
         include_str!("../rune_ui/meeting_capsules/call_ended.rs"),
         include_str!("../rune_ui/meeting_capsules/panel.rs"),
-        include_str!("../rune_ui/meeting_capsules/radar.rs"),
         include_str!("../rune_ui/meetings.rs"),
         include_str!("../rune_ui/meetings/detail.rs"),
-        include_str!("../rune_ui/meetings/radar_terms.rs"),
         include_str!("../rune_ui/meetings/selection.rs"),
         include_str!("../rune_ui/meetings/setup.rs"),
         include_str!("../rune_ui/meetings/tags.rs"),
-        include_str!("../rune_ui/models.rs"),
         include_str!("../rune_ui/found.rs"),
         include_str!("../rune_ui/found_choice.rs"),
         include_str!("../rune_ui/model_details.rs"),
         include_str!("../rune_ui/model_import.rs"),
         include_str!("../rune_ui/modes.rs"),
-        include_str!("../rune_ui/modes/neutral_voice.rs"),
-        include_str!("../rune_ui/modes/prompt_rewrite.rs"),
-        include_str!("../rune_ui/modes/short_rewrite.rs"),
         include_str!("../rune_ui/onboarding_kit/first_run.rs"),
         include_str!("../rune_ui/onboarding_kit/flows.rs"),
         include_str!("../rune_ui/onboarding_kit/game.rs"),
@@ -745,57 +723,51 @@ mod tests {
         include_str!("../rune_ui/output.rs"),
         include_str!("../rune_ui/screenshot_thumbnail.rs"),
         include_str!("../rune_ui/screenshot_thumbnail/files.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/screenshot_thumbnail/card.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/screenshot_thumbnail/trash_zone.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/captures.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/screenshot_thumbnail/editor.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/screenshot_thumbnail/editor/layers.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/screenshot_thumbnail/editor/view.rs"),
         include_str!("../screenshots.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../screenshots/toolbar.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../screenshots/unified.rs"),
         include_str!("../rune_ui/picker.rs"),
         include_str!("../rune_ui/picker/compare.rs"),
         include_str!("../rune_ui/picker/facts.rs"),
         include_str!("../rune_ui/picker/list.rs"),
         include_str!("../rune_ui/platform_settings.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/scrawl.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/mod.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/flow.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/flow/step.rs"),
-        #[cfg(hex_capture)]
-        include_str!("../rune_ui/capture_capsule/list_view.rs"),
-        #[cfg(hex_capture)]
-        include_str!("../rune_ui/capture_capsule/flow/routes.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/flow/done.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/flow/press.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/flow/words.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/surface.rs"),
-        #[cfg(hex_capture)]
-        include_str!("../rune_ui/capture_capsule/undo_ring.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/view.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/picker.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/picker/unified.rs"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         include_str!("../rune_ui/capture_capsule/toolbar.rs"),
         include_str!("../rune_ui/settings.rs"),
         include_str!("../rune_ui/sidebar.rs"),
@@ -807,7 +779,6 @@ mod tests {
         include_str!("../rune_ui/vocabulary.rs"),
         include_str!("../rune_ui/windows_host.rs"),
         include_str!("tray_menu.rs"),
-        include_str!("../updater/presentation.rs"),
         include_str!("../calendar_menu.rs"),
         include_str!("../macos_rune/status_item.rs"),
         include_str!("../rune_ui/history/unified.rs"),
@@ -819,7 +790,6 @@ mod tests {
         include_str!("../windows/rune.rs"),
         include_str!("../rune_hud.rs"),
         include_str!("../rune_hud/hover_lock.rs"),
-        include_str!("../voice_remote/hud.rs"),
     ];
 
     /// The string literals passed to `tr`, `tr_fill`, and `tr_named`.

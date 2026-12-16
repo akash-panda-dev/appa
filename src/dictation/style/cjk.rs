@@ -563,11 +563,11 @@ mod tests {
     fn protected_spans_and_chinese_counters_stay_intact() {
         assert_eq!(
             format(
-                "打开https://anoma.ly/hex?tab=1, 检查src/main.rs的第10行!",
+                "打开https://anoma.ly/appa?tab=1, 检查src/main.rs的第10行!",
                 ChineseScript::Simplified,
                 true
             ),
-            "打开 https://anoma.ly/hex?tab=1，检查 src/main.rs 的第10行！"
+            "打开 https://anoma.ly/appa?tab=1，检查 src/main.rs 的第10行！"
         );
         assert_eq!(
             format(
@@ -627,7 +627,7 @@ mod tests {
 
     #[test]
     fn warm_cjk_formatting_stays_sub_millisecond() {
-        let sample = "我们需要优化 https://anoma.ly/hex 的 src/main.rs 第10行和 v1.2.3 的 PR merge 延迟 15%.";
+        let sample = "我们需要优化 https://anoma.ly/appa 的 src/main.rs 第10行和 v1.2.3 的 PR merge 延迟 15%.";
         for script in ChineseScript::ALL {
             let _ = format(sample, script, true);
         }

@@ -229,10 +229,10 @@ fn a_shot_without_a_file_is_offered_a_new_screenshot_name() {
     let file_dialog::Target::Save { filters, file_name } = editor.save_dialog().target else {
         panic!("a save panel");
     };
-    assert!(file_name.starts_with("Hex Screenshot"), "{file_name}");
+    assert!(file_name.starts_with("Appa Screenshot"), "{file_name}");
     #[cfg(target_os = "macos")]
     assert!(
-        file_name.starts_with("Hex Screenshot "),
+        file_name.starts_with("Appa Screenshot "),
         "dated: {file_name}"
     );
     assert!(file_name.ends_with(".png"), "{file_name}");
@@ -242,9 +242,9 @@ fn a_shot_without_a_file_is_offered_a_new_screenshot_name() {
 #[cfg(target_os = "macos")]
 #[test]
 fn the_path_chosen_gets_the_recording() {
-    let folder = std::env::temp_dir().join(format!("hex-editor-save-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("appa-editor-save-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
-    let movie = folder.join("Hex Recording.mp4");
+    let movie = folder.join("Appa Recording.mp4");
     std::fs::write(&movie, b"movie").unwrap();
     let mut recording = clip();
     recording.movie = movie;
@@ -585,29 +585,6 @@ fn undo_takes_back_the_last_mark_then_the_crop() {
 }
 
 #[test]
-fn the_send_list_searches_titles_first() {
-    let dest = |name: &str, folder: &str, session: &str| Dest {
-        session: session.into(),
-        name: name.into(),
-        folder: Some(folder.into()),
-    };
-    let dests = vec![
-        dest("Fix the picker", "hex", "ses_a"),
-        dest("Hex editor", "rune", "ses_b"),
-        dest("Seer cards", "seer", "ses_c"),
-    ];
-    let names = |query| -> Vec<String> {
-        matching(&dests, query)
-            .into_iter()
-            .map(|d| d.name.clone())
-            .collect()
-    };
-    assert_eq!(names("hex"), ["Hex editor", "Fix the picker"]);
-    assert_eq!(names("ses_c"), ["Seer cards"]);
-    assert_eq!(names("").len(), 3);
-}
-
-#[test]
 fn an_export_without_marks_is_the_crop_of_the_shot() {
     let shot = shot([64, 48], 2.0);
     let export = Export {
@@ -619,7 +596,7 @@ fn an_export_without_marks_is_the_crop_of_the_shot() {
         crop: Some([8.0, 4.0, 32.0, 20.0]),
     };
     let png = export.png().unwrap();
-    let path = std::env::temp_dir().join("hex-editor-export-test.png");
+    let path = std::env::temp_dir().join("appa-editor-export-test.png");
     std::fs::write(&path, &png).unwrap();
     let back = export::decode(&path).unwrap();
     assert_eq!(back.size, [32, 20]);
@@ -747,50 +724,19 @@ fn words_land_only_while_a_dictation_is_transcribed() {
 }
 
 #[test]
-fn escape_cancels_the_words_and_their_send_but_keeps_the_panel() {
+fn escape_cancels_the_words_but_keeps_the_panel() {
     let mut editor = Editor::still(shot([800, 600], 2.0), [1470.0, 956.0]);
     let mut tx = Tx::default();
     editor.listen(Listen::Recording, &mut tx);
-    let dest = Dest {
-        session: "ses_a".into(),
-        name: "Hex editor".into(),
-        folder: None,
-    };
-    editor.deliver(Out::Send(dest.clone()), &mut tx);
-    assert_eq!(editor.waiting, Some(dest), "the send waits for the words");
 
     assert!(on_key(&mut editor, &key(Key::Escape), &mut tx));
     assert!(editor.on, "the panel stays");
     assert_eq!(editor.listen, Listen::Idle);
-    assert_eq!(editor.waiting, None, "and never sends");
     editor.heard(Some("late".into()), &mut tx);
     assert!(editor.words.is_empty(), "cancelled words never land");
 
     on_key(&mut editor, &key(Key::Escape), &mut tx);
     assert!(!editor.on, "the next Escape closes it");
-}
-
-#[test]
-fn a_waiting_send_goes_once_the_words_land() {
-    // No shot, so the send that goes stops before exporting anything.
-    let mut editor = Editor {
-        on: true,
-        ..Editor::default()
-    };
-    let mut tx = Tx::default();
-    editor.listen(Listen::Transcribing, &mut tx);
-    editor.deliver(
-        Out::Send(Dest {
-            session: "ses_a".into(),
-            name: "Hex editor".into(),
-            folder: None,
-        }),
-        &mut tx,
-    );
-    assert!(editor.waiting.is_some());
-    editor.heard(Some("Ship it.".into()), &mut tx);
-    assert_eq!(editor.waiting, None);
-    assert_eq!(editor.words, "Ship it.");
 }
 
 #[test]
@@ -822,11 +768,10 @@ fn key(key: Key) -> KeyEvent {
 }
 
 /// The editor over a 960 × 640 display: a 1440 × 900 shot at 2× with an
-/// arrow, a box, text, and a crop, then with the Send to… list open, then
-/// with words said over it while a dictation still records, then a tiny
+/// arrow, a box, text, and a crop, then with words said over it while a dictation still records, then a tiny
 /// 60 × 30 crop grown to twice its points, against
-/// `tests/golden/screenshot-editor-*.png`. `HEX_UPDATE_GOLDENS=1` rewrites
-/// them and `HEX_GOLDEN_RENDERS` also writes them there. Without a GPU
+/// `tests/golden/screenshot-editor-*.png`. `APPA_UPDATE_GOLDENS=1` rewrites
+/// them and `APPA_GOLDEN_RENDERS` also writes them there. Without a GPU
 /// adapter it skips. Checked on Linux only, like every golden.
 #[test]
 #[cfg_attr(not(target_os = "linux"), ignore = "goldens are checked on Linux")]
@@ -838,13 +783,12 @@ fn editor_goldens() {
     const SCREEN: [f32; 2] = [960.0, 640.0];
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
     let mut misses = Vec::new();
-    for (name, send, words, trim) in [
-        ("marks", false, false, false),
-        ("send", true, false, false),
-        ("words", false, true, false),
-        ("trim", false, false, true),
-        ("failed", false, false, false),
-        ("small", false, false, false),
+    for (name, words, trim) in [
+        ("marks", false, false),
+        ("words", true, false),
+        ("trim", false, true),
+        ("failed", false, false),
+        ("small", false, false),
     ] {
         for dark in [false, true] {
             let theme = if dark { "dark" } else { "light" };
@@ -895,24 +839,6 @@ fn editor_goldens() {
                 editor.words = WORDS.into();
                 editor.listen = Listen::Recording;
             }
-            if send {
-                editor.send = Some(SendList {
-                    query: "hex".into(),
-                    sessions: Sessions::Ready(vec![
-                        Dest {
-                            session: "ses_a".into(),
-                            name: "Hex editor".into(),
-                            folder: Some("hex".into()),
-                        },
-                        Dest {
-                            session: "ses_b".into(),
-                            name: "Fix the picker crosshair".into(),
-                            folder: Some("hex".into()),
-                        },
-                    ]),
-                    selected: 0,
-                });
-            }
             let mut rt = crate::rune_ui::offscreen::runtime(
                 editor,
                 view::view,
@@ -939,14 +865,14 @@ fn editor_goldens() {
     assert!(misses.is_empty(), "{}", misses.join("\n"));
 }
 
-/// `HEX_SCREENSHOT_FRAMES=<folder>` writes the editor opening over a 960 ×
+/// `APPA_SCREENSHOT_FRAMES=<folder>` writes the editor opening over a 960 ×
 /// 640 display, a box and an arrow drawn, words said over it, then
 /// closing, at 60 fps, dark, to
 /// `<folder>/editor/`. Without the variable or a GPU adapter it does
 /// nothing.
 #[test]
 fn editor_frames() {
-    let Some(folder) = std::env::var_os("HEX_SCREENSHOT_FRAMES") else {
+    let Some(folder) = std::env::var_os("APPA_SCREENSHOT_FRAMES") else {
         return;
     };
     let Ok(gpu) = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None) else {
@@ -1021,7 +947,7 @@ fn editor_frames() {
     }
 }
 
-/// `HEX_SCREENSHOT_SNAPS=<folder>` writes the editor open on a recording,
+/// `APPA_SCREENSHOT_SNAPS=<folder>` writes the editor open on a recording,
 /// light and dark: its bar's export size and estimate, the same bar while
 /// a 1080p copy is 42% done, while a save to the path the save panel chose
 /// is, and once it's saved.
@@ -1029,7 +955,7 @@ fn editor_frames() {
 fn recording_editor_snapshots() {
     use crate::app_settings::ExportSize;
     use crate::rune_ui::offscreen;
-    let Some(folder) = std::env::var_os("HEX_SCREENSHOT_SNAPS") else {
+    let Some(folder) = std::env::var_os("APPA_SCREENSHOT_SNAPS") else {
         return;
     };
     let folder = std::path::PathBuf::from(folder);

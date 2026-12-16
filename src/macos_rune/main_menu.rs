@@ -8,24 +8,19 @@ use objc2_foundation::{MainThreadMarker, NSString};
 
 use super::MenuTarget;
 
-/// The menu bar while the window is active: Hex, File, Window.
+/// The menu bar while the window is active: Appa, File, Window.
 /// Rune draws no Edit menu items, so ⌘C/⌘V reach its text fields as keys.
 pub(super) fn install_main_menu(target: &MenuTarget, mtm: MainThreadMarker) {
     let main = NSMenu::new(mtm);
     let name = crate::app_paths::app_name();
     let (hide, quit) = (format!("Hide {name}"), format!("Quit {name}"));
-    let mut application = vec![];
-    if !crate::updater::managed_by_policy() {
-        application.push(Some(("Check for Updates…", sel!(checkForUpdates:), "")));
-        application.push(None);
-    }
-    application.extend([
+    let application = vec![
         Some(("Settings…", sel!(showSettings:), ",")),
         None,
-        Some((hide.as_str(), sel!(hideHex:), "h")),
+        Some((hide.as_str(), sel!(hideAppa:), "h")),
         None,
-        Some((quit.as_str(), sel!(quitHex:), "q")),
-    ]);
+        Some((quit.as_str(), sel!(quitAppa:), "q")),
+    ];
     let menus = [
         (name, application),
         (

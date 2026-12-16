@@ -155,24 +155,14 @@ fn the_pane_title_is_its_heading() {
 }
 
 #[test]
-fn the_footer_refresh_button_is_named() {
-    let rt = runtime("mac-settings");
-    let check = node(&rt, "update-check");
-    assert_eq!(check["role"], "button");
-    assert_eq!(name(&check), "Check for updates");
-}
-
-#[test]
 fn the_local_build_footer_keeps_its_commit_in_the_description() {
     let rt = runtime("mac-local-build");
     let version = node(&rt, "version");
     assert_eq!(name(&version), "v3.4.0 · Local build");
     assert_eq!(
         version["description"],
-        "Local build · updates off\nfc837db2a56858eeef61411c97737d2435e60a88"
+        "fc837db2a56858eeef61411c97737d2435e60a88"
     );
-    assert!(rt.find("update-status").is_none());
-    assert!(rt.find("update-check").is_none());
     assert!(rt.find("build-badge").is_none());
     if host::QUIT_IN_WINDOW {
         let [x, y, w, _] = rt.presented("version").unwrap().0;
@@ -286,7 +276,7 @@ fn choices_name_what_they_choose_and_read_their_value() {
     assert_eq!(name(&model), "Speech model");
     assert_eq!(
         a11y_value(&rt, "transcription-control").as_deref(),
-        Some("Parakeet Unified English")
+        Some("Cohere Transcribe 2")
     );
     let microphone = node(&rt, "microphone-control");
     assert_eq!(name(&microphone), "Microphone");
@@ -374,14 +364,14 @@ fn settings_reopened_sends_its_whole_tree_to_the_new_adapter() {
     let mut first = rune::AccessibilityLink::new();
     first.activate();
     let opened = first
-        .service(&mut rt, "Hex")
+        .service(&mut rt, "Appa")
         .expect("the first window's tree");
     assert!(opened.tree.is_some());
     assert!(rt.accessibility_action("transcription-control", Action::Click, None));
     settle(&mut rt);
     assert!(
         first
-            .service(&mut rt, "Hex")
+            .service(&mut rt, "Appa")
             .expect("the picker opened")
             .tree
             .is_none()
@@ -394,7 +384,7 @@ fn settings_reopened_sends_its_whole_tree_to_the_new_adapter() {
     rt.update(|ui, tx| show(ui, Destination::Settings, tx));
     settle(&mut rt);
     let mut reopened = rune::AccessibilityLink::new();
-    if let Some(update) = reopened.service(&mut rt, "Hex") {
+    if let Some(update) = reopened.service(&mut rt, "Appa") {
         assert!(
             update.tree.is_some(),
             "a partial tree before the client asked"
@@ -402,7 +392,7 @@ fn settings_reopened_sends_its_whole_tree_to_the_new_adapter() {
     }
     reopened.activate();
     let update = reopened
-        .service(&mut rt, "Hex")
+        .service(&mut rt, "Appa")
         .expect("the reopened window's tree");
     assert!(update.tree.is_some());
     assert!(
@@ -488,20 +478,4 @@ fn liquid_glass_hud_lab_switch_is_off_by_default_and_flips_through_accessibility
     settle(&mut rt);
     assert!(rt.state.settings.labs.liquid_glass_hud);
     assert!(states(&node(&rt, "lab-liquid-glass-hud")).contains(&"checked"));
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn voice_remote_lab_switch_is_off_by_default_and_flips_through_accessibility() {
-    let mut rt = runtime("mac-labs");
-    assert!(!rt.state.settings.labs.voice_remote);
-    let row = node(&rt, "lab-voice-remote");
-    assert_eq!(row["role"], "switch");
-    assert_eq!(name(&row), "Voice remote");
-    assert!(!states(&row).contains(&"checked"));
-
-    assert!(rt.accessibility_action("lab-voice-remote", Action::Click, None));
-    settle(&mut rt);
-    assert!(rt.state.settings.labs.voice_remote);
-    assert!(states(&node(&rt, "lab-voice-remote")).contains(&"checked"));
 }

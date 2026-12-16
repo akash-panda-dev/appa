@@ -1,7 +1,7 @@
 //! Native macOS `NSDraggingDestination` on the screenshot editor overlay panel.
 //!
 //! Uses [`super::super::mac_drop`] to attach drag-and-drop to the editor panel's
-//! content view so Finder files, browser images, and dragged Hex thumbnail cards
+//! content view so Finder files, browser images, and dragged Appa thumbnail cards
 //! land directly on the screenshot canvas with exact drop coordinates.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -33,7 +33,7 @@ const IMAGE_TYPES: [&str; 6] = [
 pub(super) fn attach(window_number: Option<u32>) {
     attach_content_view(
         window_number,
-        "HexEditorDrops_",
+        "AppaEditorDrops_",
         |b| {
             // SAFETY: selectors and signatures match AppKit's `NSDraggingDestination`.
             unsafe {

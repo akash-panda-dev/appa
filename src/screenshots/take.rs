@@ -49,7 +49,7 @@ pub(super) fn take(target: CaptureTarget, started: Instant) -> anyhow::Result<st
             (small, sharp, ms(at))
         };
         let thumb = std::thread::Builder::new()
-            .name("hex-screenshot-thumb".into())
+            .name("appa-screenshot-thumb".into())
             .spawn_scoped(scope, thumbnail)
             .ok();
         let at = Instant::now();
@@ -108,7 +108,7 @@ pub(super) fn take(target: CaptureTarget, started: Instant) -> anyhow::Result<st
                 }
             },
         );
-        tracing::info!(target: "hex::screenshots", source_ms, capture_ms, encode_ms,
+        tracing::info!(target: "appa::screenshots", source_ms, capture_ms, encode_ms,
             write_ms, copy_ms, thumb_ms, show_ms = ms(at), total_ms = ms(started),
             width = image.width, height = image.height, png_bytes = png.len(),
             "screenshot saved");
@@ -204,8 +204,8 @@ fn source(target: CaptureTarget) -> anyhow::Result<Shot> {
     })
 }
 
-/// Hex's own overlays (every window of Hex's above the normal layer) and
-/// the picker, left out of the shot. Hex's settings window stays in.
+/// Appa's own overlays (every window of Appa's above the normal layer) and
+/// the picker, left out of the shot. Appa's settings window stays in.
 fn exclusions() -> capture_core::Exclusions {
     let pid = std::process::id() as i32;
     let mut windows: Vec<u32> = scrawl_capture::windows::raw_windows()

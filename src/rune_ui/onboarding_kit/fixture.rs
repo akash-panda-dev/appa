@@ -13,7 +13,7 @@ pub(crate) enum Language {
 impl Language {
     pub(crate) fn model(self) -> TranscriptionModelId {
         match self {
-            Self::English => TranscriptionModelId::ParakeetUnifiedEnglish,
+            Self::English => TranscriptionModelId::CohereTranscribe2,
             Self::Other => TranscriptionModelId::ParakeetV3,
         }
     }
@@ -25,12 +25,6 @@ impl Language {
     pub(crate) fn streams(self) -> bool {
         definition(self.model()).streams
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Speech {
-    Apple,
-    AfterDownload,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -95,7 +89,7 @@ impl Take {
 }
 
 /// Confident 1.5 s spoken answer when the investors are in the room: what
-/// `"Without Hex"` choked on, then the rest of the thought.
+/// `"Without Appa"` choked on, then the rest of the thought.
 pub(crate) const ANSWER_JAY: Take = Take {
     updates: &[
         (0.16, "Yes,"),
@@ -144,8 +138,11 @@ mod tests {
     }
 
     #[test]
-    fn only_english_streams_while_you_speak() {
-        assert!(Language::English.streams());
+    fn english_downloads_the_recommended_english_model() {
+        assert_eq!(
+            Language::English.model(),
+            crate::transcription::models::recommended_selection("en").model
+        );
         assert!(!Language::Other.streams());
     }
 

@@ -1,7 +1,7 @@
 //! Deleting selected transcript lines from a finished meeting. One path for
 //! the Meetings pane on every OS: the final NDJSON and Markdown are rewritten
 //! atomically, rolling-draft entries that match a deleted key are dropped, and
-//! the user-facing Markdown copy is refreshed only while Hex still wrote it.
+//! the user-facing Markdown copy is refreshed only while Appa still wrote it.
 //!
 //! A transcript edit clears what was generated *from* the old lines: the
 //! notes title and summary, the provisional title, and the chapters. Their
@@ -33,13 +33,13 @@ pub enum EditRefusal {
     Recording,
     /// It is still transcribing.
     Transcribing,
-    /// Hex is writing its notes.
+    /// Appa is writing its notes.
     Notes,
-    /// It is waiting for the final transcript of a run Hex quit during.
+    /// It is waiting for the final transcript of a run Appa quit during.
     FinalPending,
     /// Its final transcript is not published.
     NotFinished,
-    /// Another Hex holds its folder.
+    /// Another Appa holds its folder.
     Busy,
     /// The request named no lines.
     NoLines,
@@ -55,7 +55,7 @@ impl EditRefusal {
             Self::Notes => "Wait for the notes to finish before deleting lines",
             Self::FinalPending => "Wait for its final transcript before deleting lines",
             Self::NotFinished => "Only a finished transcript can have lines deleted",
-            Self::Busy => "Hex is still working on this meeting",
+            Self::Busy => "Appa is still working on this meeting",
             Self::NoLines => "Choose the lines to delete",
         }
     }
@@ -247,7 +247,7 @@ mod tests {
 
     fn fixture_root(name: &str, id: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!(
-            "hex-meeting-edit-{name}-{}-{}",
+            "appa-meeting-edit-{name}-{}-{}",
             std::process::id(),
             crate::desktop::events::now_ms()
         ));
@@ -366,53 +366,6 @@ mod tests {
         ));
         drop(claim);
         assert_eq!(delete_in(&root, id, &keys).unwrap(), 1);
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
-    fn the_summary_prompt_reads_the_edited_transcript_from_disk() {
-        let id = "1790000000200-2002";
-        let root = fixture_root("summary", id);
-        let keys = [
-            TranscriptEntryKey {
-                source: crate::meeting::MeetingSource::System,
-                start_ms: 0,
-                end_ms: 4_000,
-            },
-            TranscriptEntryKey {
-                source: crate::meeting::MeetingSource::Microphone,
-                start_ms: 32_000,
-                end_ms: 36_000,
-            },
-        ];
-        delete_in(&root, id, &keys).unwrap();
-
-        // A fresh read through the same helper `summarize_with` uses before
-        // generating notes.
-        let entries = crate::meeting::notes::summary_entries(&root.join(id)).unwrap();
-        let mut prompts = Vec::new();
-        let summary = crate::meeting::notes::summarize_with_calendar(
-            &entries,
-            crate::meeting::Labels::default(),
-            None,
-            &[],
-            12_000,
-            std::time::Instant::now() + std::time::Duration::from_secs(60),
-            |_, prompt, _| {
-                prompts.push(prompt.to_string());
-                Ok(crate::meeting::generator::GeneratedNotes {
-                    title: "Roadmap review".into(),
-                    summary: "They kept the schedule.".into(),
-                    ..Default::default()
-                })
-            },
-        )
-        .unwrap()
-        .expect("the transcript still has lines to summarize");
-        assert_eq!(summary.calls, 1);
-        assert!(!prompts[0].contains("thanks for joining"), "{}", prompts[0]);
-        assert!(!prompts[0].contains("write the spec"), "{}", prompts[0]);
-        assert!(prompts[0].contains("scheduled sessions"), "{}", prompts[0]);
         fs::remove_dir_all(root).unwrap();
     }
 

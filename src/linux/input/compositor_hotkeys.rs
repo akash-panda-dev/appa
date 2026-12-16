@@ -1,5 +1,5 @@
 //! Labs › Compositor shortcuts: on a Wayland compositor that offers the
-//! wayland-protocols `xx-hotkey-v1` protocol (Hyprland 0.57 and newer), Hex
+//! wayland-protocols `xx-hotkey-v1` protocol (Hyprland 0.57 and newer), Appa
 //! asks the compositor for exactly the keys Settings records, and the
 //! compositor answers each with `bound` or `denied` and then reports its
 //! presses and releases. Without the lab, or on a compositor without the
@@ -160,7 +160,7 @@ impl Backend {
                     tracing::warn!(
                         name = shortcut.portal_id().1,
                         error = format!("{error:#}"),
-                        "the compositor can't bind this Hex shortcut"
+                        "the compositor can't bind this Appa shortcut"
                     );
                     state.answers[shortcut.index()] = Some(Answer::Refused);
                 }
@@ -234,7 +234,7 @@ fn wait(
     state: &mut Hotkeys,
     timeout: Duration,
 ) -> Result<()> {
-    let lost = |error: WaylandError| eyre!("the compositor closed Hex's shortcuts: {error}");
+    let lost = |error: WaylandError| eyre!("the compositor closed Appa's shortcuts: {error}");
     queue
         .dispatch_pending(state)
         .map_err(|error| eyre!("{error}"))?;
@@ -320,12 +320,12 @@ impl Hotkeys {
                     name,
                     reason,
                     message,
-                    "the compositor refused a Hex shortcut"
+                    "the compositor refused an Appa shortcut"
                 );
                 self.answers[index] = Some(Answer::Refused);
             }
             xx_hotkey_v1::Event::Revoked { message } => {
-                tracing::warn!(name, message, "the compositor withdrew a Hex shortcut");
+                tracing::warn!(name, message, "the compositor withdrew an Appa shortcut");
                 self.answers[index] = Some(Answer::Refused);
                 self.release(shortcut);
             }

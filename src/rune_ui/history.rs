@@ -27,7 +27,7 @@ mod audio;
 mod heatmap;
 mod selection;
 mod stats;
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", appa_capture))]
 pub(super) mod unified;
 
 pub(super) use self::audio::AudioCopy;
@@ -37,7 +37,7 @@ use super::output::preview;
 
 #[derive(Default)]
 pub(super) struct HistoryPane {
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", appa_capture))]
     pub(super) unified: unified::Pane,
     store: Option<History>,
     pub(super) entries: Vec<HistoryEntry>,
@@ -129,7 +129,7 @@ impl HistoryPane {
     /// The host's store; `None` when it could not open one.
     pub(super) fn shared(store: Option<History>) -> Self {
         Self {
-            #[cfg(all(target_os = "macos", hex_capture))]
+            #[cfg(all(target_os = "macos", appa_capture))]
             unified: unified::Pane::live(),
             error: store
                 .is_none()
@@ -570,15 +570,12 @@ pub(super) fn clear(ui: &mut Ui) {
 }
 
 /// The models Transcribe again can use: every available one that is
-/// installed for the language it would run in.
-fn installed_models(ui: &Ui) -> Vec<(TranscriptionModelId, std::borrow::Cow<'static, str>)> {
+/// installed.
+fn installed_models() -> Vec<(TranscriptionModelId, std::borrow::Cow<'static, str>)> {
     crate::transcription::models::all_models()
         .into_iter()
         .filter(|model| model.available())
-        .filter(|model| {
-            let selection = ui.settings.transcription_for_model(model.id);
-            crate::transcription::models::is_installed(model, &selection.language)
-        })
+        .filter(|model| crate::transcription::models::is_installed(model))
         .map(|model| (model.id, model.name.clone()))
         .collect()
 }
@@ -661,7 +658,7 @@ fn transcribe_again(
     let (sender, receiver) = channel();
     let waker = ui.modes.waker.clone();
     let started = std::thread::Builder::new()
-        .name("hex-transcribe-again".into())
+        .name("appa-transcribe-again".into())
         .spawn(move || {
             let _ = sender.send(crate::history::recordings::retranscribe(&path, selection));
             if let Some(waker) = &waker {
@@ -787,7 +784,7 @@ pub(super) fn poll(ui: &mut Ui) -> bool {
 
 /// The header's actions and the list + detail body.
 pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", appa_capture))]
     if ui.history.unified.enabled {
         return unified::view(ui, p, layer);
     }
@@ -881,7 +878,7 @@ pub(super) fn pane(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> (Vec<El>, El) {
 /// What Clear all is called: its row's title, and the button that confirms
 /// it. With annotations in the list too, it says it clears only dictations.
 pub(super) fn clear_labels(ui: &Ui) -> (&'static str, &'static str) {
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", appa_capture))]
     if ui.history.unified.enabled {
         let label = tr("Clear dictation history");
         return (label, label);
@@ -1181,7 +1178,7 @@ fn again_section(ui: &Ui, p: Paint, id: u64, layer: &mut Vec<El>) -> El {
             if ui.open == Some(Menu::HistoryAgain) {
                 ui.open = None;
             } else {
-                ui.history.models = installed_models(ui);
+                ui.history.models = installed_models();
                 ui.open = Some(Menu::HistoryAgain);
             }
         })
@@ -1527,7 +1524,7 @@ mod tests {
     #[test]
     fn search_keystrokes_filter_entries_without_recomputing_store_stats() {
         let dir = std::env::temp_dir().join(format!(
-            "hex-ui-history-search-stats-{}-{}",
+            "appa-ui-history-search-stats-{}-{}",
             std::process::id(),
             crate::history::now_ms()
         ));

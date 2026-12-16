@@ -58,8 +58,7 @@ impl ModelSlot {
     }
 
     /// Unloads a loaded GGUF model, freeing its memory while remembering its
-    /// selection and streaming capability to reload. Apple Speech stays loaded
-    /// because it holds no model weights of Hex's.
+    /// selection and streaming capability to reload.
     pub(super) fn park(&mut self) -> Option<TranscriptionSelection> {
         let Self::Loaded(model) = self else {
             return None;
@@ -193,14 +192,6 @@ impl HeldState {
         }
     }
 
-    /// Whether a dictation with no live words to show should skip the held
-    /// model's stream. Unified English's stream must end in a closing mark to
-    /// be trusted, most don't, and the whole clip then runs after the stream's
-    /// own finalize, so decoding the clip once is faster (issue 1933).
-    pub(super) fn skips_stream_without_live_text(&self) -> bool {
-        crate::transcription::requires_closing_mark(self.selection().map(|held| held.model))
-    }
-
     pub(super) fn backend(&self) -> Option<SpeechBackend> {
         match self {
             Self::Loaded { backend, .. } => backend.clone(),
@@ -246,7 +237,7 @@ mod tests {
     #[test]
     fn parked_counts_as_held_while_reload_failed_does_not_and_clears_streaming() {
         let streaming = TranscriptionSelection {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::Nemotron35Asr,
             language: "en".into(),
         };
         let parked = ModelSlot::parked(streaming.clone()).snapshot();

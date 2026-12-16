@@ -1,53 +1,51 @@
 //! The sidebar: every pane in navigation order, their items, Quit on Linux,
-//! and the footer with the version and the update check.
-
-use rune::spacer;
+//! and the footer with the version.
 
 use super::*;
 
 static SETTINGS_ICON: Icon = Icon {
-    name: "hex-settings",
+    name: "appa-settings",
     view: 24.0,
     body: include_str!("../../assets/icons/settings.svg"),
 };
 static MODES_ICON: Icon = Icon {
-    name: "hex-modes",
+    name: "appa-modes",
     view: 24.0,
     body: include_str!("../../assets/icons/modes.svg"),
 };
 static OUTPUT_ICON: Icon = Icon {
-    name: "hex-output",
+    name: "appa-output",
     view: 24.0,
     body: include_str!("../../assets/icons/output.svg"),
 };
 static HISTORY_ICON: Icon = Icon {
-    name: "hex-history",
+    name: "appa-history",
     view: 24.0,
     body: include_str!("../../assets/icons/history.svg"),
 };
 static ACTIVITY_ICON: Icon = Icon {
-    name: "hex-activity",
+    name: "appa-activity",
     view: 24.0,
     body: include_str!("../../assets/icons/activity.svg"),
 };
 static HUD_LAB_ICON: Icon = Icon {
-    name: "hex-hud-lab",
+    name: "appa-hud-lab",
     view: 24.0,
     body: include_str!("../../assets/icons/hud-lab.svg"),
 };
 pub(super) static VOICE_FILTER_ICON: Icon = Icon {
-    name: "hex-voice-filter",
+    name: "appa-voice-filter",
     view: 24.0,
     body: include_str!("../../assets/icons/voice-filter.svg"),
 };
 static MEETINGS_ICON: Icon = Icon {
-    name: "hex-meetings",
+    name: "appa-meetings",
     view: 24.0,
     body: include_str!("../../assets/icons/meetings.svg"),
 };
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub(super) static SCRAWL_ICON: Icon = Icon {
-    name: "hex-scrawl",
+    name: "appa-scrawl",
     view: 24.0,
     body: include_str!("../../assets/icons/scrawl.svg"),
 };
@@ -59,7 +57,7 @@ pub(super) enum Pane {
     /// Dictation, output, and application basics.
     #[default]
     General,
-    /// What Hex does to every dictation and in some apps, read-only: the
+    /// What Appa does to every dictation and in some apps, read-only: the
     /// person's agent edits it.
     Output,
     /// The old per-app editor, in the sidebar while Labs › Modes editor is on
@@ -68,11 +66,11 @@ pub(super) enum Pane {
     /// Recorded calls and their settings, or the setup screen while off.
     Meetings,
     History,
-    /// Annotate (Scrawl's captures inside Hex): past annotations (or captures
+    /// Annotate (Scrawl's captures inside Appa): past annotations (or captures
     /// when Labs › Screenshots is on) and its settings, switched in the header.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     Annotate,
-    /// The Hex Microphone's driver, tuning, and try-it demo (macOS, while
+    /// The Appa Microphone's driver, tuning, and try-it demo (macOS, while
     /// its Labs toggle is on).
     VoiceFilter,
     /// The dictation indicator's tuning scene (dev scene only).
@@ -90,7 +88,7 @@ impl Pane {
         Pane::Modes,
         Pane::Meetings,
         Pane::History,
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         Pane::Annotate,
         Pane::VoiceFilter,
         Pane::HudLab,
@@ -111,7 +109,7 @@ impl Pane {
             }
             // On from Labs (dev builds), or while its driver is installed.
             Pane::VoiceFilter => caps.fun && fun::running(ui),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Pane::Annotate => ui.platform.scrawl.is_some(),
             _ => true,
         }
@@ -124,7 +122,7 @@ impl Pane {
             Pane::Modes => tr("Modes"),
             Pane::History => tr("History"),
             Pane::Meetings => tr("Meetings"),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Pane::Annotate => tr("Annotate"),
             Pane::VoiceFilter => tr("Voice Filter"),
             Pane::HudLab => "HUD Lab",
@@ -140,7 +138,7 @@ impl Pane {
             Pane::Modes => "nav-modes",
             Pane::History => "nav-history",
             Pane::Meetings => "nav-meetings",
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Pane::Annotate => "nav-annotate",
             Pane::VoiceFilter => "nav-voice-filter",
             Pane::HudLab => "nav-hud-lab",
@@ -156,7 +154,7 @@ impl Pane {
             Pane::Modes => &MODES_ICON,
             Pane::History => &HISTORY_ICON,
             Pane::Meetings => &MEETINGS_ICON,
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Pane::Annotate => &SCRAWL_ICON,
             Pane::VoiceFilter => &VOICE_FILTER_ICON,
             Pane::HudLab => &HUD_LAB_ICON,
@@ -271,13 +269,7 @@ fn pane_slot(ui: &Ui, p: Paint, pane: Pane) -> El {
     )
 }
 
-/// Below the navigation, separated by whitespace alone: the version at the
-/// left of its line with a small refresh button at the right edge, then the
-/// OpenCode credit anchored at the foot. A check the person asks for says
-/// how it went on a line under the version, so the version never moves;
-/// what the updater is doing on its own (downloading, managed, a package
-/// manager) takes the same line. An available update is the Update button
-/// in place of that line.
+/// Below the navigation, separated by whitespace alone: the version.
 fn footer(ui: &Ui, p: Paint) -> El {
     let c = &p.k.c;
     let line = |key: &str, words: &str, color| {
@@ -297,110 +289,18 @@ fn footer(ui: &Ui, p: Paint) -> El {
             )
     };
     let build = ui.build_preview.unwrap_or_else(build_kind);
-    let status = ui.view.as_ref().map(|view| &view.update_status);
-    // The refresh button stands in for "Check for updates" while nothing
-    // else is happening; a check already running can't be asked for again.
-    let check = match status {
-        Some(DesktopUpdateStatus::Current | DesktopUpdateStatus::Failed) => {
-            Some(check_button(p, true))
-        }
-        Some(DesktopUpdateStatus::Checking) => Some(check_button(p, false)),
-        _ => None,
-    };
-    let status = match status {
-        None
-        | Some(
-            DesktopUpdateStatus::Unavailable
-            | DesktopUpdateStatus::Available
-            | DesktopUpdateStatus::ReadyToRestart
-            | DesktopUpdateStatus::SwitchAvailable { .. },
-        ) => None,
-        // Only a check the person asked for says how it went (#1120); the
-        // hourly check alone shows nothing.
-        Some(DesktopUpdateStatus::Current) if ui.update_asked => {
-            Some(line("update-status", tr("Hex is up to date"), c.text_muted))
-        }
-        Some(DesktopUpdateStatus::Failed) if ui.update_asked => Some(line(
-            "update-status",
-            tr("Couldn't check for updates"),
-            c.text_muted,
-        )),
-        Some(DesktopUpdateStatus::Checking) if ui.update_asked => Some(line(
-            "update-status",
-            tr("Checking for updates…"),
-            p.muted(),
-        )),
-        Some(
-            DesktopUpdateStatus::Current
-            | DesktopUpdateStatus::Failed
-            | DesktopUpdateStatus::Checking,
-        ) => None,
-        Some(DesktopUpdateStatus::Managed) => Some(line(
-            "update-status",
-            tr("Managed by your organization"),
-            p.muted(),
-        )),
-        Some(DesktopUpdateStatus::Downloading) => {
-            Some(line("update-status", tr("Downloading update"), p.muted()))
-        }
-        Some(DesktopUpdateStatus::SourceBuild) if matches!(build, BuildKind::Local { .. }) => None,
-        Some(DesktopUpdateStatus::SourceBuild) => Some(line(
-            "update-status",
-            tr("Updated from your source checkout"),
-            p.muted(),
-        )),
-        Some(DesktopUpdateStatus::PackageManager) => Some(line(
-            "update-status",
-            tr("Updated by your package manager"),
-            p.muted(),
-        )),
-        Some(DesktopUpdateStatus::PackageUpdate { command }) => Some(
-            text(command.clone())
-                .key("update-command")
-                .font(p.k.ty.small)
-                .color(p.muted())
-                .wrap()
-                .px(8.0)
-                .py(2.0),
-        ),
-    };
     let version = match build {
         BuildKind::Local { version, commit } => {
             let words = tr_fill("{} · Local build", &version_badge(version));
-            let detail = tr("Local build · updates off");
             let version = line("version", &words, c.text_muted)
                 .role("group")
-                .label(words)
-                .help(detail)
-                .help_above();
+                .label(words);
             match commit {
-                Some(sha) => version.help_row(sha),
+                Some(sha) => version.help(sha).help_above(),
                 None => version,
             }
         }
         _ => version_line(ui, p, line("version", &version_label(), p.muted())),
-    };
-    // The refresh button pins to the right edge of the item column, so the
-    // version reads flush-left and the check flush-right, both on the same
-    // line as the words beside them.
-    let version = match check {
-        Some(check) => {
-            let pair = row()
-                .key("version-and-check")
-                .h(FOOTER_LINE)
-                .center_y()
-                .child(version)
-                .child(spacer())
-                .child(check);
-            // Quit shares this line where the window draws it, so there the
-            // pair takes the room Quit leaves rather than the whole column.
-            if host::QUIT_IN_WINDOW {
-                pair.grow(1.0)
-            } else {
-                pair.w_full()
-            }
-        }
-        None => version,
     };
     let version = if host::QUIT_IN_WINDOW {
         // Long build labels and translations get a second line rather than
@@ -412,9 +312,11 @@ fn footer(ui: &Ui, p: Paint) -> El {
             .center_y()
             .child(version)
             .child(
-                line("quit", tr("Quit Hex"), c.text_muted)
+                // "Quit" alone keeps the English version and Quit on one line;
+                // the accessible name still says what quits.
+                line("quit", tr("Quit"), c.text_muted)
                     .role("button")
-                    .label(tr("Quit Hex"))
+                    .label(tr("Quit Appa"))
                     .hover(c.hover)
                     .press(c.pressed)
                     .focusable(true)
@@ -424,147 +326,12 @@ fn footer(ui: &Ui, p: Paint) -> El {
     } else {
         version
     };
-    let about = col()
-        .key("about")
-        .min_h(FOOTER_LINE * 2.0)
-        .child(version)
-        .children(status)
-        .children(sidebar_update::control(ui, p))
-        .children(sidebar_update::notes(ui, p))
-        .children(sidebar_update::blocked(ui, p));
-    col()
-        .key("footer")
-        .mt(12.0)
-        .gap(FOOTER_GROUP_GAP)
-        .child(about)
-        .children(built_with_opencode(p))
+    let about = col().key("about").child(version);
+    col().key("footer").mt(12.0).child(about)
 }
 
-/// The manual update check: a faint refresh glyph as tall as the footer's
-/// lines, named and explained for whoever can't see it. While a check runs
-/// it stays put but can't be pressed.
-fn check_button(p: Paint, ready: bool) -> El {
-    let c = &p.k.c;
-    let button = row()
-        .key("update-check")
-        .size(FOOTER_LINE, FOOTER_LINE)
-        .center()
-        .radius(p.k.radius.sm)
-        .role("button")
-        .label(tr("Check for updates"))
-        .help(tr("Check for updates"))
-        .help_above()
-        .child(
-            icon(&super::icons::REFRESH, CHECK_ICON)
-                .key("icon")
-                .color(p.muted())
-                .a11y_hidden(),
-        );
-    if !ready {
-        return button.disabled(true);
-    }
-    button
-        .hover(c.hover)
-        .press(c.pressed)
-        .focusable(true)
-        .focus_ring(2.0, -2.0, c.border_focus)
-        .on_press(|ui: &mut Ui| {
-            ui.update_asked = true;
-            ui.send(Request::Desktop(DesktopAction::CheckForUpdates));
-        })
-}
-
-/// The refresh glyph: small enough to sit with the version's small text.
-const CHECK_ICON: f32 = 12.0;
-
-/// Between the version/update pair and the credit: twice the air inside a
-/// group, so each reads as its own without adding a divider line.
-const FOOTER_GROUP_GAP: f32 = 8.0;
-
-/// OpenCode's site: where the credit at the foot of the sidebar goes.
-const OPENCODE_URL: &str = "https://opencode.ai";
-
-/// The credit at the foot of the sidebar: faint words with OpenCode's name
-/// set in medium weight at muted contrast, wherever a translation puts it.
-/// The whole line is the link, and an organization that locks OpenCode
-/// processing off does not show it at all.
-fn built_with_opencode(p: Paint) -> Option<El> {
-    if crate::policy::Policy::current().locks(crate::policy::Lock::OpenCodeProcessing) {
-        return None;
-    }
-    let c = &p.k.c;
-    let words = tr("Built with OpenCode");
-    let name = words.find("OpenCode").map(|start| {
-        rune::Span::new(start, start + "OpenCode".len())
-            .weight(p.k.ty.small_medium.weight)
-            .color(c.text_muted)
-    });
-    Some(
-        row()
-            .key("built-with-opencode")
-            .h(FOOTER_LINE)
-            .px(8.0)
-            .center_y()
-            .self_start()
-            .radius(p.k.radius.sm)
-            .role("link")
-            .label(words)
-            .hover(c.hover)
-            .press(c.pressed)
-            .focusable(true)
-            .focus_ring(2.0, -2.0, c.border_focus)
-            .on_press(|ui: &mut Ui| {
-                if ui.live()
-                    && let Err(error) = crate::desktop::opencode_catalog::open_url(OPENCODE_URL)
-                {
-                    ui.error = Some(format!("{error:#}"));
-                }
-            })
-            .child(
-                text(words)
-                    .key("label")
-                    .font(p.k.ty.small)
-                    .color(p.muted())
-                    .spans(Vec::from_iter(name))
-                    .truncate(),
-            ),
-    )
-}
-
-/// The version itself links to what changed since this build.
-fn release_notes_url(ui: &Ui) -> Option<String> {
-    // A source or test build has no published notes for its code.
-    if ui.build_preview.unwrap_or_else(build_kind) != BuildKind::Release {
-        return None;
-    }
-    // Goldens pin the version, as the version label does.
-    let version = if cfg!(test) {
-        "0.0.0-dev-12"
-    } else {
-        crate::VERSION
-    };
-    crate::updater::notes::release_notes_url(version)
-}
-
-/// Published releases can link to their notes; test builds keep their badge.
+/// Test builds keep their badge.
 fn version_line(ui: &Ui, p: Paint, version: El) -> El {
-    if let Some(url) = release_notes_url(ui) {
-        return version
-            .key("release-notes")
-            .role("link")
-            .label(tr("Release notes"))
-            .focusable(true)
-            .focus_ring(2.0, -2.0, p.k.c.border_focus)
-            .hover(p.k.c.hover)
-            .press(p.k.c.pressed)
-            .on_press(move |ui: &mut Ui| {
-                if ui.live()
-                    && let Err(error) = crate::desktop::opencode_catalog::open_url(&url)
-                {
-                    ui.error = Some(format!("{error:#}"));
-                }
-            });
-    }
     if ui.build_preview.unwrap_or_else(build_kind) != BuildKind::Test {
         return version;
     }
@@ -613,16 +380,16 @@ fn build_kind() -> BuildKind {
     if crate::app_paths::is_local_build() {
         BuildKind::Local {
             version: crate::VERSION,
-            commit: option_env!("HEX_COMMIT"),
+            commit: option_env!("APPA_COMMIT"),
         }
-    } else if option_env!("HEX_TEST_BUILD") == Some("1") {
+    } else if option_env!("APPA_TEST_BUILD") == Some("1") {
         BuildKind::Test
     } else {
         BuildKind::Release
     }
 }
 
-/// The footer's lines: as tall as each other, so a check moves nothing.
+/// The footer's lines: as tall as each other.
 pub(super) const FOOTER_LINE: f32 = 20.0;
 
 /// A test build names its commit too: dev moves past a release without
@@ -630,7 +397,7 @@ pub(super) const FOOTER_LINE: f32 = 20.0;
 fn version_label() -> String {
     // Goldens render a fixed version.
     let version = if cfg!(test) { "0.0.0" } else { crate::VERSION };
-    match option_env!("HEX_COMMIT") {
+    match option_env!("APPA_COMMIT") {
         Some(commit) => version_badge(&format!("{version} (test {commit})")),
         None => version_badge(version),
     }

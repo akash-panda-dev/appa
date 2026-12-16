@@ -1,5 +1,5 @@
 //! macOS's [`BluetoothHal`]: raw CoreAudio and CoreFoundation calls in the
-//! same style as Hex's other audio bindings, with every CF object owned by an
+//! same style as Appa's other audio bindings, with every CF object owned by an
 //! RAII guard and every warm IOProc stopped and destroyed by its own guard.
 
 use std::ffi::c_void;
@@ -69,7 +69,7 @@ struct AudioObjectPropertyAddress {
     m_element: AudioObjectPropertyElement,
 }
 
-use crate::audio::hex_microphone::macos_hal::AudioBufferList;
+use crate::audio::appa_microphone::macos_hal::AudioBufferList;
 
 type AudioDeviceIOProc = unsafe extern "C" fn(
     in_device: AudioObjectID,
@@ -392,7 +392,7 @@ impl CoreAudioHal {
         devices()
     }
 
-    /// The UID of the Bluetooth input called `name`, such as Hex's saved
+    /// The UID of the Bluetooth input called `name`, such as Appa's saved
     /// microphone, never opening it.
     pub fn bluetooth_input_uid_named(&self, name: &str) -> Option<String> {
         devices().into_iter().find_map(|device| {

@@ -15,7 +15,6 @@ use serde::{Deserialize, Serialize};
 pub(crate) use crate::audio::audio_output_disabled;
 
 mod audible;
-mod imessage;
 mod output;
 
 use output::{Opened, open_output};
@@ -36,7 +35,7 @@ pub enum KeySoundStyle {
     /// Rounded 22 ms low-pitch warm droplet.
     #[cfg_attr(not(test), allow(dead_code))]
     Soft,
-    /// Silent typing (only Hex's dictation tones play).
+    /// Silent typing (only Appa's dictation tones play).
     #[cfg_attr(not(test), allow(dead_code))]
     Silent,
 }
@@ -53,6 +52,7 @@ pub enum Tapback {
 }
 
 impl Tapback {
+    #[cfg(test)]
     pub const ALL: [Self; 6] = [
         Self::Heart,
         Self::ThumbsUp,
@@ -86,10 +86,10 @@ pub enum OnboardingTone {
     PermissionTick,
     /// `"Almost ready"` appearing while finishing a slow model download.
     AlmostReady,
-    /// One of the Hex logo's three hexagons landing on `"Hex is ready"`,
+    /// One of the Appa logo's three hexagons landing on `"Appa is ready"`,
     /// outside in (`0..3`), rising to resolve on the last.
     Build(u8),
-    /// A message arriving in the `"Without Hex"` conversation.
+    /// A message arriving in the `"Without Appa"` conversation.
     Incoming,
     /// A reply leaving the field.
     Sent,
@@ -107,11 +107,11 @@ pub enum OnboardingTone {
     SlowDown,
     /// A comic title slamming onto the stage: a heavy bass hit.
     Slam,
-    /// Confetti bursting over `"With Hex"`: a popper and falling paper.
+    /// Confetti bursting over `"With Appa"`: a popper and falling paper.
     Confetti,
-    /// Fireworks over `"With Hex"`: a whistle, a boom, and crackle.
+    /// Fireworks over `"With Appa"`: a whistle, a boom, and crackle.
     Fireworks,
-    /// The triumphant sting as `"With Hex"` peaks: one of the candidates
+    /// The triumphant sting as `"With Appa"` peaks: one of the candidates
     /// (`0..TRIUMPHS`) still being chosen between.
     Triumph(u8),
     /// A word shooting out of the HUD, one of three (`0..3`) so a burst
@@ -119,7 +119,7 @@ pub enum OnboardingTone {
     Word(u8),
     /// A card struck by lightning and dissolving.
     Burn,
-    /// `"Voice-first mode"` called as `"With Hex"` takes over: a rising
+    /// `"Voice-first mode"` called as `"With Appa"` takes over: a rising
     /// whoosh into a bright chord.
     ModeVoice,
 }
@@ -149,17 +149,11 @@ pub enum Tone {
     /// A first-run onboarding cue (typing clacks, shortcut keycap, motion landings).
     Onboarding(OnboardingTone),
     /// A Scrawl capture started recording.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     CaptureStart,
     /// It stopped and is being written.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     CaptureStop,
-    /// Its auto-send went, once Undo ran out.
-    #[cfg(hex_capture)]
-    CaptureSent,
-    /// A send was taken back.
-    #[cfg(hex_capture)]
-    CaptureUndo,
 }
 
 /// A request to the playback worker. The start tone of a shortcut press is
@@ -218,7 +212,7 @@ fn feedback_volume() -> Option<f32> {
 ///
 /// On macOS an open output is a live CoreAudio IO client: coreaudiod services
 /// its render callbacks and keeps an idle-sleep assertion for it. coreaudiod
-/// logged client timeouts against Hex's open output (#1531), and a
+/// logged client timeouts against Appa's open output (#1531), and a
 /// shorter grace reduces how long such a client exists, so macOS releases the
 /// output about ten seconds after the last tone. Ten seconds still covers a
 /// quick start-tone to stop-tone dictation, though a dictation held past about
@@ -609,7 +603,7 @@ pub fn play_at(tone: Tone, percent: u8) {
 pub enum SoundSet {
     /// One kalimba-like voice playing one motif across a dictation.
     Signature = 0,
-    /// The sounds Hex played before the signature set. It has no done tone,
+    /// The sounds Appa played before the signature set. It has no done tone,
     /// and errors play macOS Basso as they did.
     #[default]
     Classic = 1,
@@ -896,8 +890,6 @@ struct Sounds {
     /// In [`BUNDLED_SETS`]' order.
     sets: Vec<SetSounds>,
     onboarding: OnboardingSounds,
-    #[cfg(hex_capture)]
-    capture: CaptureSounds,
 }
 
 impl Sounds {
@@ -908,8 +900,6 @@ impl Sounds {
                 .map(SetSounds::load)
                 .collect::<Result<_>>()?,
             onboarding: OnboardingSounds::load()?,
-            #[cfg(hex_capture)]
-            capture: CaptureSounds::load()?,
         })
     }
 
@@ -946,41 +936,10 @@ impl Sounds {
             }
             Tone::Onboarding(cue) => return self.onboarding.get(cue),
             Tone::Error => return sounds.error.as_ref(),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Tone::CaptureStart => &sounds.start,
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Tone::CaptureStop => &sounds.stop,
-            #[cfg(hex_capture)]
-            Tone::CaptureSent => sounds.done.as_ref().unwrap_or(&self.capture.sent),
-            #[cfg(hex_capture)]
-            Tone::CaptureUndo => &self.capture.undo,
-        })
-    }
-}
-
-/// The capture tones no set has: a send for sets without a done sound,
-/// so a send is never silent, and a taken-back send.
-#[cfg(hex_capture)]
-struct CaptureSounds {
-    sent: SamplesBuffer,
-    undo: SamplesBuffer,
-}
-
-#[cfg(hex_capture)]
-impl CaptureSounds {
-    fn load() -> Result<Self> {
-        macro_rules! sound {
-            ($name:literal) => {
-                decode(include_bytes!(concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/resources/audio/",
-                    $name
-                )))?
-            };
-        }
-        Ok(Self {
-            sent: sound!("captureSent.mp3"),
-            undo: sound!("captureUndo.mp3"),
         })
     }
 }
@@ -1165,7 +1124,7 @@ impl<S: Source> Source for Retractable<S> {
 }
 
 /// Opening an output device that also records (a USB headset, a Mac VM's one
-/// sound device) makes macOS show its microphone prompt, so until Hex has
+/// sound device) makes macOS show its microphone prompt, so until Appa has
 /// asked for the microphone, tones stay silent on such a device.
 #[cfg(target_os = "macos")]
 fn output_waits_for_microphone() -> bool {
@@ -1366,7 +1325,7 @@ pub(crate) fn mix_offline_wav(
     Ok(())
 }
 
-/// Decodes one of Hex's bundled 16-bit PCM sounds.
+/// Decodes one of Appa's bundled 16-bit PCM sounds.
 /// `sound` played `cents` higher: the same samples at a faster rate.
 fn detune(sound: &SamplesBuffer, cents: f64) -> SamplesBuffer {
     let rate = f64::from(sound.sample_rate().get()) * 2f64.powf(cents / 1200.0);
@@ -1388,19 +1347,6 @@ fn decode_wav(bytes: &'static [u8]) -> Result<SamplesBuffer> {
         .collect::<Result<Vec<_>, _>>()
         .wrap_err("could not decode feedback audio")?;
     Ok(SamplesBuffer::new(channels, sample_rate, samples))
-}
-
-#[cfg(hex_capture)]
-fn decode(bytes: &'static [u8]) -> Result<SamplesBuffer> {
-    let decoder =
-        rodio::Decoder::new(Cursor::new(bytes)).wrap_err("could not decode feedback audio")?;
-    let channels = decoder.channels();
-    let sample_rate = decoder.sample_rate();
-    Ok(SamplesBuffer::new(
-        channels,
-        sample_rate,
-        decoder.collect::<Vec<_>>(),
-    ))
 }
 
 #[cfg(test)]
@@ -1610,7 +1556,7 @@ mod tests {
                 .expect("onboarding cue present");
             assert!(buf.total_duration().unwrap() <= Duration::from_millis(400));
         }
-        // The slow-motion and comic-hit cues, and the Messages sounds, ring
+        // The slow-motion and comic-hit cues, and the chat sounds, ring
         // longer, but not for long.
         let tapbacks = Tapback::ALL.map(OnboardingTone::Tapback);
         for cue in [
@@ -1655,7 +1601,7 @@ mod tests {
 
         // Offline mix with gain 0.0 writes pure silence; gain 0.5 writes audible cues.
         let dir = std::env::temp_dir().join(format!(
-            "hex-sfx-test-{}-{}",
+            "appa-sfx-test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -2059,7 +2005,7 @@ mod tests {
     /// until that sample is presented. Route the default output to a virtual
     /// device first so nothing sounds aloud.
     #[test]
-    #[ignore = "opens the native default output; route it to a silent device or set HEX_TONE_MUTED"]
+    #[ignore = "opens the native default output; route it to a silent device or set APPA_TONE_MUTED"]
     fn native_start_tone_path_latency() {
         use std::sync::Mutex;
 
@@ -2090,7 +2036,7 @@ mod tests {
         }
 
         // A muted probe times a real speaker path without sounding.
-        let gain = if std::env::var_os("HEX_TONE_MUTED").is_some() {
+        let gain = if std::env::var_os("APPA_TONE_MUTED").is_some() {
             0.0
         } else {
             1.0

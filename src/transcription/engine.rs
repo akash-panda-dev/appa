@@ -38,8 +38,8 @@ use transcribe_cpp::CancelToken;
 use slot::{HeldState, ModelSlot};
 use streaming::*;
 
-/// The model the engine owns: macOS keeps its warm, switchable transcriber
-/// (GGUF or Apple Speech); Linux and Windows load one GGUF model.
+/// The model the engine owns: macOS keeps its warm, switchable transcriber;
+/// Linux and Windows load one GGUF model.
 #[cfg(target_os = "macos")]
 pub(crate) type Model = crate::transcription::WarmTranscriber;
 #[cfg(not(target_os = "macos"))]
@@ -121,7 +121,7 @@ pub(crate) enum Command {
         /// Where the stream publishes its text after each feed, when live
         /// text is on (Labs).
         partials: Option<Partials>,
-        /// Clip samples of Hex's own sounds at the capture's head (the
+        /// Clip samples of Appa's own sounds at the capture's head (the
         /// pre-roll and the start tone): speech it heard there is never a
         /// lost opening.
         head_ignored: usize,
@@ -132,7 +132,7 @@ pub(crate) enum Command {
         stream: u64,
         samples: Vec<f32>,
     },
-    /// Raises the clip samples ignored at the stream's head, as Hex's output
+    /// Raises the clip samples ignored at the stream's head, as Appa's output
     /// suppression only reports that it took effect after the stream began.
     /// The value only ever increases and is applied before the finalize.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -153,7 +153,6 @@ pub(crate) enum Command {
         clip: Vec<f32>,
         offline: Offline,
         job: Job,
-        punctuates_downstream: bool,
     },
     /// An offline run that waits for an open live stream to end instead of
     /// interrupting it, such as a capture's word chunk or a `/streams`
@@ -380,8 +379,6 @@ pub struct LiveStream {
     heard_screen_terms: Vec<String>,
     /// Whether the held model applies vocabulary biasing to live streams.
     streams_terms: bool,
-    /// Whether a loaded downstream cleanup tagger will punctuate this clip.
-    punctuates_downstream: bool,
 }
 
 /// A finish in flight. Waiting enforces the stream deadline from the caller's
@@ -606,29 +603,18 @@ impl TranscriptionEngine {
     }
 
     /// Opens a live stream whose opening-coverage check ignores `head_ignored`
-    /// clip samples: Hex's own sounds at the capture's head, never a lost
+    /// clip samples: Appa's own sounds at the capture's head, never a lost
     /// opening.
     pub fn begin_ignoring_head(&self, head_ignored: usize) -> Option<LiveStream> {
-        self.begin_where(
-            head_ignored,
-            std::env::var("HEX_STREAMING").as_deref() == Ok("1"),
-        )
-    }
-
-    fn begin_where(&self, head_ignored: usize, forced: bool) -> Option<LiveStream> {
         if !self.streams() {
             return None;
         }
         let partials = (self.live_text)().then(Partials::default);
         let held = self.held.lock().unwrap_or_else(|error| error.into_inner());
-        let skip = held.skips_stream_without_live_text();
         let streams_terms = held
             .selection()
             .is_some_and(|s| crate::dictation::vocabulary::streams_terms_for(s.model));
         drop(held);
-        if !forced && partials.is_none() && skip {
-            return None;
-        }
         let screen_terms = if streams_terms {
             crate::dictation::screen_vocabulary::live()
         } else {
@@ -655,7 +641,6 @@ impl TranscriptionEngine {
             partials: partials.map(|partials| (partials, 0)),
             heard_screen_terms: screen_terms,
             streams_terms,
-            punctuates_downstream: false,
         })
     }
 
@@ -725,8 +710,7 @@ impl TranscriptionEngine {
                 // Labs › Skip long pauses, asked as the run starts, then
                 // padding that follows the cut rather than being trimmed by
                 // a trailing pause (#1629).
-                let clip =
-                    padded_whole_clip(clip, crate::labs::skip_pauses(), Some(model.model_id()));
+                let clip = padded_whole_clip(clip, crate::labs::skip_pauses());
                 model
                     .transcribe_with_language(&clip)
                     .map_err(|error| format!("{error:#}"))
@@ -754,16 +738,12 @@ impl TranscriptionEngine {
         clip: Vec<f32>,
         offline: Offline,
     ) -> Result<PendingTranscript> {
-        let (stream, stream_cancel, punctuates_downstream) = match stream {
+        let (stream, stream_cancel) = match stream {
             Some(mut stream) => {
                 stream.finished = true;
-                (
-                    Some(stream.id),
-                    Some(stream.cancel.clone()),
-                    stream.punctuates_downstream,
-                )
+                (Some(stream.id), Some(stream.cancel.clone()))
             }
-            None => (None, None, false),
+            None => (None, None),
         };
         let pause_chunks = if stream.is_none() {
             pause_chunks.and_then(PauseChunks::into_finish)
@@ -778,7 +758,6 @@ impl TranscriptionEngine {
                 clip,
                 offline,
                 job,
-                punctuates_downstream,
             }
         })
     }
@@ -957,7 +936,7 @@ impl TranscriptionEngine {
     }
 
     /// Where the model held after its last finished command runs, for
-    /// `hex status`: `None` before a load and once it is unloaded.
+    /// `appa status`: `None` before a load and once it is unloaded.
     pub(crate) fn held_backend(&self) -> Option<crate::transcription::SpeechBackend> {
         self.held
             .lock()
@@ -1054,15 +1033,11 @@ pub(crate) fn dictation_busy() -> bool {
 
 /// A whole clip as a non-macOS dictation run transcribes it: long pauses cut
 /// first, then the minimum duration and the model's trailing silence, so a
-/// trailing pause cannot trim Unified English's closing context (#1629).
+/// trailing pause cannot trim the model's closing context (#1629).
 #[cfg(not(target_os = "macos"))]
-fn padded_whole_clip(
-    clip: Vec<f32>,
-    skip_pauses: bool,
-    model: Option<crate::transcription::models::TranscriptionModelId>,
-) -> Vec<f32> {
+fn padded_whole_clip(clip: Vec<f32>, skip_pauses: bool) -> Vec<f32> {
     let mut clip = whole_clip(clip, skip_pauses);
-    crate::transcription::pad_gguf_samples(&mut clip, model);
+    crate::dictation::pad_for_parakeet(&mut clip);
     clip
 }
 
@@ -1109,7 +1084,6 @@ enum StreamEnd {
         offline: Offline,
         job: Job,
         started: Instant,
-        punctuates_downstream: bool,
     },
     Cancelled,
     /// Another command arrived first; it is handled after the stream closes.
@@ -1188,7 +1162,6 @@ impl Worker {
                     clip,
                     offline,
                     job,
-                    punctuates_downstream: _,
                 } => {
                     let source = match stream {
                         // The stream was already closed: its begin failed or
@@ -1323,13 +1296,13 @@ impl Worker {
     }
 
     /// Unloads a loaded GGUF model, freeing its memory, and keeps its
-    /// selection to reload. Apple Speech stays: it holds no model of Hex's.
+    /// selection to reload.
     fn park(&mut self) {
         let Some(selection) = self.slot.park() else {
             return;
         };
         tracing::info!(model = ?selection.model, "unloaded the idle speech model");
-        // The device goes with the model: `hex status` must not keep naming it.
+        // The device goes with the model: `appa status` must not keep naming it.
         self.publish_slot();
     }
 
@@ -1415,11 +1388,9 @@ impl Worker {
         let Some(model) = self.slot.model_mut() else {
             return;
         };
-        let trailing_silence = stream_trailing_silence(model);
-        let closing_mark = stream_requires_closing_mark(model);
         let opening_slack = stream_opening_slack(model);
         let ended = model.with_stream(&options, cancel, |stream| {
-            let mut capped = PauseCap::new(stream, trailing_silence)
+            let mut capped = PauseCap::new(stream)
                 .ignoring_head(head_ignored)
                 .opening_slack(opening_slack);
             let ended = drive_stream(
@@ -1447,7 +1418,6 @@ impl Worker {
                 offline,
                 job,
                 started,
-                punctuates_downstream,
             }) => {
                 tracing::info!(
                     audio_ms = clip.len() / 16,
@@ -1459,8 +1429,6 @@ impl Worker {
                     finish_ms = started.elapsed().as_millis(),
                     "finished live stream"
                 );
-                let result = result
-                    .and_then(|text| check_closing_mark(text, closing_mark, punctuates_downstream));
                 match result {
                     Ok(text) => job.finish(Ok(Transcribed {
                         model: model_id(model),
@@ -1753,7 +1721,7 @@ mod tests {
         clip.extend(tone(16_000));
         clip.extend(vec![0.0; 80_000]);
         let mut fake = FakeStream::default();
-        let mut capped = PauseCap::new(&mut fake, 0);
+        let mut capped = PauseCap::new(&mut fake);
         for chunk in clip.chunks(1_234) {
             capped.feed(chunk).unwrap();
         }
@@ -1791,7 +1759,7 @@ mod tests {
         let mut seed = 3;
         let clip = noise(6_000, -80.0, &mut seed);
         let mut fake = FakeStream::default();
-        let mut capped = PauseCap::new(&mut fake, 0);
+        let mut capped = PauseCap::new(&mut fake);
         let result = finish_stream(&mut capped, &clip, 0);
         assert!(capped.dropped > 0);
         assert!(result.is_err(), "{result:?}");
@@ -1820,7 +1788,7 @@ mod tests {
         finish_with_text_bounds_ignoring_head(clip, 0, text_start_ms, text_end_ms)
     }
 
-    /// As above, with `head_ignored` clip samples of Hex's own sounds at the
+    /// As above, with `head_ignored` clip samples of Appa's own sounds at the
     /// capture's head, as the audio owner passes for a real capture.
     fn finish_with_text_bounds_ignoring_head(
         clip: &[f32],
@@ -1851,7 +1819,7 @@ mod tests {
             text_end_ms: Some(text_end_ms),
             ..FakeStream::default()
         };
-        let mut capped = PauseCap::new(&mut fake, 0)
+        let mut capped = PauseCap::new(&mut fake)
             .ignoring_head(head_ignored)
             .opening_slack(slack);
         for chunk in clip.chunks(1_600) {
@@ -1869,7 +1837,7 @@ mod tests {
             tags,
             ..FakeStream::default()
         };
-        let mut capped = PauseCap::new(&mut fake, 0);
+        let mut capped = PauseCap::new(&mut fake);
         for chunk in clip.chunks(1_600) {
             capped.feed(chunk).unwrap();
         }
@@ -2213,9 +2181,9 @@ mod tests {
     }
 
     #[test]
-    fn hexs_own_sounds_at_the_captures_head_are_not_a_lost_opening() {
+    fn appas_own_sounds_at_the_captures_head_are_not_a_lost_opening() {
         // The pre-roll (0-0.45 s), the 272 ms Classic start tone (0.45-0.72 s),
-        // and the tap's click (0.72-0.82 s) are Hex's own sounds; the first
+        // and the tap's click (0.72-0.82 s) are Appa's own sounds; the first
         // word comes 0.8 s later. The stream lost nothing, so the clip is kept.
         let mut clip = vec![0.0; 7_200]; // 450 ms of pre-roll
         clip.extend(tone(4_352)); // the 272 ms start tone
@@ -2253,7 +2221,7 @@ mod tests {
             text_end_ms: Some(text_end_ms),
             ..FakeStream::default()
         };
-        let mut capped = PauseCap::new(&mut fake, 0);
+        let mut capped = PauseCap::new(&mut fake);
         let (before, after) = clip.split_at(raise_at.min(clip.len()));
         capped.feed(before).unwrap();
         capped.raise_ignored_head(head);
@@ -2308,7 +2276,7 @@ mod tests {
             text_end_ms: Some(text_end_ms),
             ..FakeStream::default()
         };
-        let mut capped = PauseCap::new(&mut fake, 0).ignoring_head(head);
+        let mut capped = PauseCap::new(&mut fake).ignoring_head(head);
         let (relay, relayed) = mpsc::channel();
         for command in queued.drain(..) {
             relay.send(command).unwrap();
@@ -2550,36 +2518,6 @@ mod tests {
         assert!(whole_clip(clip.clone(), true).len() < clip.len());
     }
 
-    #[cfg(not(target_os = "macos"))]
-    #[test]
-    fn a_whole_clip_is_padded_after_cutting_its_trailing_pause() {
-        use crate::transcription::UNIFIED_ENGLISH_TRAILING_SILENCE_SAMPLES;
-        use crate::transcription::models::TranscriptionModelId;
-
-        // #1629: quiet pre-roll, speech, then a 5 s trailing pause. Cutting
-        // the pause must leave the 400 ms of Unified English silence after
-        // the cut, where nothing can trim it.
-        let mut clip = vec![0.0; 8_000];
-        clip.extend(tone(16_000));
-        clip.extend(vec![0.0; 80_000]);
-        let cut = whole_clip(clip.clone(), true);
-        let cut_len = cut.len();
-        assert_eq!(cut_len, 8_000 + 16_000 + PAUSE_HEAD_SAMPLES);
-
-        let padded = padded_whole_clip(
-            clip,
-            true,
-            Some(TranscriptionModelId::ParakeetUnifiedEnglish),
-        );
-
-        assert_eq!(
-            padded.len(),
-            cut_len + UNIFIED_ENGLISH_TRAILING_SILENCE_SAMPLES
-        );
-        assert_eq!(padded[..cut_len], cut[..]);
-        assert!(padded[cut_len..].iter().all(|&sample| sample == 0.0));
-    }
-
     fn assert_quiet_speech_is_kept(speech_db: f32, noise_db: f32, dc_offset: f32) {
         use crate::transcription::pause_segmenter::{FRAME_SAMPLES, SpeechFrames, tests::noise};
         // 17 s of syllables over steady noise.
@@ -2605,32 +2543,13 @@ mod tests {
             "the speech margin misses this speech"
         );
         let mut fake = FakeStream::default();
-        let mut capped = PauseCap::new(&mut fake, 0);
+        let mut capped = PauseCap::new(&mut fake);
         for chunk in clip.chunks(1_234) {
             capped.feed(chunk).unwrap();
         }
         capped.finalize().unwrap();
         assert_eq!(capped.dropped, 0);
         assert_eq!(fake.fed, clip);
-    }
-
-    #[test]
-    fn a_dictation_stream_hears_trailing_silence_before_it_finalizes() {
-        // #657: without trailing silence the stream dropped the closing
-        // full stop or question mark the whole clip kept.
-        let clip = tone(16_000);
-        let mut fake = FakeStream::default();
-        let mut capped = PauseCap::new(&mut fake, 6_400);
-        for chunk in clip.chunks(1_234) {
-            capped.feed(chunk).unwrap();
-        }
-        assert_eq!(
-            capped.finalize(),
-            Ok(format!("streamed {}", 16_000 + 6_400))
-        );
-        assert_eq!(capped.dropped, 0);
-        assert_eq!(fake.fed[..16_000], clip[..]);
-        assert!(fake.fed[16_000..].iter().all(|&sample| sample == 0.0));
     }
 
     fn heard(samples: usize) -> Partial {
@@ -3060,7 +2979,7 @@ mod tests {
     fn a_failed_reload_clears_streaming_and_reports_the_error() {
         let engine = TranscriptionEngine::start_parked(
             crate::transcription::models::TranscriptionSelection {
-                model: crate::transcription::models::TranscriptionModelId::ParakeetUnifiedEnglish,
+                model: crate::transcription::models::TranscriptionModelId::Nemotron35Asr,
                 language: "en".into(),
             },
         )
@@ -3414,75 +3333,13 @@ mod tests {
         };
     }
 
-    /// Unified English's stream usually drops the closing mark and the whole
-    /// clip is decoded after it anyway (#1933). With no live words to show, a
-    /// dictation skips the stream and decodes its clip once.
+    /// A streaming model streams for its speed, live text or not.
     #[test]
-    fn a_unified_english_dictation_without_live_text_decodes_the_clip_once() {
+    fn streaming_models_stream_without_live_text() {
         let (engine, commands) = TranscriptionEngine::for_test();
         hold_streaming(
             &engine,
-            crate::transcription::models::TranscriptionModelId::ParakeetUnifiedEnglish,
-        );
-        assert!(engine.begin().is_none());
-        engine
-            .finish_with(
-                None,
-                vec![0.0; 7],
-                Box::new(|_, _| Ok(String::new().into())),
-            )
-            .unwrap();
-        assert!(matches!(
-            commands.try_iter().collect::<Vec<_>>().as_slice(),
-            [Command::Finish { stream: None, .. }]
-        ));
-    }
-
-    /// Live words still need the stream; its text stays checked for the mark.
-    #[test]
-    fn a_unified_english_dictation_with_live_text_still_streams() {
-        let (engine, commands) = TranscriptionEngine::for_test();
-        let engine = engine.with_live_text();
-        hold_streaming(
-            &engine,
-            crate::transcription::models::TranscriptionModelId::ParakeetUnifiedEnglish,
-        );
-        let _stream = engine.begin().expect("live text needs the stream");
-        assert!(matches!(
-            commands.try_recv(),
-            Ok(Command::Begin {
-                partials: Some(_),
-                ..
-            })
-        ));
-    }
-
-    /// `HEX_STREAMING=1` forces a live stream for diagnostics and CI even when
-    /// live words are off.
-    #[test]
-    fn forced_streaming_still_opens_unified_english_without_live_text() {
-        let (engine, commands) = TranscriptionEngine::for_test();
-        hold_streaming(
-            &engine,
-            crate::transcription::models::TranscriptionModelId::ParakeetUnifiedEnglish,
-        );
-        let _stream = engine
-            .begin_where(0, true)
-            .expect("HEX_STREAMING=1 forces the stream");
-        assert!(matches!(
-            commands.try_recv(),
-            Ok(Command::Begin { partials: None, .. })
-        ));
-    }
-
-    /// A model whose stream is trusted without a closing mark keeps streaming
-    /// for its speed, live text or not.
-    #[test]
-    fn other_streaming_models_stream_without_live_text() {
-        let (engine, commands) = TranscriptionEngine::for_test();
-        hold_streaming(
-            &engine,
-            crate::transcription::models::TranscriptionModelId::ParakeetV3,
+            crate::transcription::models::TranscriptionModelId::Nemotron35Asr,
         );
         let _stream = engine.begin().expect("the model streams");
         assert!(matches!(
@@ -3504,7 +3361,7 @@ mod tests {
         );
         *engine.held.lock().unwrap() = HeldState::Loaded {
             selection: Some(crate::transcription::models::TranscriptionSelection {
-                model: crate::transcription::models::TranscriptionModelId::ParakeetUnifiedEnglish,
+                model: crate::transcription::models::TranscriptionModelId::Nemotron35Asr,
                 language: "en".into(),
             }),
             backend: None,

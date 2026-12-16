@@ -2,7 +2,7 @@
 //! recording offer, "call ended" (`call_ended`), the ready transcript, and the recording
 //! capsule. Each is an
 //! interactive Rune overlay, which on macOS is a non-activating `NSPanel`:
-//! its buttons take clicks while the call app keeps focus and Hex never
+//! its buttons take clicks while the call app keeps focus and Appa never
 //! activates. An offer that times out only closes; nothing starts or stops
 //! on a timeout, and the call is offered again once its app releases and
 //! retakes the microphone.
@@ -11,7 +11,7 @@
 //! send `ControllerCommand`s back to the controller.
 //!
 //! The recording capsule's "Copy agent prompt" copies instructions that
-//! tell a coding agent which `hex meetings` commands read the meeting, and
+//! tell a coding agent which `appa meetings` commands read the meeting, and
 //! "Copy all" copies the in-call transcript (Parakeet,
 //! `meeting::TranscriptReader`). The ready panel offers the same two under
 //! the finished meeting's title and summary.
@@ -68,7 +68,6 @@ mod offer_surface;
 mod panel;
 mod placement;
 mod presence;
-mod radar;
 mod screen;
 mod stage;
 mod state;
@@ -79,7 +78,7 @@ mod waveform;
 use auto_started::dismiss_button;
 pub(super) use panel::meeting_agent_prompt;
 use panel::{
-    agent_prompt, finalizing_window_size, hex_command, ready, ready_window_size, recording,
+    agent_prompt, appa_command, finalizing_window_size, ready, ready_window_size, recording,
     recording_window_size,
 };
 use placement::{place_capsule, place_on};
@@ -241,7 +240,6 @@ struct Capsule {
     /// The whole surface arriving and leaving, and its lines changing.
     surface: presence::Surface,
     live: Live,
-    radar: radar::CardState,
     waveform: Option<Box<waveform::Listening>>,
     deadlines: deadlines::Deadlines,
     commands: SyncSender<ControllerCommand>,
@@ -251,7 +249,7 @@ struct Capsule {
     /// back.
     keep_recording: Option<Arc<dyn Fn() + Send + Sync>>,
     /// The ready panel's title, and the open recording's foot, open their
-    /// meeting in Hex's Meetings pane.
+    /// meeting in Appa's Meetings pane.
     open_meeting: Option<OpenMeeting>,
     resize: Option<Resize>,
     /// Windows: the size the recording window was last given, which follows
@@ -287,7 +285,7 @@ struct Capsule {
 }
 
 type Choose = Arc<dyn Fn(MeetingProviderChoice) + Send + Sync>;
-/// Opens a meeting, finished or still recording, by id, in Hex's window.
+/// Opens a meeting, finished or still recording, by id, in Appa's window.
 type OpenMeeting = Arc<dyn Fn(String) + Send + Sync>;
 /// Sets the capsule window's size in points.
 type Resize = Arc<dyn Fn((f32, f32)) + Send + Sync>;
@@ -467,10 +465,10 @@ impl Capsule {
                 ..
             } => {
                 let reached = self.live.entries.last().map_or(0, |entry| entry.end_ms);
-                agent_prompt(&hex_command(), id, title, Some(reached))
+                agent_prompt(&appa_command(), id, title, Some(reached))
             }
             State::Ready { manifest, .. } => agent_prompt(
-                &hex_command(),
+                &appa_command(),
                 &manifest.id,
                 &meeting::display_title(manifest),
                 None,
@@ -530,12 +528,12 @@ fn float_on_xwayland(capsule: &OverlayHandle<Capsule>) {
 
 /// The two capsules: the timed panel (offer, call ended, ready) and the
 /// recording capsule in the configured corner.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 static MEETING_CAPSULES: std::sync::OnceLock<(OverlayHandle<Capsule>, OverlayHandle<Capsule>)> =
     std::sync::OnceLock::new();
 
 /// Follows `capture.show_overlays_in_recordings` on the meeting capsule overlays.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub(crate) fn show_in_recordings(shown: bool) {
     if let Some((panel, pill)) = MEETING_CAPSULES.get() {
         panel.set_exclude_from_capture(!shown);
@@ -653,7 +651,6 @@ impl Pill {
         let pill = self.clone();
         std::thread::spawn(move || {
             let mut reader = meeting::TranscriptReader::default();
-            let mut radar_session = meeting::radar::RadarSession::new();
             while pill.records(&id) {
                 std::thread::sleep(Duration::from_secs(1));
                 if pill.reconcile().as_ref() != Some(&id) {
@@ -666,33 +663,14 @@ impl Pill {
                         continue;
                     }
                 };
-                let radar_update = radar_session.observe(&id, &entries, changed);
-                if !changed && radar_update.is_none() {
+                if !changed {
                     continue;
                 }
                 let id = id.clone();
-                pill.handle.update(move |capsule, tx| {
+                pill.handle.update(move |capsule, _| {
                     if matches!(&capsule.state, State::Recording { recording: Recording { id: shown, .. }, .. } if *shown == id)
                     {
-                        if changed {
-                            capsule.live.entries = entries;
-                        }
-                        match radar_update {
-                            Some(meeting::radar::RadarUpdate::Triggered(alert)) => {
-                                capsule.radar.show(alert);
-                                capsule.stir(tx);
-                            }
-                            Some(meeting::radar::RadarUpdate::PreviewUpdated {
-                                term,
-                                speaker,
-                                context,
-                            }) => {
-                                if capsule.radar.update_preview(&term, speaker, context) {
-                                    capsule.stir(tx);
-                                }
-                            }
-                            None => {}
-                        }
+                        capsule.live.entries = entries;
                         // The call's first words make the open panel's foot taller.
                         #[cfg(target_os = "windows")]
                         capsule.fit_recording_window();
@@ -730,11 +708,11 @@ impl MeetingCapsules {
                 // recording of the screen leaves them out, as far as the OS can.
                 .options(rune::OverlayOptions {
                     exclude_from_capture: {
-                        #[cfg(hex_capture)]
+                        #[cfg(appa_capture)]
                         {
                             !crate::capture_host::own_windows_recorded()
                         }
-                        #[cfg(not(hex_capture))]
+                        #[cfg(not(appa_capture))]
                         {
                             true
                         }
@@ -742,7 +720,7 @@ impl MeetingCapsules {
                     ..Default::default()
                 })
                 // Hidden meeting capsules hold no GPU surface, swapchain, or HWND
-                // at rest (same as every other Hex overlay).
+                // at rest (same as every other Appa overlay).
                 .release_gpu_when_hidden();
             let spec = if recording {
                 spec.compositor(waveform::Ink::default())
@@ -757,7 +735,6 @@ impl MeetingCapsules {
                     stage: Default::default(),
                     surface: Default::default(),
                     live: Live::default(),
-                    radar: Default::default(),
                     waveform: None,
                     deadlines: Default::default(),
                     commands: commands.clone(),
@@ -807,14 +784,14 @@ impl MeetingCapsules {
         };
         let panel = overlay(
             app,
-            "Hex meeting",
+            "Appa meeting",
             (MEETING_PANEL_WIDTH, MEETING_PANEL_HEIGHT),
             false,
         );
         let pill = Pill {
             handle: overlay(
                 app,
-                "Hex meeting recording",
+                "Appa meeting recording",
                 recording_window_size(None, None),
                 true,
             ),
@@ -838,7 +815,7 @@ impl MeetingCapsules {
         panel.update(move |capsule, _| {
             capsule.keep_recording = Some(Arc::new(move || kept.keep_recording()));
         });
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         let _ = MEETING_CAPSULES.set((panel.clone(), pill.handle.clone()));
         Self {
             panel,
@@ -1115,7 +1092,6 @@ fn poll(capsule: &mut Capsule, now: f64, tx: &mut Tx) -> bool {
     let mut changed = staged;
     changed |= capsule.poll_deadlines(Instant::now(), tx);
     changed |= waveform::poll(capsule, now, tx);
-    changed |= radar::poll(capsule, tx);
     // Windows: once the surface has landed, a window kept large for a
     // closing panel can shrink to the pill it now draws. The waveform may
     // still be moving, so this reads the surface alone.
@@ -1300,7 +1276,7 @@ fn reminder(
         return (
             p.accent(),
             meeting.display_title(),
-            tr_fill("{} · Hex records automatically", &when),
+            tr_fill("{} · Appa records automatically", &when),
             actions,
         );
     }
@@ -1512,7 +1488,6 @@ mod tests {
             stage: Default::default(),
             surface: presence::Surface::shown(),
             live: Live::default(),
-            radar: Default::default(),
             waveform: None,
             deadlines: Default::default(),
             commands,
@@ -1830,7 +1805,7 @@ mod tests {
     #[test]
     fn an_always_record_reminder_says_so_and_never_offers_record() {
         let (mut rt, commands, _) = runtime(reminder(true, true), false, true, REMINDER);
-        assert!(texts(&rt).contains(&"Starts in 1 min · Hex records automatically".to_string()));
+        assert!(texts(&rt).contains(&"Starts in 1 min · Appa records automatically".to_string()));
         assert!(rt.find("record").is_none());
         assert!(rt.find("join-record").is_none());
         tap(&mut rt, "join");
@@ -2283,7 +2258,7 @@ mod tests {
                 "system": {"file": "system.wav", "samples": 0, "dropped_packets": 0},
                 "microphone": {"file": "microphone.wav", "samples": 0, "dropped_packets": 0},
                 "error": null,
-                "export_path": "/Users/alex/Documents/Hex Meetings/Design sync.md"
+                "export_path": "/Users/alex/Documents/Appa Meetings/Design sync.md"
             }))
             .unwrap(),
         ))
@@ -2400,7 +2375,7 @@ mod tests {
         ready.pointer_move(x, y);
         ready.frame(0.0);
         assert!(ready.state.hovered());
-        if let Some(dir) = std::env::var_os("HEX_SUMMARY_SNAPS") {
+        if let Some(dir) = std::env::var_os("APPA_SUMMARY_SNAPS") {
             let dir = std::path::PathBuf::from(dir);
             std::fs::create_dir_all(&dir).unwrap();
             let gpu = rune::render::Gpu::try_new(rune::render::Gpu::instance(), None).unwrap();
@@ -2535,48 +2510,48 @@ mod tests {
     #[test]
     fn the_agent_prompt_names_real_commands() {
         assert_eq!(
-            agent_prompt("hex", "2026-11-10-1430", "Q4 launch sync", Some(258_000)),
-            "Use my Hex meeting \"Q4 launch sync\" as context. It is still recording.\n\n\
-             Read the transcript so far:\n  hex meetings show 2026-11-10-1430 --md\n\n\
+            agent_prompt("appa", "2026-11-10-1430", "Q4 launch sync", Some(258_000)),
+            "Use my Appa meeting \"Q4 launch sync\" as context. It is still recording.\n\n\
+             Read the transcript so far:\n  appa meetings show 2026-11-10-1430 --md\n\n\
              Catch up on what was said since this prompt (the first turn may repeat):\n  \
-             hex meetings show 2026-11-10-1430 --from 04:18 --md\n\n\
+             appa meetings show 2026-11-10-1430 --from 04:18 --md\n\n\
              Find a topic, then read around the time it came up:\n  \
-             hex meetings search --meeting 2026-11-10-1430 \"<words>\"\n  \
-             hex meetings show 2026-11-10-1430 --from <mm:ss> --to <mm:ss> --md\n"
+             appa meetings search --meeting 2026-11-10-1430 \"<words>\"\n  \
+             appa meetings show 2026-11-10-1430 --from <mm:ss> --to <mm:ss> --md\n"
         );
-        let finished = agent_prompt("hex", "m", "Design sync", None);
-        assert!(finished.starts_with("Use my Hex meeting \"Design sync\" as context.\n\n"));
-        assert!(finished.contains("  hex meetings show m --md\n"));
-        assert!(finished.contains("  hex meetings search --meeting m \"<words>\"\n"));
+        let finished = agent_prompt("appa", "m", "Design sync", None);
+        assert!(finished.starts_with("Use my Appa meeting \"Design sync\" as context.\n\n"));
+        assert!(finished.contains("  appa meetings show m --md\n"));
+        assert!(finished.contains("  appa meetings search --meeting m \"<words>\"\n"));
         assert!(!finished.contains("--from 0"));
     }
 
     #[test]
-    fn hex_commands_quote_paths_with_spaces() {
+    fn appa_commands_quote_paths_with_spaces() {
         assert_eq!(
-            shell_word("/Applications/Hex.app/Contents/MacOS/hex"),
-            "/Applications/Hex.app/Contents/MacOS/hex"
+            shell_word("/Applications/Appa.app/Contents/MacOS/appa"),
+            "/Applications/Appa.app/Contents/MacOS/appa"
         );
         assert_eq!(
-            shell_word("/Users/alex/Hex Builds/hex"),
-            "'/Users/alex/Hex Builds/hex'"
+            shell_word("/Users/alex/Appa Builds/appa"),
+            "'/Users/alex/Appa Builds/appa'"
         );
         assert_eq!(shell_word("it's"), r"'it'\''s'");
         assert_eq!(
-            command_for_path("/Users/alex/Hex Builds/hex", false),
-            "'/Users/alex/Hex Builds/hex'"
+            command_for_path("/Users/alex/Appa Builds/appa", false),
+            "'/Users/alex/Appa Builds/appa'"
         );
         assert_eq!(
-            command_for_path(r"C:\Users\alex\AppData\Roaming\hex\hex.exe", true),
-            r"C:\Users\alex\AppData\Roaming\hex\hex.exe"
+            command_for_path(r"C:\Users\alex\AppData\Roaming\appa\appa.exe", true),
+            r"C:\Users\alex\AppData\Roaming\appa\appa.exe"
         );
         assert_eq!(
-            command_for_path(r"C:\Program Files\Hex\hex.exe", true),
-            r"& 'C:\Program Files\Hex\hex.exe'"
+            command_for_path(r"C:\Program Files\Appa\appa.exe", true),
+            r"& 'C:\Program Files\Appa\appa.exe'"
         );
         assert_eq!(
-            command_for_path(r"C:\Users\O'Brien\Hex\hex.exe", true),
-            r"& 'C:\Users\O''Brien\Hex\hex.exe'"
+            command_for_path(r"C:\Users\O'Brien\Appa\appa.exe", true),
+            r"& 'C:\Users\O''Brien\Appa\appa.exe'"
         );
     }
 
@@ -2616,7 +2591,7 @@ mod tests {
 
         // Without the lab, Keep recording sends nothing.
         let (mut rt, commands, _) = runtime(call_ended(), false, true, CALL_ENDED);
-        assert!(texts(&rt).contains(&"Hex is still recording.".to_string()));
+        assert!(texts(&rt).contains(&"Appa is still recording.".to_string()));
         let kept = Arc::new(AtomicU64::new(0));
         let counted = kept.clone();
         rt.state.keep_recording = Some(Arc::new(move || {
@@ -2834,11 +2809,11 @@ mod tests {
     include!("meeting_capsules/pill_tests.rs");
 
     /// No `--snap` scene draws an overlay, so this renders the capsules to
-    /// PNGs in `HEX_CAPSULE_SNAPS` for review; without it, or a GPU, it skips.
+    /// PNGs in `APPA_CAPSULE_SNAPS` for review; without it, or a GPU, it skips.
     #[test]
     fn capsule_snapshots() {
         use rune::render::Gpu;
-        let Some(folder) = std::env::var_os("HEX_CAPSULE_SNAPS") else {
+        let Some(folder) = std::env::var_os("APPA_CAPSULE_SNAPS") else {
             return;
         };
         let Ok(gpu) = Gpu::try_new(Gpu::instance(), None) else {
@@ -2999,12 +2974,12 @@ mod tests {
     }
 
     /// Review stills of the recording pill, its discard question, and the
-    /// ready panel, into `HEX_CAPSULE_SNAPS` as `capsule-*`; a no-op without
+    /// ready panel, into `APPA_CAPSULE_SNAPS` as `capsule-*`; a no-op without
     /// that variable or a GPU.
     #[test]
     fn capsule_stills() {
         use rune::render::Gpu;
-        let Some(folder) = std::env::var_os("HEX_CAPSULE_SNAPS") else {
+        let Some(folder) = std::env::var_os("APPA_CAPSULE_SNAPS") else {
             return;
         };
         let Ok(gpu) = Gpu::try_new(Gpu::instance(), None) else {
@@ -3181,7 +3156,7 @@ mod tests {
     }
 
     /// The call-ended, ready, and automatic-recording capsules against
-    /// `tests/golden/meeting-capsule-*.png`; `HEX_UPDATE_GOLDENS=1` rewrites
+    /// `tests/golden/meeting-capsule-*.png`; `APPA_UPDATE_GOLDENS=1` rewrites
     /// them. Without a GPU adapter it skips. Like every golden it is checked
     /// on Linux only: glyph coverage on Metal differs past the tolerance.
     #[test]

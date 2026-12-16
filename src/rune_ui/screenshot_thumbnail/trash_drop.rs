@@ -41,7 +41,7 @@ pub(super) fn attach(window_number: Option<u32>) {
     }
     attach_content_view(
         window_number,
-        "HexCardTrash_",
+        "AppaCardTrash_",
         |b| {
             // SAFETY: selectors and signatures match AppKit's `NSDraggingDestination`.
             unsafe {

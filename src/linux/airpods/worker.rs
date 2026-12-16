@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, Sender, SyncSender};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use crate::audio::hex_microphone::CaptureFeed;
+use crate::audio::appa_microphone::CaptureFeed;
 use crate::audio::{CaptureInstant, StreamError};
 
 use super::aap::{AapHandshake, AapProgress};

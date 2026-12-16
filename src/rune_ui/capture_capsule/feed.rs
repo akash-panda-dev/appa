@@ -1,6 +1,6 @@
 //! The capsule's side of the capture: it follows the newest capture in
 //! `capture_host`'s published snapshot from its start to its outcome, and
-//! hands presses back to the listener as `hex capture` commands.
+//! hands presses back to the listener as `appa capture` commands.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -8,12 +8,11 @@ use std::time::Duration;
 use scrawl_capture::capture::Stage;
 
 use super::CaptureCapsule;
-use super::flow::{Action, Delivered, Dest, Failure, Grant, Input, Mode, Route, Undone};
+use super::flow::{Action, Failure, Grant, Input, Mode};
 use super::ink::InkOverlay;
 use super::picker::PickerOverlay;
 use crate::capture_host::{
-    AskedBy, CaptureCommand, CaptureNeed, CaptureRoute, CaptureSnapshot, CaptureTarget, NeedState,
-    RouteAnswer, RouteDelivery, RouteDest,
+    AskedBy, CaptureCommand, CaptureNeed, CaptureSnapshot, CaptureTarget, NeedState,
 };
 
 /// The capture the capsule shows, the stage it last showed, and whether its
@@ -26,14 +25,11 @@ pub(crate) struct Follow {
     /// to save it, not to start it.
     began: bool,
     /// The settled capture the previous snapshot held: `None` before the
-    /// first snapshot, so an outcome from before Hex started moves nothing.
+    /// first snapshot, so an outcome from before Appa started moves nothing.
     last_seen: Option<Option<PathBuf>>,
     /// The captures the previous snapshot held recording or finishing: a
     /// failure among them is a background capture's, never a start's.
     under_way: Vec<PathBuf>,
-    /// The shown capture's route as last seen, and whether its answer
-    /// reached the capsule.
-    route: Option<CaptureRoute>,
     phone: bool,
     /// The shown capture is a Screenshots recording: once it stops, the
     /// screenshot card takes it and the capsule folds.
@@ -48,7 +44,7 @@ impl Follow {
     /// shortcut started it on the pointer's display; its first click,
     /// scroll, or stroke folds them. A start that failed before any
     /// snapshot showed it recording still shows its failure. A capture it
-    /// never showed otherwise (one that settled before Hex started, or one a
+    /// never showed otherwise (one that settled before Appa started, or one a
     /// chip discarded) moves nothing.
     pub(crate) fn next(&mut self, snapshot: &CaptureSnapshot) -> Vec<Input> {
         let mut inputs = Vec::new();
@@ -95,7 +91,6 @@ impl Follow {
                 .is_none_or(|(bundle, _)| *bundle != recording.bundle);
             if fresh {
                 self.shown = Some((recording.bundle.clone(), Stage::Recording));
-                self.route = None;
                 self.worked = recording.worked;
                 self.began = recording.screen;
                 let prev_clip = self.clip;
@@ -140,7 +135,6 @@ impl Follow {
             inputs.push(Input::Copied);
         }
         inputs.extend(stage);
-        inputs.extend(self.routed(snapshot));
         inputs
     }
 
@@ -153,67 +147,6 @@ impl Follow {
         } else {
             AskedBy::Capture
         }
-    }
-
-    /// What the router's news for the shown capture tells the capsule. The
-    /// capsule follows the answer and its refinements, the send going,
-    /// a send OpenCode didn't take (and its later retry), how an Undo
-    /// ended, and a failed send.
-    fn routed(&mut self, snapshot: &CaptureSnapshot) -> Vec<Input> {
-        let Some((bundle, _)) = &self.shown else {
-            return Vec::new();
-        };
-        let Some(route) = snapshot
-            .last
-            .as_ref()
-            .filter(|last| last.bundle == *bundle)
-            .and_then(|last| last.route.clone())
-        else {
-            return Vec::new();
-        };
-        let before = self.route.replace(route.clone());
-        if before.as_ref() == Some(&route) {
-            return Vec::new();
-        }
-        let mut inputs = Vec::new();
-        let answered = |route: Option<&CaptureRoute>| {
-            route.is_some_and(|route| route.answer != RouteAnswer::Looking)
-        };
-        if before.as_ref().and_then(|b| b.rule_match.as_ref()) != route.rule_match.as_ref() {
-            inputs.push(Input::RuleMatch(route.rule_match.clone()));
-        }
-        if answered(Some(&route)) && !answered(before.as_ref()) {
-            inputs.extend(capsule_route(&route.answer).map(Input::Routed));
-        } else if before
-            .as_ref()
-            .is_some_and(|before| before.answer != route.answer)
-        {
-            inputs.extend(capsule_route(&route.answer).map(Input::Refined));
-        }
-        let was = before.and_then(|before| before.delivery);
-        if route.delivery == was {
-            return inputs;
-        }
-        match route.delivery {
-            Some(RouteDelivery::Queued { to, why }) => {
-                inputs.push(Input::Delivered(Delivered::Queued { to, why }));
-            }
-            Some(RouteDelivery::Sent { to })
-                if matches!(was, Some(RouteDelivery::Queued { .. })) =>
-            {
-                inputs.push(Input::Delivered(Delivered::Sent { to }));
-            }
-            Some(RouteDelivery::Sending { .. }) => inputs.push(Input::Sending),
-            // A send the capsule knows of, or one from `hex capture send`.
-            Some(RouteDelivery::Sent { .. }) => inputs.push(Input::Settled),
-            Some(RouteDelivery::TakenBack) => inputs.push(Input::Undone(Undone::TakenBack)),
-            Some(RouteDelivery::TooLate { .. }) => inputs.push(Input::Undone(Undone::TooLate)),
-            Some(RouteDelivery::Failed { to, why }) => {
-                inputs.push(Input::Failed(Failure::Send(to), Some(why)));
-            }
-            _ => {}
-        }
-        inputs
     }
 
     fn stage(&mut self, snapshot: &CaptureSnapshot) -> Option<Input> {
@@ -242,16 +175,15 @@ impl Follow {
                 .take_if(|(_, stage)| *stage == Stage::Recording)?;
             return Some(Input::Gone);
         };
-        // A writer's last progress tick is not its publication: the settled
-        // bundle also tells us whether a routing answer is still pending.
+        // A writer's last progress tick is not its publication: only the
+        // settled bundle is written.
         let written = if stage == Stage::Done {
-            let last = snapshot
+            snapshot
                 .last
                 .as_ref()
                 .filter(|last| last.bundle == *bundle && last.stage == Stage::Done)?;
             Some(Input::Written {
                 bundle: bundle.clone(),
-                routing: last.route.is_some(),
             })
         } else {
             None
@@ -300,68 +232,6 @@ fn heard_nothing(snapshot: &CaptureSnapshot, shown: Option<&(PathBuf, Stage)>) -
     })
 }
 
-/// The router's answer as the capsule shows it. A rule's own session leads
-/// its suggestions, as in Scrawl's list; the capsule shows sessions by
-/// title and sends to them by id.
-fn capsule_route(answer: &RouteAnswer) -> Option<Route> {
-    let dests = |dests: &[RouteDest]| -> Vec<Dest> {
-        dests
-            .iter()
-            .map(|dest| {
-                let folder = dest
-                    .directory
-                    .as_deref()
-                    .and_then(|directory| directory.file_name())
-                    .map(|name| name.to_string_lossy().into_owned());
-                let directory = dest
-                    .directory
-                    .as_deref()
-                    .map(|dir| dir.display().to_string());
-                Dest::new(dest.name.clone(), dest.why.clone())
-                    .session(dest.session.clone())
-                    .folder(folder)
-                    .directory(directory)
-            })
-            .collect()
-    };
-    Some(match answer {
-        RouteAnswer::Looking => return None,
-        RouteAnswer::ResolvingRule { name } => Route::ResolvingRule { name: name.clone() },
-        RouteAnswer::Rule {
-            to,
-            suggested,
-            recent,
-            site,
-            by,
-        } => Route::Rule {
-            to: dests(std::slice::from_ref(to)).remove(0),
-            suggested: dests(std::slice::from_ref(to))
-                .into_iter()
-                .chain(dests(suggested))
-                .collect(),
-            recent: dests(recent),
-            site: site.clone(),
-            by: *by,
-        },
-        RouteAnswer::Guess {
-            suggested,
-            recent,
-            site,
-        } => Route::Guess {
-            suggested: dests(suggested),
-            recent: dests(recent),
-            site: site.clone(),
-        },
-        RouteAnswer::Nothing { recent } => Route::Nothing {
-            recent: dests(recent),
-        },
-        RouteAnswer::NoAnswer { recent } => Route::NoAnswer {
-            recent: dests(recent),
-        },
-        RouteAnswer::Unreachable { why } => Route::Unreachable { why: why.clone() },
-    })
-}
-
 #[cfg_attr(target_os = "linux", allow(dead_code))]
 /// The capsule, its picker, and the ink, installed together.
 pub(crate) struct CaptureOverlays {
@@ -375,28 +245,13 @@ pub(crate) struct CaptureOverlays {
 impl CaptureOverlays {
     /// Adds the three overlays, hidden, and starts following captures. They
     /// make their GPU surfaces only to show, and on macOS and Windows their
-    /// windows too, so a Hex that never annotates holds none: idle
+    /// windows too, so an Appa that never annotates holds none: idle
     /// screen-sized panels emptied macOS 27's Mission Control Space
     /// thumbnails (#1315).
     pub(crate) fn install(app: &mut rune::App<crate::rune_ui::Ui>) -> Self {
         let picker = PickerOverlay::install(app, act);
         let aim = picker.clone();
-        #[cfg(not(target_os = "macos"))]
-        let window = app.handle();
-        let capsule = CaptureCapsule::install(app, move |action| match aim.resolve(action) {
-            Action::OpenRules => {
-                #[cfg(target_os = "macos")]
-                crate::macos_rune::open_routing_rules();
-                #[cfg(not(target_os = "macos"))]
-                {
-                    window.open();
-                    window.update(|ui, tx| {
-                        crate::rune_ui::show(ui, crate::rune_ui::Destination::RoutingRules, tx);
-                    });
-                }
-            }
-            other => act(other),
-        });
+        let capsule = CaptureCapsule::install(app, move |action| act(aim.resolve(action)));
         capsule.attach(picker.clone());
         let ink = InkOverlay::install(app);
         let lit = capsule.clone();
@@ -559,11 +414,11 @@ fn first_frame(images: &rune::ImageCache, bundle: &std::path::Path) -> Option<ru
 }
 
 /// Carries out a press or key on the capsule: Finish and Cancel end the
-/// capture as `hex capture stop|cancel` would, a chip discards the
+/// capture as `appa capture stop|cancel` would, a chip discards the
 /// recording, the picker starts what it picked, and Record (or the
 /// shortcut) without a pick records the display under the pointer. Runs on the
 /// main thread, so it only queues the commands.
-/// Starts a live Hex Annotate capture on an explicit target (e.g. from the
+/// Starts a live Appa Annotate capture on an explicit target (e.g. from the
 /// screenshot editor's Annotate button).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn start_target(target: CaptureTarget) {
@@ -610,20 +465,6 @@ pub(crate) fn act(action: Action) {
         }
         // Screen is what the shortcut records; Window and Area discard.
         Action::Switch(Mode::Screen | Mode::Window | Mode::Area) => return,
-        Action::Send { to, always } => vec![command(CaptureCommand::Send {
-            to,
-            always: always.is_some(),
-        })],
-        Action::SaveRule { kind, key, target } => {
-            vec![command(CaptureCommand::SaveRule(kind, key, target))]
-        }
-        Action::OpenRules => {
-            #[cfg(target_os = "macos")]
-            crate::macos_rune::open_routing_rules();
-            return;
-        }
-        Action::Undo { .. } => vec![command(CaptureCommand::Undo)],
-        Action::Hold(on) => vec![command(CaptureCommand::Hold(on))],
         Action::Pen => {
             crate::capture_host::toggle_pen();
             return;
@@ -647,7 +488,7 @@ pub(crate) fn act(action: Action) {
     }
 }
 
-/// Whether this Hex can't record the screen now, read afresh.
+/// Whether this Appa can't record the screen now, read afresh.
 fn screen_off() -> bool {
     crate::capture_host::permission_state(CaptureNeed::ScreenRecording, true).is_some()
 }
@@ -658,7 +499,7 @@ fn show_helper(capsule: &CaptureCapsule, need: CaptureNeed, asked_by: AskedBy) {
     watch_grant(capsule.clone(), need);
 }
 
-/// The pointer. Wayland tells Hex nothing of it: the portal picks the
+/// The pointer. Wayland tells Appa nothing of it: the portal picks the
 /// screen.
 #[cfg(target_os = "linux")]
 fn pointer() -> [f64; 2] {
@@ -753,16 +594,14 @@ mod tests {
                 missing_transcript: None,
                 error: None,
                 copy_error: None,
-                route: None,
             }),
             phone: None,
         }
     }
 
-    fn written(name: &str, routing: bool) -> Input {
+    fn written(name: &str) -> Input {
         Input::Written {
             bundle: bundle(name),
-            routing,
         }
     }
 
@@ -775,10 +614,7 @@ mod tests {
         );
         let mut failed = settled("a", Stage::Done);
         failed.last.as_mut().unwrap().copy_error = Some("clipboard busy".into());
-        assert_eq!(
-            follow.next(&failed),
-            [Input::CopyFailed, written("a", false)]
-        );
+        assert_eq!(follow.next(&failed), [Input::CopyFailed, written("a")]);
         // Once the retry clears copy_error on the same bundle, Follow emits Copied.
         assert_eq!(follow.next(&settled("a", Stage::Done)), [Input::Copied]);
         assert_eq!(follow.next(&settled("a", Stage::Done)), []);
@@ -814,10 +650,7 @@ mod tests {
             follow.next(&finishing("a", Stage::Transcribing, false)),
             [Input::Stage(Stage::Transcribing)]
         );
-        assert_eq!(
-            follow.next(&settled("a", Stage::Done)),
-            [written("a", false)]
-        );
+        assert_eq!(follow.next(&settled("a", Stage::Done)), [written("a")]);
         assert_eq!(follow.next(&settled("a", Stage::Done)), []);
     }
 
@@ -893,13 +726,13 @@ mod tests {
         follow.next(&recording("a"));
         assert_eq!(
             follow.next(&silent(None)),
-            [Input::NothingHeard, written("a", false)]
+            [Input::NothingHeard, written("a")]
         );
         let mut follow = Follow::default();
         follow.next(&recording("a"));
         assert_eq!(
             follow.next(&silent(Some("Transcriber unavailable."))),
-            [written("a", false)],
+            [written("a")],
             "no transcript at all isn't silence"
         );
     }
@@ -910,16 +743,10 @@ mod tests {
         uncopied.last.as_mut().unwrap().copy_error = Some("pasteboard refused".into());
         let mut follow = Follow::default();
         follow.next(&recording("a"));
-        assert_eq!(
-            follow.next(&uncopied),
-            [Input::CopyFailed, written("a", false)]
-        );
+        assert_eq!(follow.next(&uncopied), [Input::CopyFailed, written("a")]);
         let mut follow = Follow::default();
         follow.next(&recording("a"));
-        assert_eq!(
-            follow.next(&settled("a", Stage::Done)),
-            [written("a", false)]
-        );
+        assert_eq!(follow.next(&settled("a", Stage::Done)), [written("a")]);
     }
 
     #[test]
@@ -1041,10 +868,7 @@ mod tests {
         let mut c_failed = finishing("b", Stage::Writing, false);
         c_failed.last = settled("c", Stage::Failed).last;
         assert_eq!(follow.next(&c_failed), []);
-        assert_eq!(
-            follow.next(&settled("b", Stage::Done)),
-            [written("b", false)]
-        );
+        assert_eq!(follow.next(&settled("b", Stage::Done)), [written("b")]);
     }
 
     /// A start that fails before any snapshot shows it is the newest thing
@@ -1059,135 +883,6 @@ mod tests {
         assert_eq!(
             follow.next(&b_failed),
             [Input::Failed(Failure::Start, None)]
-        );
-    }
-
-    fn dest(name: &str, why: &str) -> RouteDest {
-        RouteDest {
-            session: format!("ses_{name}"),
-            name: name.into(),
-            why: why.into(),
-            directory: None,
-        }
-    }
-
-    fn routed(name: &str, answer: RouteAnswer, delivery: Option<RouteDelivery>) -> CaptureSnapshot {
-        let mut snapshot = settled(name, Stage::Done);
-        snapshot.last.as_mut().unwrap().route = Some(CaptureRoute {
-            answer,
-            delivery,
-            offer: None,
-            rule_match: None,
-        });
-        snapshot
-    }
-
-    /// The written bundle comes to the capsule before its route, so the
-    /// follow loop can push both at once and decode the first frame after:
-    /// the capsule animates in while the frame's 200–400 ms decode runs.
-    #[test]
-    fn a_written_capture_announces_its_bundle_before_its_route() {
-        let mut follow = Follow::default();
-        follow.next(&recording("a"));
-        let inputs = follow.next(&routed(
-            "a",
-            RouteAnswer::Guess {
-                suggested: vec![dest("HEX", "same page")],
-                recent: Vec::new(),
-                site: None,
-            },
-            None,
-        ));
-        assert!(
-            matches!(inputs.first(), Some(Input::Written { .. })),
-            "{inputs:?}"
-        );
-        assert!(
-            matches!(inputs.get(1), Some(Input::Routed(_))),
-            "{inputs:?}"
-        );
-    }
-
-    #[test]
-    fn a_rule_shows_once_and_only_news_the_capsule_cant_know_moves_it() {
-        let mut follow = Follow::default();
-        follow.next(&recording("a"));
-        assert_eq!(
-            follow.next(&routed("a", RouteAnswer::Looking, None)),
-            [written("a", true)]
-        );
-        let rule = || RouteAnswer::Rule {
-            to: dest("SEER", "rule"),
-            suggested: vec![dest("HEX", "last sent")],
-            recent: vec![dest("HOME", "yesterday")],
-            site: Some("seer.example.com".into()),
-            by: crate::capture_host::AutoSendBy::Rule,
-        };
-        // The router sends a rule's answer at once.
-        let sending = || Some(RouteDelivery::Sending { to: "SEER".into() });
-        assert_eq!(
-            follow.next(&routed("a", rule(), sending())),
-            [
-                Input::Routed(Route::Rule {
-                    to: Dest::new("SEER", "rule").session("ses_SEER"),
-                    suggested: vec![
-                        Dest::new("SEER", "rule").session("ses_SEER"),
-                        Dest::new("HEX", "last sent").session("ses_HEX"),
-                    ],
-                    recent: vec![Dest::new("HOME", "yesterday").session("ses_HOME")],
-                    site: Some("seer.example.com".into()),
-                    by: crate::capture_host::AutoSendBy::Rule,
-                }),
-                Input::Sending
-            ]
-        );
-        assert_eq!(follow.next(&routed("a", rule(), sending())), []);
-        // Sent settles it (Send to… no longer brings it back) and
-        // sounds Sent.
-        let sent = Some(RouteDelivery::Sent { to: "SEER".into() });
-        assert_eq!(follow.next(&routed("a", rule(), sent)), [Input::Settled]);
-        assert_eq!(
-            follow.next(&routed("a", rule(), Some(RouteDelivery::TakenBack))),
-            [Input::Undone(Undone::TakenBack)]
-        );
-    }
-
-    #[test]
-    fn a_queued_send_says_so_and_says_sent_when_it_goes() {
-        let mut follow = Follow::default();
-        follow.next(&recording("a"));
-        let guess = || RouteAnswer::Guess {
-            suggested: vec![dest("HEX", "same page")],
-            recent: Vec::new(),
-            site: None,
-        };
-        follow.next(&routed("a", guess(), None));
-        let queued = Some(RouteDelivery::Queued {
-            to: "HEX".into(),
-            why: "OpenCode can't see files".into(),
-        });
-        assert_eq!(
-            follow.next(&routed("a", guess(), queued)),
-            [Input::Delivered(Delivered::Queued {
-                to: "HEX".into(),
-                why: "OpenCode can't see files".into(),
-            })]
-        );
-        let sent = Some(RouteDelivery::Sent { to: "HEX".into() });
-        assert_eq!(
-            follow.next(&routed("a", guess(), sent)),
-            [Input::Delivered(Delivered::Sent { to: "HEX".into() })]
-        );
-        let failed = Some(RouteDelivery::Failed {
-            to: "HEX".into(),
-            why: "gone".into(),
-        });
-        assert_eq!(
-            follow.next(&routed("a", guess(), failed)),
-            [Input::Failed(
-                Failure::Send("HEX".into()),
-                Some("gone".into())
-            )]
         );
     }
 

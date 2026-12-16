@@ -308,7 +308,7 @@ impl super::PickerOverlay {
                 return;
             };
             s.open_session(id, mode, screen_label, bar, tx);
-            tracing::info!(target: "hex::screenshots",
+            tracing::info!(target: "appa::screenshots",
                 open_ms = opened.elapsed().as_secs_f64() * 1000.0,
                 fast_path, placed = s.aim.is_some(), "screenshot picker staged");
         });

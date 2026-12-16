@@ -1,4 +1,4 @@
-//! Meetings Hex left unfinished, and the launch recovery that finishes them.
+//! Meetings Appa left unfinished, and the launch recovery that finishes them.
 //!
 //! A quit or crash can kill the recorder before it finalises its WAVs: their
 //! `data` chunk still says 0 bytes and the manifest still says Recording. The
@@ -11,13 +11,11 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::SyncSender;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use color_eyre::eyre::{Result, WrapErr, eyre};
 
-use super::watcher::{ControllerEvent, start_notes};
 use super::{
     ActiveMeeting, FINAL_PENDING_FILE, MeetingManifest, MeetingStatus, TrackManifest,
     final_transcript_exists, has_recorded_audio, meeting_is_active, now_ms, read_manifest,
@@ -37,7 +35,7 @@ const MAX_RECOVERY_ATTEMPTS: u32 = 2;
 /// before loading its own model, as a recording without one does.
 const ENGINE_GRACE: Duration = Duration::from_secs(30);
 
-/// Finishes, once per launch, the transcripts of meetings Hex quit while
+/// Finishes, once per launch, the transcripts of meetings Appa quit while
 /// recording or that a crash left unfinished. It waits for the dictation
 /// engine so the work borrows its model rather than loading a second copy.
 pub(crate) struct PendingFinals {
@@ -61,19 +59,14 @@ impl PendingFinals {
         }
     }
 
-    pub(crate) fn poll(
-        &mut self,
-        enabled: bool,
-        recording: bool,
-        events: &SyncSender<ControllerEvent>,
-    ) {
+    pub(crate) fn poll(&mut self, enabled: bool, recording: bool) {
         // Before the recovery pass, and whatever the Meetings opt-in, remove
         // folders a crashed or quitting import left without a manifest.
         if !self.swept {
             self.swept = true;
             super::sweep::remove_orphaned_imports();
         }
-        // A pass that stopped for a recording is offered again once Hex is
+        // A pass that stopped for a recording is offered again once Appa is
         // idle, so a backlog never competes with live audio.
         if self.stopped.swap(false, Ordering::AcqRel) {
             self.checked = false;
@@ -91,7 +84,6 @@ impl PendingFinals {
         if ids.is_empty() {
             return;
         }
-        let events = events.clone();
         let stopped = self.stopped.clone();
         self.worker = thread::Builder::new()
             .name("meeting-pending-finals".into())
@@ -114,9 +106,6 @@ impl PendingFinals {
                                 continue;
                             }
                             tracing::info!(meeting = id, "finished a meeting left unfinished");
-                            if super::notes_wanted() {
-                                start_notes(manifest.id, &events);
-                            }
                         }
                         Ok(Some(manifest)) => {
                             tracing::info!(
@@ -191,8 +180,8 @@ pub(super) fn stranded_among(meetings: &[MeetingManifest]) -> Vec<String> {
 
 /// Whether the launch pass could finish this meeting now. Retention only
 /// waits for unfinished meetings while it can: with Meetings off or no
-/// installed model they expire like any other. A reader process (`hex mcp`,
-/// `hex meetings`) never applied settings, so it mirrors the app's choice
+/// installed model they expire like any other. A reader process (`appa mcp`,
+/// `appa meetings`) never applied settings, so it mirrors the app's choice
 /// from `settings.json` instead of its in-memory flags.
 pub(super) fn can_recover() -> bool {
     if crate::app_settings::meetings_enabled() {
@@ -209,7 +198,7 @@ pub(super) fn can_recover() -> bool {
 
 fn model_installed(selection: &crate::transcription::models::TranscriptionSelection) -> bool {
     crate::transcription::models::validate(selection)
-        .is_ok_and(|model| crate::transcription::models::is_installed(&model, &selection.language))
+        .is_ok_and(|model| crate::transcription::models::is_installed(&model))
 }
 
 pub(super) fn wants_recovery(directory: &Path, manifest: &MeetingManifest) -> bool {
@@ -257,7 +246,7 @@ pub(super) fn recover(id: &str) -> Result<Option<MeetingManifest>> {
     }
     let (_, selection) = crate::app_settings::transcription_selection();
     let model = crate::transcription::models::validate(&selection)?;
-    if !crate::transcription::models::is_installed(&model, &selection.language) {
+    if !crate::transcription::models::is_installed(&model) {
         return Err(eyre!("{} is not installed", model.name));
     }
     tracing::info!(
@@ -603,7 +592,8 @@ mod tests {
     use super::*;
 
     fn temporary(name: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!("hex-recovery-{name}-{}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("appa-recovery-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap();
         path

@@ -1,4 +1,4 @@
-//! `hex mcp`: a read-only MCP stdio server over recorded meetings. A thin
+//! `appa mcp`: a read-only MCP stdio server over recorded meetings. A thin
 //! adapter; queries and output live in `meeting::query`.
 
 use std::path::PathBuf;
@@ -21,9 +21,9 @@ use serde::Deserialize;
 use crate::desktop::events::now_ms;
 use crate::meeting::query::{Library, ListQuery, OffsetRange, SearchQuery, TranscriptQuery};
 
-const RESOURCE_SCHEME: &str = "hex-meeting://";
+const RESOURCE_SCHEME: &str = "appa-meeting://";
 
-const INSTRUCTIONS: &str = "Locally recorded Hex meetings (calls captured on this Mac). \
+const INSTRUCTIONS: &str = "Locally recorded Appa meetings (calls captured on this Mac). \
 Speakers are `You` (this Mac's microphone) and `Them` (everyone else, system audio); individual \
 remote speakers are not separated. Transcripts come from local speech recognition and contain \
 misheard words, so search is stemmed and fuzzy by default. Typical flow: list_meetings or \
@@ -265,7 +265,7 @@ continue.",
     }
 
     #[tool(
-        description = "The stored Apple Intelligence title and summary (at most two sentences) \
+        description = "The stored title and summary (at most two sentences) \
 for a meeting. Only a short overview: read the transcript with get_transcript or \
 search_transcripts for details, decisions, and action items. Never generates notes; when none \
 are stored it says so.",
@@ -307,7 +307,7 @@ impl ServerHandler for MeetingServer {
                 .build(),
         )
         .with_server_info(
-            Implementation::new("hex-meetings", crate::VERSION).with_title("Hex Meetings"),
+            Implementation::new("appa-meetings", crate::VERSION).with_title("Appa Meetings"),
         )
         .with_instructions(INSTRUCTIONS)
     }

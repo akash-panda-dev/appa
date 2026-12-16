@@ -1,5 +1,5 @@
-//! A capture's words, on the dictation engine's loaded model or Apple's:
-//! in-memory samples for a short capture, or `audio.wav` read in pieces for a
+//! A capture's words, on the dictation engine's loaded model: in-memory
+//! samples for a short capture, or `audio.wav` read in pieces for a
 //! streamed one.
 
 pub(super) mod rolling;
@@ -15,11 +15,9 @@ use std::time::Duration;
 use color_eyre::eyre::{Result, eyre};
 use scrawl_capture::audio::RecordedAudio;
 use scrawl_capture::model::TranscriptData;
-#[cfg(target_os = "macos")]
-use scrawl_capture::transcribe::AppleTranscriber;
 use scrawl_capture::transcribe::Transcriber;
 
-use super::{DICTATION_ENGINE, SAMPLE_RATE, TimedWord, corrected_words, word_lag};
+use super::{DICTATION_ENGINE, SAMPLE_RATE, TimedWord, corrected_words};
 use crate::transcription::engine::TranscriptionEngine;
 use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
 use crate::transcription::pieces::{PieceError, Pieces};
@@ -50,12 +48,13 @@ struct HeardPiece {
     model: Option<TranscriptionModelId>,
 }
 
-/// The transcriber `capture.transcriber` names when a capture is written.
-pub(super) struct ChosenTranscriber;
+/// Transcribes a capture with the dictation engine's model when the capture
+/// is written.
+pub(super) struct DictationTranscriber;
 
-impl ChosenTranscriber {
-    fn hex(&self) -> HexTranscriber {
-        HexTranscriber {
+impl DictationTranscriber {
+    fn appa(&self) -> AppaTranscriber {
+        AppaTranscriber {
             engine: DICTATION_ENGINE
                 .lock()
                 .unwrap_or_else(|error| error.into_inner())
@@ -64,18 +63,9 @@ impl ChosenTranscriber {
     }
 }
 
-impl Transcriber for ChosenTranscriber {
+impl Transcriber for DictationTranscriber {
     fn transcribe(&self, audio: &RecordedAudio) -> anyhow::Result<Option<TranscriptData>> {
-        match crate::app_settings::capture_settings().transcriber {
-            crate::app_settings::CaptureTranscriber::Parakeet => self.hex().transcribe(audio),
-            #[cfg(target_os = "macos")]
-            crate::app_settings::CaptureTranscriber::Apple => {
-                AppleTranscriber::default().transcribe(audio)
-            }
-            // Apple's SpeechAnalyzer is macOS's; elsewhere it is Hex's model.
-            #[cfg(not(target_os = "macos"))]
-            crate::app_settings::CaptureTranscriber::Apple => self.hex().transcribe(audio),
-        }
+        self.appa().transcribe(audio)
     }
 
     fn transcribe_wav(
@@ -83,29 +73,17 @@ impl Transcriber for ChosenTranscriber {
         wav_path: &Path,
         duration_ms: u64,
     ) -> anyhow::Result<Option<TranscriptData>> {
-        match crate::app_settings::capture_settings().transcriber {
-            crate::app_settings::CaptureTranscriber::Parakeet => {
-                self.hex().transcribe_wav(wav_path, duration_ms)
-            }
-            #[cfg(target_os = "macos")]
-            crate::app_settings::CaptureTranscriber::Apple => {
-                AppleTranscriber::default().transcribe_wav(wav_path, duration_ms)
-            }
-            #[cfg(not(target_os = "macos"))]
-            crate::app_settings::CaptureTranscriber::Apple => {
-                self.hex().transcribe_wav(wav_path, duration_ms)
-            }
-        }
+        self.appa().transcribe_wav(wav_path, duration_ms)
     }
 }
 
 /// Word-timed transcription on the dictation engine's loaded model. It holds
 /// the engine weakly, so a capture still writing never keeps it alive.
-struct HexTranscriber {
+struct AppaTranscriber {
     engine: Option<Weak<TranscriptionEngine>>,
 }
 
-impl Transcriber for HexTranscriber {
+impl Transcriber for AppaTranscriber {
     /// Word times are milliseconds from `audio.samples[0]`; the engine moves
     /// them onto the capture's clock and builds the segments.
     fn transcribe(&self, audio: &RecordedAudio) -> anyhow::Result<Option<TranscriptData>> {
@@ -187,10 +165,9 @@ fn transcript(
     // A model that gives no word times (GigaAM v3 asks for none) still said
     // the text: `transcribe_pieces` spreads each untimed piece over its own
     // audio, and a clip held in memory is spread over the whole of it, as
-    // `hex` does out of process. Both are estimates, never the model's times.
+    // `appa` does out of process. Both are estimates, never the model's times.
     let (words, estimated) = if !words.is_empty() {
-        let lag = (!spread).then(|| word_lag(model_id)).flatten();
-        (corrected_words(words, lag), spread)
+        (corrected_words(words), spread)
     } else if text.trim().is_empty() {
         (Vec::new(), false)
     } else {
@@ -198,7 +175,7 @@ fn transcript(
         (whole, true)
     };
     TranscriptData {
-        source: "hex".into(),
+        source: "appa".into(),
         model: Some(model_id.as_str().into()),
         text,
         words,
@@ -305,18 +282,8 @@ impl TranscribedPieces {
     }
 }
 
-/// Whether `error` is Apple Speech reporting that a non-silent audio window
-/// held no recognizable words (clicks, keyboard taps, or fan hum), rather than
-/// a backend or asset failure.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn is_apple_speech_no_speech(error: &color_eyre::Report) -> bool {
-    error
-        .chain()
-        .any(|cause| cause.to_string().contains("did not detect any speech"))
-}
-
 /// Converts native `Transcript` words (or per-segment spreads when only segment
-/// bounds were produced, as with Apple Speech) into `TimedWord`s.
+/// bounds were produced) into `TimedWord`s.
 fn words_from_transcript(
     transcript: crate::transcription::transcript::Transcript,
     model: Option<TranscriptionModelId>,
@@ -349,7 +316,7 @@ fn words_from_transcript(
 }
 
 /// Spreads each segment's words across that segment's own `[start_ms, end_ms]`
-/// bounds so segment-timed models (such as Apple Speech) keep phrase-level
+/// bounds so segment-timed models keep phrase-level
 /// placement instead of smearing words across an entire 30 s window.
 fn words_from_segments(segments: &[TranscriptSegment]) -> Vec<TimedWord> {
     let mut out = Vec::new();
@@ -377,20 +344,14 @@ fn transcribe_words(
     selection: &TranscriptionSelection,
     samples: Vec<f32>,
 ) -> Result<HeardPiece> {
-    match crate::parakeet::transcribe_with_words(engine, selection, samples) {
-        Ok(transcript) => Ok(words_from_transcript(transcript, Some(selection.model))),
-        Err(error) if is_apple_speech_no_speech(&error) => Ok(HeardPiece {
-            model: Some(selection.model),
-            ..HeardPiece::default()
-        }),
-        Err(error) => Err(error),
-    }
+    crate::parakeet::transcribe_with_words(engine, selection, samples)
+        .map(|transcript| words_from_transcript(transcript, Some(selection.model)))
 }
 
 #[cfg(not(target_os = "macos"))]
 fn wait_for_dictation_idle() -> Result<()> {
     if !crate::transcription::engine::wait_for_dictation_transcription(WORD_DICTATION_WAIT) {
-        return Err(eyre!("Hex is quitting"));
+        return Err(eyre!("Appa is quitting"));
     }
     Ok(())
 }
@@ -447,7 +408,7 @@ mod tests {
 
     fn wav(name: &str, samples: &[f32]) -> std::path::PathBuf {
         let path = std::env::temp_dir().join(format!(
-            "hex-capture-words-{name}-{}.wav",
+            "appa-capture-words-{name}-{}.wav",
             std::process::id()
         ));
         let mut writer = hound::WavWriter::create(
@@ -655,13 +616,7 @@ mod tests {
     }
 
     #[test]
-    fn apple_speech_no_speech_is_treated_as_empty_and_segments_preserve_bounds() {
-        let err = eyre!("Apple Speech did not detect any speech.");
-        assert!(is_apple_speech_no_speech(&err));
-        assert!(!is_apple_speech_no_speech(&eyre!(
-            "Speech Recognition access is required to use Apple Speech."
-        )));
-
+    fn segment_timed_transcripts_preserve_segment_bounds() {
         let piece = words_from_transcript(
             crate::transcription::transcript::Transcript {
                 text: "click here then save".into(),
@@ -679,7 +634,7 @@ mod tests {
                 ],
                 words: Vec::new(),
             },
-            Some(TranscriptionModelId::AppleSpeech),
+            Some(TranscriptionModelId::CohereTranscribe),
         );
         assert!(
             piece.estimated,

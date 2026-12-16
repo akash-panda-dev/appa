@@ -12,7 +12,6 @@ use crate::transcription::gpu_health;
 use crate::transcription::models::{
     TranscriptionModelId, TranscriptionSelection, download_with_progress, model_path, validate,
 };
-use crate::transcription::{pad_gguf_samples, requires_closing_mark, trailing_silence_samples};
 
 /// A word or segment's start and end (ms from the clip's start) and text.
 pub type TimedSpan = (i64, i64, String);
@@ -22,7 +21,7 @@ pub struct LocalTranscriber {
     selection: TranscriptionSelection,
     options: RunOptions,
     device_label: String,
-    /// Where it runs, for Settings and `hex status`.
+    /// Where it runs, for Settings and `appa status`.
     backend: crate::transcription::SpeechBackend,
     max_audio_samples: Option<usize>,
     /// The finest timestamps the model gives, for a capture's or a
@@ -70,7 +69,7 @@ pub(crate) fn set_device(device: TranscriptionDevice) {
 }
 
 /// Settings › Speech engine as this process applied it, or as saved when it
-/// never loaded settings (`hex model import`), so a gate that depends on it
+/// never loaded settings (`appa model import`), so a gate that depends on it
 /// reads the person's choice. A test starts from Auto.
 pub(crate) fn chosen_device() -> TranscriptionDevice {
     if DEVICE_SET.load(Ordering::Relaxed) || cfg!(test) {
@@ -491,7 +490,7 @@ impl LocalTranscriber {
     ) -> Result<Self> {
         check_canceled(canceled)?;
         let definition = validate(selection)?;
-        if !crate::transcription::models::is_installed(&definition, &selection.language) {
+        if !crate::transcription::models::is_installed(&definition) {
             return Err(eyre!(
                 "{} is not installed; run `cargo run -- model install`",
                 definition.name
@@ -640,19 +639,6 @@ impl LocalTranscriber {
         self.session.refresh_stream(&self.options);
     }
 
-    /// Silence a live stream of this model hears before it finalizes, the
-    /// same trailing silence its whole-clip runs get.
-    pub(crate) fn stream_trailing_silence(&self) -> usize {
-        trailing_silence_samples(Some(self.model_id()))
-    }
-
-    /// Whether a live stream of this model must end its text with closing
-    /// sentence punctuation before it is trusted, as Unified English's does
-    /// (issue 1933).
-    pub(crate) fn stream_requires_closing_mark(&self) -> bool {
-        requires_closing_mark(Some(self.model_id()))
-    }
-
     /// Whether this model streams with Parakeet's buffered chunk menus, whose
     /// first-word timestamp lags its audio.
     pub(crate) fn streams_buffered_parakeet(&mut self) -> bool {
@@ -707,9 +693,9 @@ impl LocalTranscriber {
     }
 
     /// Transcribes a complete 16 kHz clip, padded as a dictation's clip is:
-    /// the minimum duration, then Unified English's trailing silence.
+    /// to the minimum duration.
     pub(crate) fn transcribe_clip(&mut self, mut samples: Vec<f32>) -> Result<String> {
-        pad_gguf_samples(&mut samples, Some(self.model_id()));
+        crate::dictation::pad_for_parakeet(&mut samples);
         self.transcribe(&samples)
     }
 
@@ -720,7 +706,7 @@ impl LocalTranscriber {
         &mut self,
         mut samples: Vec<f32>,
     ) -> Result<crate::transcription::transcript::Transcript> {
-        pad_gguf_samples(&mut samples, Some(self.model_id()));
+        crate::dictation::pad_for_parakeet(&mut samples);
         let options = RunOptions {
             timestamps: self.finest_timestamps,
             ..self.options.clone()
@@ -748,7 +734,7 @@ impl LocalTranscriber {
         &self.device_label
     }
 
-    /// Where this model runs, for `hex status` and Settings.
+    /// Where this model runs, for `appa status` and Settings.
     pub(crate) fn backend(&self) -> &crate::transcription::SpeechBackend {
         &self.backend
     }
@@ -1063,7 +1049,7 @@ type Reloading = std::sync::mpsc::Receiver<std::result::Result<(), String>>;
 fn spawn_model_load(selection: TranscriptionSelection, cancel: Arc<AtomicBool>) -> Result<Loading> {
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::Builder::new()
-        .name("hex-model-swap".into())
+        .name("appa-model-swap".into())
         .spawn(move || {
             let _ = sender.send(
                 LocalTranscriber::load_cancellable(&selection, &cancel)
@@ -1576,7 +1562,7 @@ mod gpu_start_tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("hex-gpu-start-{name}-{unique}.pending"))
+        std::env::temp_dir().join(format!("appa-gpu-start-{name}-{unique}.pending"))
     }
 
     fn marker(text: &str) -> String {

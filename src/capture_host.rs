@@ -1,17 +1,17 @@
 //! Annotate (macOS, Linux, and Windows): Scrawl's capture engine, the
-//! `scrawl-capture` crate, hosted inside Hex (`docs/hex-annotation.md`). Everything here is shared; what differs
+//! `scrawl-capture` crate, hosted inside Appa (`docs/appa-annotation.md`). Everything here is shared; what differs
 //! by OS is the engine's own platform adapter (ScreenCaptureKit; the portal,
 //! PipeWire and VA-API; or Windows.Graphics.Capture), where the audio
 //! timeline comes from (`DictationAudio` on macOS, the Linux and Windows
 //! listeners' [`ListenerTimeline`]), "While dictating" ([`Environment`]),
 //! the transcriber, and the clipboard.
 //!
-//! The engine records the screen and writes the bundle; Hex owns the
+//! The engine records the screen and writes the bundle; Appa owns the
 //! microphone and the model. A capture copies audio from the dictation
 //! timeline through a bounded sink (no second stream) and hands it to
 //! `SealedCapture::finish` ([`AudioIn::External`]), and its words come from
 //! the dictation engine's loaded model as foreground work. The engine runs
-//! with [`SharedResources::none`]: no ingest server, delivery retries, or
+//! with [`SharedResources::none`]: no ingest server or
 //! global shortcuts. [`CaptureHost::start`] does nothing unless the
 //! experiment is on and the person turned captures on (`capture.enabled`).
 //!
@@ -23,7 +23,7 @@
 //!
 //! While a capture records it holds a recording-environment session with
 //! "While dictating" (`recording_audio_behavior`, read at each start),
-//! released when it stops, is cancelled, or Hex quits; dictation's own
+//! released when it stops, is cancelled, or Appa quits; dictation's own
 //! session composes with it.
 //!
 //! Views never reach into the host: every change to a capture (started,
@@ -50,7 +50,6 @@ use crate::control::{ControlReply, ScrawlCaptureAction, ScrawlCaptureReport, Scr
 #[cfg(target_os = "macos")]
 use crate::dictation::audio::DictationAudio;
 use crate::transcription::engine::TranscriptionEngine;
-use crate::transcription::models::{ModelRuntime, TranscriptionModelId};
 use color_eyre::eyre::{Result, WrapErr, eyre};
 use scrawl_capture::audio::RecordedAudio;
 use scrawl_capture::capture::{
@@ -68,7 +67,7 @@ mod collector;
 use collector::collect;
 pub(crate) mod drawing;
 mod handoff;
-// `hex annotate`'s folder commands; Windows has no control transport for
+// `appa annotate`'s folder commands; Windows has no control transport for
 // them yet.
 #[cfg_attr(target_os = "windows", allow(dead_code))]
 mod library;
@@ -82,7 +81,6 @@ pub(crate) use microphone::recording_level;
 pub(crate) mod paste_source;
 mod permissions;
 mod replay;
-pub(crate) mod routing;
 #[cfg(target_os = "macos")]
 mod screen_access;
 mod sink;
@@ -129,9 +127,7 @@ pub use own_windows::{
 #[cfg(test)]
 use own_windows::{on_pill, panel_origin};
 
-pub use library::{
-    explain as explain_capture, list as list_captures, send as send_capture, show as show_capture,
-};
+pub use library::{list as list_captures, show as show_capture};
 #[cfg(target_os = "macos")]
 pub use permissions::report_screenshots as report_screenshot_permission;
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
@@ -141,12 +137,6 @@ pub use permissions::{
 };
 pub use replay::available as replay_available;
 #[cfg(target_os = "macos")]
-pub use routing::send_image;
-pub use routing::{
-    AutoSendBy, CaptureRoute, RouteAnswer, RouteDelivery, RouteDest, RuleMatch, SEND_HOLD,
-    jev_available, recent_sessions,
-};
-#[cfg(target_os = "macos")]
 pub use screen_access::*;
 #[cfg(target_os = "macos")]
 pub use sink::CaptureSink;
@@ -154,7 +144,7 @@ pub use sink::CaptureSink;
 pub use sink::ListenerTimeline;
 pub use sink::{CaptureAudio, CaptureSinkClosed};
 use timeline::Timeline;
-use words::ChosenTranscriber;
+use words::DictationTranscriber;
 
 /// "While dictating" for a capture on Linux: a session on the shared audio
 /// suppressor, composing with dictation and restoring when the last session
@@ -224,7 +214,7 @@ const SCREEN_CHECK: Duration = Duration::from_millis(100);
 const START_RETRY: Duration = Duration::from_secs(60);
 
 // ---------------------------------------------------------------------------
-// The engine, as Hex runs it.
+// The engine, as Appa runs it.
 
 /// What [`CaptureHost`] needs from an engine: Scrawl's in the app, and in
 /// tests one that records no screen.
@@ -294,7 +284,7 @@ pub enum CaptureTarget {
     /// centre.
     Area { rect: [f64; 4] },
     /// The first cabled iPhone ([`CaptureSnapshot::phone`]), mirrored in a
-    /// window while it records. The narration is Hex's microphone timeline,
+    /// window while it records. The narration is Appa's microphone timeline,
     /// as for the screen; the mirror opens no microphone.
     Phone,
 }
@@ -340,22 +330,12 @@ pub enum CaptureCommand {
     Discard,
     /// Drops the recording capture and starts `target` atomically.
     Switch(CaptureTarget),
-    /// Sends `snapshot().last` to `to` (taking back any prior send); `always` saves a rule.
-    Send { to: String, always: bool },
-    /// Saves a routing rule chosen from the post-send `Always…` configurator.
-    SaveRule(scrawl_capture::RuleKind, String, String),
-    /// Takes back the newest capture's send: one OpenCode took is
-    /// withdrawn unless the session already acted on it.
-    Undo,
-    /// The pointer is on the capsule (`true`) or left it: a rule's send
-    /// still waiting out its Undo window pauses while it is there.
-    Hold(bool),
     /// Copies the capsule's written capture to the clipboard again after a
     /// failed initial copy.
     Copy(PathBuf),
     /// Pastes the capsule's written capture, never a later completion.
     Paste(PathBuf),
-    /// Opens the newest written capture's contact sheet: Hex has no review
+    /// Opens the newest written capture's contact sheet: Appa has no review
     /// window, and opening the bundle could launch Scrawl.app, which takes
     /// captures over.
     Inspect,
@@ -363,10 +343,6 @@ pub enum CaptureCommand {
 
 /// A started capture.
 trait Recording: Send {
-    /// Preparation belongs to this recording, never to a later foreground app.
-    fn route_context(&self) -> Option<scrawl_capture::capture::RouteContext> {
-        None
-    }
     /// Stops recording and removes the bundle.
     fn cancel(self: Box<Self>);
     /// Stops recording the screen, its windows, and input now, keeping what
@@ -393,11 +369,6 @@ trait Sealed: Send {
     /// bundle. `None` (a recording with no microphone) keeps no audio and
     /// transcribes nothing.
     fn finish(self: Box<Self>, audio: Option<RecordedAudio>) -> anyhow::Result<Written>;
-    /// The apps in front when it stopped, for routing; `None` when it isn't
-    /// routed.
-    fn route_context(&self) -> Option<scrawl_capture::capture::RouteContext> {
-        None
-    }
 }
 
 /// What a written capture reports.
@@ -405,7 +376,7 @@ struct Written {
     words: usize,
     /// Spans of its audio that went missing.
     gaps: usize,
-    /// Where its audio stops, when Hex had to stop keeping it.
+    /// Where its audio stops, when Appa had to stop keeping it.
     audio_stopped_at_ms: Option<u64>,
     /// Why it has no transcript, if it has none.
     missing_transcript: Option<String>,
@@ -420,9 +391,6 @@ impl CaptureEngine for scrawl_capture::capture::Engine {
 }
 
 impl Recording for scrawl_capture::capture::Capture {
-    fn route_context(&self) -> Option<scrawl_capture::capture::RouteContext> {
-        Some(scrawl_capture::capture::Capture::route_context(self))
-    }
     fn cancel(self: Box<Self>) {
         scrawl_capture::capture::Capture::cancel(*self);
     }
@@ -465,20 +433,16 @@ impl Sealed for scrawl_capture::capture::SealedCapture {
             missing_transcript: finished.missing_transcript,
         })
     }
-
-    fn route_context(&self) -> Option<scrawl_capture::capture::RouteContext> {
-        Some(scrawl_capture::capture::SealedCapture::route_context(self).clone())
-    }
 }
 
 /// Scrawl's engine with nothing machine-wide: no ingest server (port
-/// 47777), delivery retries, or global shortcuts. Hex never calls
+/// 47777), delivery retries, or global shortcuts. Appa never calls
 /// `install_shared_resources`.
 fn scrawl_engine(
     events: SyncSender<Event>,
     transcriber: Arc<dyn Transcriber>,
 ) -> scrawl_capture::capture::Engine {
-    scrawl_capture::capture::Engine::new(Arc::new(HexHost { events }), Arc::new(HexConfig))
+    scrawl_capture::capture::Engine::new(Arc::new(AppaHost { events }), Arc::new(AppaConfig))
         .with_resources(SharedResources::none())
         .with_transcriber(transcriber)
 }
@@ -502,7 +466,7 @@ fn movie_for(clip: bool, screenshots: &crate::app_settings::ScreenshotSettings) 
 }
 
 /// What the capture asks for: `target`, on the clock the dictation timeline
-/// shares, with Hex's audio and Hex's folder, its movie made as `movie` says.
+/// shares, with Appa's audio and Appa's folder, its movie made as `movie` says.
 fn start_request(
     t0: CaptureInstant,
     bundle: PathBuf,
@@ -580,11 +544,11 @@ fn portal_token() -> scrawl_capture::capture::PortalToken {
 /// them) and logs through tracing. Never blocks: a full channel drops the
 /// event. `Engine::new` also makes it the crate's process-wide log sink, so
 /// the engine's own log lines arrive here once, never in Scrawl's log file.
-struct HexHost {
+struct AppaHost {
     events: SyncSender<Event>,
 }
 
-impl Host for HexHost {
+impl Host for AppaHost {
     fn emit(&self, event: Event) {
         if let Err(TrySendError::Full(event)) = self.events.try_send(event) {
             tracing::warn!(?event, "capture event queue is full; dropping an event");
@@ -596,7 +560,7 @@ impl Host for HexHost {
     }
 
     fn metric(&self, name: &str, ms: f64) {
-        tracing::debug!(target: "hex::capture", name, ms, "capture metric");
+        tracing::debug!(target: "appa::capture", name, ms, "capture metric");
     }
 
     fn own_windows(&self) -> OwnWindows {
@@ -608,20 +572,20 @@ impl Host for HexHost {
     }
 }
 
-/// The engine's settings, from Hex rather than `~/.config/scrawl`. The
-/// captures folder, retention, and transcriber are Hex's `capture.*`
+/// The engine's settings, from Appa rather than `~/.config/scrawl`. The
+/// captures folder, retention, and transcriber are Appa's `capture.*`
 /// settings, applied by [`CaptureHost`]; the rest are Scrawl's defaults,
 /// chosen here: auto-crop on (it applies to display captures), and the
 /// `agentContext` summary format off.
-struct HexConfig;
+struct AppaConfig;
 
-impl ConfigSource for HexConfig {
+impl ConfigSource for AppaConfig {
     fn engine_config(&self) -> anyhow::Result<EngineConfig> {
-        Ok(hex_engine_config())
+        Ok(appa_engine_config())
     }
 }
 
-fn hex_engine_config() -> EngineConfig {
+fn appa_engine_config() -> EngineConfig {
     let mut config = EngineConfig::default();
     config.captures_dir = Some(
         crate::app_settings::capture_settings()
@@ -630,6 +594,9 @@ fn hex_engine_config() -> EngineConfig {
             .into_owned(),
     );
     config.autocrop = Some(serde_json::Value::Bool(true));
+    // Captures always transcribe on Appa's own model, so Scrawl never checks
+    // for or installs Apple's closed speech recognizer.
+    config.transcriber = Some("appa".into());
     config
         .experiments
         .insert(scrawl_capture::handoff::AGENT_CONTEXT.into(), false);
@@ -666,7 +633,7 @@ fn shared_engine(
     thread::Builder::new()
         .name("capture-events".into())
         .spawn(move || log_events(received))?;
-    let made = Arc::new(scrawl_engine(events, Arc::new(ChosenTranscriber)));
+    let made = Arc::new(scrawl_engine(events, Arc::new(DictationTranscriber)));
     *engine = Some(made.clone());
     Ok(made)
 }
@@ -678,70 +645,16 @@ pub struct TimedWord {
     pub text: String,
 }
 
-/// How late a model's word times run, in ms: the median against Apple's
-/// SpeechAnalyzer on 36 real captures (fitted on half, checked on the
-/// other half; no drift, and the 30 s chunk seams cost nothing). Starts run
-/// later after a pause.
-#[derive(Debug, PartialEq)]
-struct WordLag {
-    start: i64,
-    /// For a word whose gap since the previous word's end is at least
-    /// `pause`, and for the first word.
-    start_after_pause: i64,
-    pause: i64,
-    end: i64,
-}
-
-/// Each measured model with the pinned file it was measured on. A model or
-/// file without an entry keeps its raw times: changing the pin drops the
-/// correction until it is measured again (a test fails to say so).
-const WORD_LAGS: &[(TranscriptionModelId, &str, WordLag)] = &[(
-    TranscriptionModelId::ParakeetUnifiedEnglish,
-    // parakeet-unified-en-0.6b-Q8_0.gguf, measured 2026-10-25.
-    "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795",
-    WordLag {
-        start: 280,
-        start_after_pause: 520,
-        pause: 250,
-        end: 195,
-    },
-)];
-
-fn word_lag(model: TranscriptionModelId) -> Option<&'static WordLag> {
-    let ModelRuntime::Gguf(artifact) = &crate::transcription::models::definition(model).runtime
-    else {
-        return None;
-    };
-    WORD_LAGS
-        .iter()
-        .find(|(id, sha256, _)| *id == model && *sha256 == artifact.sha256)
-        .map(|(_, _, lag)| lag)
-}
-
-/// The model's words in ms from the clip's start, moved earlier by `lag`.
-/// Pauses are judged on the raw times. Times stay at 0 or later, each word
-/// ends no earlier than it starts, and starts and ends never go backwards.
-/// Neighbours may overlap a little, as Apple's times do: starts move further
-/// than ends.
-fn corrected_words(words: Vec<TimedWord>, lag: Option<&WordLag>) -> Vec<WordTiming> {
-    let mut previous_end: Option<i64> = None;
+/// The model's words in ms from the clip's start. Times stay at 0 or
+/// later, each word ends no earlier than it starts, and starts and ends
+/// never go backwards.
+fn corrected_words(words: Vec<TimedWord>) -> Vec<WordTiming> {
     let (mut floor_t0, mut floor_t1) = (0, 0);
     words
         .into_iter()
         .map(|word| {
-            let (mut t0, mut t1) = (word.start_ms, word.end_ms);
-            if let Some(lag) = lag {
-                let paused = previous_end.is_none_or(|end| t0 - end >= lag.pause);
-                previous_end = Some(t1);
-                t0 -= if paused {
-                    lag.start_after_pause
-                } else {
-                    lag.start
-                };
-                t1 -= lag.end;
-            }
-            let t0 = t0.max(floor_t0);
-            let t1 = t1.max(t0).max(floor_t1);
+            let t0 = word.start_ms.max(floor_t0);
+            let t1 = word.end_ms.max(t0).max(floor_t1);
             (floor_t0, floor_t1) = (t0, t1);
             WordTiming {
                 t0: t0 as u64,
@@ -921,12 +834,9 @@ struct FinishJob {
     bundle: PathBuf,
     capture: Box<dyn Sealed>,
     audio: Option<RecordedAudio>,
-    /// What the router saw when it stopped, handed over once the job was
-    /// queued; the sender is dropped without one when captures aren't sent.
-    look: Receiver<routing::Look>,
 }
 
-/// The `hex capture` controller, owned by the listener beside its
+/// The `appa capture` controller, owned by the listener beside its
 /// `DictationAudio`. The recording capture gets a `capture-audio` thread
 /// that starts the engine (off the listener's thread) and collects its
 /// audio, and stops recording the screen the moment the capture is sealed;
@@ -943,8 +853,6 @@ pub struct CaptureHost {
     retention: Option<(SyncSender<()>, JoinHandle<()>)>,
     outcomes: SharedOutcomes,
     finisher: Option<(SyncSender<FinishJob>, JoinHandle<()>)>,
-    /// The `capture-route` thread.
-    routes: Option<routing::Routes>,
     /// Collectors of ended captures, until they exit.
     ended: Vec<JoinHandle<()>>,
     /// A `capture-phone` thread is looking for an iPhone.
@@ -971,7 +879,7 @@ impl CaptureHost {
         }
         #[cfg(target_os = "macos")]
         let _ = screen_access();
-        tracing::info!("Annotate is on: `hex annotate` is available");
+        tracing::info!("Annotate is on: `appa annotate` is available");
         let host = shared_engine(engine.as_ref()).and_then(|engine| {
             let outcomes = Arc::new(Mutex::new(Outcomes::owned_by_host(&outcomes::FEED)));
             let mut host = Self::with_outcomes(engine, None, outcomes)?;
@@ -1040,14 +948,12 @@ impl CaptureHost {
         *LIVE_OUTCOMES
             .lock()
             .unwrap_or_else(|error| error.into_inner()) = Arc::downgrade(&outcomes);
-        let routes = routing::Routes::start(outcomes.clone())?;
         let (jobs, queued) = mpsc::sync_channel(MAX_FINISHING);
         let finisher = {
             let outcomes = outcomes.clone();
-            let routes = routes.jobs();
             thread::Builder::new()
                 .name("capture-finish".into())
-                .spawn(move || finish_captures(queued, &outcomes, &routes))?
+                .spawn(move || finish_captures(queued, &outcomes))?
         };
         Ok(Self {
             engine,
@@ -1057,7 +963,6 @@ impl CaptureHost {
             retention: None,
             outcomes,
             finisher: Some((jobs, finisher)),
-            routes: Some(routes),
             ended: Vec::new(),
             looking: Arc::default(),
             environment: None,
@@ -1098,7 +1003,7 @@ impl CaptureHost {
         at: CaptureInstant,
         audio: &impl AudioTimeline,
     ) -> ShortcutActivity {
-        if picking() || suggesting() {
+        if picking() || pastes_on_shortcut() {
             return ShortcutActivity::Capsule;
         }
         match self.recording_since(audio) {
@@ -1185,7 +1090,7 @@ impl CaptureHost {
         reply
     }
 
-    /// `hex annotate draw` (Linux, for desktops without the shortcuts
+    /// `appa annotate draw` (Linux, for desktops without the shortcuts
     /// portal): while a capture records it turns the pen on or off;
     /// otherwise it starts one and arms the pen to turn on once its engine
     /// attaches.
@@ -1331,14 +1236,6 @@ impl CaptureHost {
             }
             CaptureCommand::Discard => self.end(now, audio, End::Discard),
             CaptureCommand::Switch(target) => self.switch(now, audio, target),
-            CaptureCommand::Send { to, always } => {
-                Ok(self.route(routing::Job::Send { to, always }))
-            }
-            CaptureCommand::SaveRule(kind, key, target) => {
-                Ok(self.route(routing::Job::SaveRule { kind, key, target }))
-            }
-            CaptureCommand::Undo => Ok(self.route(routing::Job::Undo)),
-            CaptureCommand::Hold(on) => Ok(self.route(routing::Job::Hold(on))),
             CaptureCommand::Copy(bundle) => self.hand_off(HandOff::Copy, Some(bundle)),
             CaptureCommand::Paste(bundle) => self.hand_off(HandOff::Paste, Some(bundle)),
             CaptureCommand::Inspect => self.hand_off(HandOff::Inspect, None),
@@ -1346,7 +1243,7 @@ impl CaptureHost {
         result.unwrap_or_else(|error| ControlReply::error("failed", format!("{error:#}")))
     }
 
-    /// Cancels a recording capture, as when Hex quits, and waits a bounded
+    /// Cancels a recording capture, as when Appa quits, and waits a bounded
     /// time for its cleanup and for captures still writing. Quitting stops
     /// their transcription, so they keep their audio without words.
     pub fn shutdown(&mut self, audio: &impl AudioTimeline) {
@@ -1400,9 +1297,6 @@ impl CaptureHost {
         if let Some((jobs, finisher)) = self.finisher.take() {
             drop(jobs);
             join_by(finisher, deadline, "capture-finish");
-        }
-        if let Some(routes) = self.routes.take() {
-            routes.stop(deadline);
         }
         if let Some((nudge, retention)) = self.retention.take() {
             // Dropping the nudge disconnects the thread at once. Give it a
@@ -1520,7 +1414,7 @@ impl CaptureHost {
     /// Why no capture can start now, besides one already recording.
     fn refuse_start(&self) -> Option<ControlReply> {
         if self.finisher.is_none() {
-            return Some(ControlReply::error("busy", "Hex is stopping"));
+            return Some(ControlReply::error("busy", "Appa is stopping"));
         }
         let writing = lock(&self.outcomes).finishing_count();
         (writing >= MAX_FINISHING).then(|| {
@@ -1573,14 +1467,14 @@ impl CaptureHost {
             permissions::report_capture(need, clip);
             return Ok(ControlReply::error(
                 "permission",
-                format!("{} is off for Hex", need.name()),
+                format!("{} is off for Appa", need.name()),
             ));
         }
         let Some((jobs, _)) = &self.finisher else {
             if clip && !cfg!(test) {
                 crate::feedback::play(crate::feedback::Tone::Error);
             }
-            return Ok(ControlReply::error("busy", "Hex is stopping"));
+            return Ok(ControlReply::error("busy", "Appa is stopping"));
         };
         self.ended.retain(|collector| !collector.is_finished());
         let captures_dir = self
@@ -1747,15 +1641,6 @@ impl CaptureHost {
         Ok(self.report(started, None))
     }
 
-    /// Hands the capsule's route command to the `capture-route` thread,
-    /// which acts on the newest capture.
-    fn route(&self, job: routing::Job) -> ControlReply {
-        if !self.routes.as_ref().is_some_and(|routes| routes.send(job)) {
-            return ControlReply::error("busy", "the capture router is not taking requests");
-        }
-        self.report(true, None)
-    }
-
     fn report(&self, changed: bool, ended: Option<PathBuf>) -> ControlReply {
         let outcomes = lock(&self.outcomes);
         let live_bundle = self.live_recording();
@@ -1780,7 +1665,7 @@ impl CaptureHost {
 }
 
 /// While captures are on, notes every couple of seconds whether Scrawl's own
-/// app runs: it then owns the capture shortcut, and Hex doesn't match it.
+/// app runs: it then owns the capture shortcut, and Appa doesn't match it.
 fn watch_scrawl() {
     const EVERY: Duration = Duration::from_secs(2);
     static LAST: Mutex<Option<Instant>> = Mutex::new(None);
@@ -1813,7 +1698,7 @@ pub fn scrawl_running() -> bool {
     false
 }
 
-/// Asks Scrawl's own app to quit, as "Use Hex for annotations" does.
+/// Asks Scrawl's own app to quit, as "Use Appa for annotations" does.
 #[cfg(target_os = "macos")]
 pub fn quit_scrawl() {
     use objc2_app_kit::NSRunningApplication;
@@ -1830,7 +1715,7 @@ pub fn quit_scrawl() {
 }
 
 // ---------------------------------------------------------------------------
-// Input from Hex's event tap.
+// Input from Appa's event tap.
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 /// What the session tap reports while a capture records.
@@ -2066,7 +1951,7 @@ impl LiveInput {
     /// The `capture-input` thread: the engine's pure input rules turn each
     /// tap event into the event Scrawl's own taps would have sent, on the
     /// capture's clock; the engine then applies its ink and own-window
-    /// rules (Hex's windows are this process's).
+    /// rules (Appa's windows are this process's).
     fn forward(&self, received: Receiver<(CaptureInstant, Tapped)>) {
         let mut pill = CapsulePill::default();
         let mut picker = drawing::Picker::default();
@@ -2100,7 +1985,7 @@ impl LiveInput {
                     ),
                     modifiers: modifiers(flags),
                 },
-                // Wayland reports no keys to Hex outside its own windows.
+                // Wayland reports no keys to Appa outside its own windows.
                 #[cfg(not(target_os = "macos"))]
                 Tapped::Key { .. } => continue,
             };
@@ -2157,10 +2042,10 @@ pub enum ShortcutActivity {
 pub enum CaptureControl {
     Scrawl(ScrawlCaptureAction),
     Command(CaptureCommand),
-    /// Drawing on or off, or a recording that draws (`hex annotate draw`).
+    /// Drawing on or off, or a recording that draws (`appa annotate draw`).
     #[cfg(target_os = "linux")]
     Draw,
-    /// A `hex annotate start|stop|cancel|status` that waits for the host's
+    /// A `appa annotate start|stop|cancel|status` that waits for the host's
     /// answer on the sender.
     #[cfg(not(target_os = "macos"))]
     Reply(ScrawlCaptureAction, SyncSender<ControlReply>),
@@ -2170,7 +2055,7 @@ pub enum CaptureControl {
 #[cfg(target_os = "macos")]
 pub fn send_to_listener(control: CaptureControl) -> Result<()> {
     use crate::recognition::RecognitionControl;
-    let runtime = crate::macos_rune::runtime().ok_or_else(|| eyre!("Hex is starting"))?;
+    let runtime = crate::macos_rune::runtime().ok_or_else(|| eyre!("Appa is starting"))?;
     let (reply, _) = mpsc::sync_channel(1);
     runtime
         .recognition(match control {
@@ -2194,9 +2079,9 @@ pub fn send_to_listener(control: CaptureControl) -> Result<()> {
         .lock()
         .unwrap_or_else(|error| error.into_inner())
         .as_ref()
-        .ok_or_else(|| eyre!("Hex is not listening"))?
+        .ok_or_else(|| eyre!("Appa is not listening"))?
         .try_send(control)
-        .map_err(|_| eyre!("Hex is busy; try again"))
+        .map_err(|_| eyre!("Appa is busy; try again"))
 }
 
 /// Makes the calling listener the one capsule commands reach.
@@ -2390,7 +2275,7 @@ impl CaptureShortcut {
         self.armed.is_some()
     }
 
-    /// Whether Hex's tap keeps Escape from the app for captures: only for
+    /// Whether Appa's tap keeps Escape from the app for captures: only for
     /// this press before it records, and for the capsule's picker. (An open
     /// list takes Escape at the session tap.) A recording capture never
     /// takes it, and a send's Undo is a click.
@@ -2416,18 +2301,11 @@ impl CaptureShortcut {
     }
 }
 
-pub use capsule_keys::{
-    CapsuleKey, CapsuleKeyGrab, CapsuleKeys, EditKey, TextStep, capsule_key, picking, suggesting,
-    take_keys,
-};
-// Only the macOS/Windows key taps read these.
-#[cfg_attr(target_os = "linux", allow(unused_imports))]
-pub use capsule_keys::{list_open, popover_open};
-// The Windows hook is the only reader of `takes_text`.
-#[cfg_attr(not(target_os = "windows"), allow(unused_imports))]
-pub use capsule_keys::takes_text;
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
-pub use capsule_keys::{ListTap, list_key, wants_escape};
+pub use capsule_keys::wants_escape;
+pub use capsule_keys::{
+    CapsuleKey, CapsuleKeyGrab, CapsuleKeys, capsule_key, pastes_on_shortcut, picking, take_keys,
+};
 
 // The key grab and its state live in `capsule_keys`.
 
@@ -2474,22 +2352,15 @@ fn log_events(events: Receiver<Event>) {
 }
 
 /// The `capture-finish` thread: writes stopped captures in order, one at a
-/// time, copies each to the clipboard, settles each outcome, and hands
-/// written ones to the `capture-route` thread.
-fn finish_captures(
-    jobs: Receiver<FinishJob>,
-    outcomes: &Mutex<Outcomes>,
-    routes: &SyncSender<routing::Job>,
-) {
+/// time, copies each to the clipboard, and settles each outcome.
+fn finish_captures(jobs: Receiver<FinishJob>, outcomes: &Mutex<Outcomes>) {
     for FinishJob {
         bundle,
         capture,
         audio,
-        look,
     } in jobs
     {
         let finished = capture.finish(audio);
-        let look = look.recv().ok();
         restrict_bundle(&bundle);
         let clip = lock(outcomes).is_clip(&bundle);
         match finished {
@@ -2500,7 +2371,6 @@ fn finish_captures(
                     CaptureEnd::Written {
                         audio: written,
                         copy_error: None,
-                        route: None,
                     },
                 );
                 if let Some(written) = CLIP_WRITTEN.get() {
@@ -2516,7 +2386,6 @@ fn finish_captures(
                     "capture finished"
                 );
                 let copy_error = copy_bundle(&bundle).err().map(|error| format!("{error:#}"));
-                let route = look.as_ref().map(|_| CaptureRoute::looking());
                 #[cfg(target_os = "macos")]
                 if let Err(error) = paste_source::mark_ready(&bundle, crate::history::now_ms()) {
                     tracing::warn!(%error, "capture written without Paste Last provenance");
@@ -2526,18 +2395,8 @@ fn finish_captures(
                     CaptureEnd::Written {
                         audio: written,
                         copy_error,
-                        route,
                     },
                 );
-                if let Some(look) = look {
-                    let job = routing::Job::Written {
-                        bundle: bundle.clone(),
-                        look,
-                    };
-                    if !routing::send(routes, job) {
-                        lock(outcomes).routed(&bundle, routing::unrouted());
-                    }
-                }
             }
             Err(error) => {
                 let error = format!("{error:#}");
@@ -2559,7 +2418,7 @@ pub fn on_clip_written(written: fn(PathBuf)) {
     let _ = CLIP_WRITTEN.set(written);
 }
 
-/// `hex dev capture-replay`: runs a capture through [`CaptureHost`] on a
+/// `appa dev capture-replay`: runs a capture through [`CaptureHost`] on a
 /// fresh transcription engine with the selected model, feeding `wavs` in
 /// place of the dictation timeline, and returns the finished bundle. Scrawl's
 /// engine records the screen meanwhile, which needs Screen Recording.
@@ -2769,7 +2628,7 @@ mod tests {
     /// The capsule is one 640×424 panel above everything, but only its pill
     /// takes clicks: a click elsewhere on the panel, or under the
     /// full-screen ink overlay, is a click on the app beneath, while one on
-    /// the pill is Hex's and never reaches the engine.
+    /// the pill is Appa's and never reaches the engine.
     #[test]
     fn only_the_capsules_pill_and_not_its_panel_takes_clicks() {
         use scrawl_capture::windows::RawWindow;
@@ -2804,7 +2663,7 @@ mod tests {
             ..
         } = own_windows_of(&roles);
         assert_eq!(excluded, [capsule, ink, dim]);
-        let engine_says_hex = |x, y| {
+        let engine_says_appa = |x, y| {
             scrawl_capture::capture::on_own_window(
                 &windows,
                 (x, y),
@@ -2817,7 +2676,7 @@ mod tests {
         let pill = [160.0, 14.0, 320.0, 44.0];
         let origin = panel_origin(&windows, capsule).unwrap();
         assert_eq!(origin, [544.0, 0.0]);
-        let hex_takes = |x, y| on_pill(origin, pill, 1.0, x, y) || engine_says_hex(x, y);
+        let appa_takes = |x, y| on_pill(origin, pill, 1.0, x, y) || engine_says_appa(x, y);
         // At 150% DPI on Windows, origin and pointer are physical pixels while pill is logical points.
         assert!(on_pill(
             [100.0, 200.0],
@@ -2834,11 +2693,11 @@ mod tests {
             280.0
         ));
 
-        assert!(hex_takes(864.0, 36.0), "the pill");
-        assert!(!hex_takes(600.0, 300.0), "the panel's empty part");
-        assert!(!hex_takes(864.0, 100.0), "just under the pill");
+        assert!(appa_takes(864.0, 36.0), "the pill");
+        assert!(!appa_takes(600.0, 300.0), "the panel's empty part");
+        assert!(!appa_takes(864.0, 100.0), "just under the pill");
         assert!(
-            !hex_takes(1500.0, 900.0),
+            !appa_takes(1500.0, 900.0),
             "under the ink overlay and a recording's dim only"
         );
         assert_eq!(panel_origin(&windows, 99), None, "a panel not on screen");
@@ -2879,7 +2738,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("hex-capture-{name}-{unique}"))
+        std::env::temp_dir().join(format!("appa-capture-{name}-{unique}"))
     }
 
     /// A temp `audio.wav` in its own folder, with the folder made.
@@ -3175,7 +3034,7 @@ mod tests {
     }
 
     /// Scrawl's engine minus the screen: it writes the bundle with Scrawl's
-    /// own writer from the audio Hex hands it and no frames.
+    /// own writer from the audio Appa hands it and no frames.
     struct FakeEngine {
         transcriber: Arc<dyn Transcriber>,
         starts: Mutex<Vec<Start>>,
@@ -3339,7 +3198,7 @@ mod tests {
     }
 
     #[test]
-    fn controls_are_idempotent_and_stop_writes_a_hex_annotation() {
+    fn controls_are_idempotent_and_stop_writes_a_appa_annotation() {
         let dir = temp_dir("control");
         let audio = FakeTimeline::default();
         let engine = FakeEngine::new(Arc::new(FakeTranscriber));
@@ -3398,7 +3257,7 @@ mod tests {
         assert!(last.gaps.is_some());
         assert_eq!(last.missing_transcript, None);
 
-        // Hex's audio, on Hex's clock, into Hex's folder; nothing else.
+        // Appa's audio, on Appa's clock, into Appa's folder; nothing else.
         let start = engine.starts.lock().unwrap()[0].clone();
         assert_eq!(start.audio, AudioIn::External);
         assert_eq!(start.movie, MovieQuality::Compact);
@@ -3627,15 +3486,19 @@ mod tests {
     }
 
     #[test]
-    fn the_engine_config_comes_from_hex() {
-        let config = HexConfig.engine_config().unwrap();
+    fn the_engine_config_comes_from_appa() {
+        let config = AppaConfig.engine_config().unwrap();
         assert_eq!(
             scrawl_capture::autocrop::Settings::from_engine_config(&config),
             Some(Default::default()),
             "display captures crop with Scrawl's defaults"
         );
         assert!(!config.experiment(scrawl_capture::handoff::AGENT_CONTEXT));
-        assert_eq!(config.transcriber, None);
+        assert_eq!(config.transcriber.as_deref(), Some("appa"));
+        assert_eq!(
+            scrawl_capture::transcribe::Engine::parse("appa"),
+            Some(scrawl_capture::transcribe::Engine::Appa)
+        );
     }
 
     #[test]
@@ -4079,7 +3942,7 @@ mod tests {
     }
 
     #[test]
-    fn an_iphone_capture_narrates_with_hex_audio_and_finishes_when_its_mirror_ends() {
+    fn an_iphone_capture_narrates_with_appa_audio_and_finishes_when_its_mirror_ends() {
         let dir = temp_dir("phone");
         let audio = FakeTimeline::default();
         let engine = Arc::new(FakeEngine {
@@ -4121,7 +3984,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     /// Kit: Escape may be meant for the app being recorded, so it never
-    /// ends a recording capture, and Hex's tap lets it through.
+    /// ends a recording capture, and Appa's tap lets it through.
     #[test]
     fn escape_never_ends_a_recording_capture() {
         let dir = temp_dir("escape");
@@ -4222,7 +4085,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn a_capture_stays_quiet_until_it_stops_is_cancelled_or_hex_quits() {
+    fn a_capture_stays_quiet_until_it_stops_is_cancelled_or_appa_quits() {
         use crate::audio::recording_environment::Effect::Mute;
         use crate::audio::recording_environment::observed::{
             self,
@@ -4436,35 +4299,6 @@ mod tests {
     }
 
     #[test]
-    fn route_commands_wait_for_a_routed_capture() {
-        let dir = temp_dir("route");
-        let audio = FakeTimeline::default();
-        let mut host = CaptureHost::with(
-            FakeEngine::new(Arc::new(FakeTranscriber)),
-            Some(dir.clone()),
-        )
-        .unwrap();
-        let commands = [
-            CaptureCommand::Send {
-                to: "ses_a".into(),
-                always: true,
-            },
-            CaptureCommand::Undo,
-        ];
-        for command in commands {
-            assert!(report(host.command(command, &audio)).changed);
-        }
-        host.shutdown(&audio);
-        let snapshot = lock(&host.outcomes).snapshot();
-        assert_eq!(snapshot.last, None);
-        assert!(matches!(
-            host.command(CaptureCommand::Undo, &audio),
-            ControlReply::Error { code, .. } if code == "busy"
-        ));
-        fs::remove_dir_all(dir).ok();
-    }
-
-    #[test]
     fn the_first_click_or_scroll_means_work_started() {
         let live = LiveInput(Arc::default());
         let outcomes = SharedOutcomes::default();
@@ -4561,7 +4395,7 @@ mod tests {
         assert_eq!(shortcut.input(key(false, 0), hotkeys, free), None);
         assert_eq!(shortcut.input(InputEvent::Flags(0), hotkeys, free), None);
 
-        // A capture started another way meanwhile (`hex capture start`):
+        // A capture started another way meanwhile (`appa capture start`):
         // Escape only disarms the press, and ends nothing.
         assert_eq!(shortcut.input(key(true, chord), hotkeys, free), None);
         let started = ShortcutActivity::Recording {
@@ -4625,8 +4459,8 @@ mod tests {
         // Capture ending while the Annotate key is held resets drawing so the
         // next capture's tap finishes cleanly instead of reading as Drew.
         let live = LiveInput::shared().expect("capture-input thread");
-        let first = PathBuf::from("/tmp/hex-draw-reset-1");
-        let second = PathBuf::from("/tmp/hex-draw-reset-2");
+        let first = PathBuf::from("/tmp/appa-draw-reset-1");
+        let second = PathBuf::from("/tmp/appa-draw-reset-2");
         live.recording(Some(&first));
         assert_eq!(
             shortcut.input(key(true, chord), hotkeys, recording(3_000)),
@@ -4685,12 +4519,9 @@ mod tests {
         drop(first);
         assert!(capsule_key(CapsuleKey::Escape));
 
-        // Suggestions: the capture shortcut opens the search; never Escape,
-        // and no typing: it is the app's in front.
-        second.set(CapsuleKeys::Suggest {
-            cycle: false,
-            search: false,
-        });
+        // A finished capsule that pastes: the capture shortcut, never
+        // Escape, which is the app's in front.
+        second.set(CapsuleKeys::Shortcut);
         let dir = temp_dir("grab-activity");
         let audio = FakeTimeline::default();
         let mut host = CaptureHost::with(
@@ -4698,195 +4529,27 @@ mod tests {
             Some(dir.clone()),
         )
         .unwrap();
-        assert!(suggesting() && !wants_escape() && !list_open());
+        assert!(pastes_on_shortcut() && !wants_escape());
         assert_eq!(
             host.shortcut_activity(CaptureInstant::now(), &audio),
             ShortcutActivity::Capsule,
-            "compact/suggesting capsule claims the capture shortcut"
+            "a capsule that pastes claims the capture shortcut"
         );
         assert!(!capsule_key(CapsuleKey::Escape));
-        assert!(capsule_key(CapsuleKey::Press), "a press may fold them");
-        assert!(capsule_key(CapsuleKey::Shift(true)), "Shift shows the rule");
-        assert!(capsule_key(CapsuleKey::Shortcut), "the shortcut searches");
-        assert!(!capsule_key(CapsuleKey::Text("1".into())));
-        assert!(!capsule_key(CapsuleKey::Tab { shift: false }));
-        assert!(!capsule_key(CapsuleKey::Return { shift: false }));
-        // The pointer on them: text starts the search, and nothing else
-        // changes (Escape, Backspace, the arrows, a leading space are still
-        // the app's).
-        second.set(CapsuleKeys::Suggest {
-            cycle: false,
-            search: true,
-        });
-        assert!(suggesting());
-        assert!(capsule_key(CapsuleKey::Text("h".into())));
-        assert!(capsule_key(CapsuleKey::Text("É".into())));
-        assert!(!capsule_key(CapsuleKey::Text(" ".into())));
-        for key in [
-            CapsuleKey::Escape,
-            CapsuleKey::Edit(EditKey::Backspace(TextStep::Char)),
-            CapsuleKey::Edit(EditKey::SelectAll),
-            CapsuleKey::Edit(EditKey::Left {
-                step: TextStep::Char,
-                shift: false,
-            }),
-            CapsuleKey::Up,
-            CapsuleKey::Down,
-            CapsuleKey::Return { shift: false },
-            CapsuleKey::Tab { shift: false },
-        ] {
-            assert!(!capsule_key(key.clone()), "{key:?}");
-        }
-        // A toast appearing over another app never takes its Return or Tab.
-        second.set(CapsuleKeys::Suggest {
-            cycle: true,
-            search: false,
-        });
-        assert!(suggesting());
-        assert!(!capsule_key(CapsuleKey::Tab { shift: false }));
-        assert!(!capsule_key(CapsuleKey::Return { shift: false }));
-        second.set(CapsuleKeys::Suggest {
-            cycle: true,
-            search: true,
-        });
-        assert!(capsule_key(CapsuleKey::Tab { shift: false }));
-        assert!(capsule_key(CapsuleKey::Return { shift: false }));
-        assert!(!capsule_key(CapsuleKey::Return { shift: true }));
-        // Labs › Arrow keys pick a session: the arrows, Return and Escape
-        // too, but still no typing until the pointer is on them.
-        second.set(CapsuleKeys::Arrows { search: false });
-        assert!(suggesting());
-        for key in [
-            CapsuleKey::Up,
-            CapsuleKey::Down,
-            CapsuleKey::Return { shift: false },
-            CapsuleKey::Return { shift: true },
-            CapsuleKey::Escape,
-            CapsuleKey::Shortcut,
-        ] {
-            assert!(capsule_key(key.clone()), "{key:?}");
-        }
-        assert!(!capsule_key(CapsuleKey::Text("h".into())));
-        assert!(!capsule_key(CapsuleKey::Tab { shift: false }));
-        assert!(!capsule_key(CapsuleKey::Edit(EditKey::Backspace(
-            TextStep::Char
-        ))));
-        second.set(CapsuleKeys::List);
-        assert!(!suggesting());
-        assert!(list_open() && !wants_escape());
-        assert!(capsule_key(CapsuleKey::Text("ho".into())));
-        assert!(capsule_key(CapsuleKey::Press));
-        // The search lets the capture shortcut through: it records anew.
-        assert!(!capsule_key(CapsuleKey::Shortcut));
-        assert_eq!(
-            host.shortcut_activity(CaptureInstant::now(), &audio),
-            ShortcutActivity::Free,
-            "open search list lets the listener record anew"
-        );
+        assert!(capsule_key(CapsuleKey::Shortcut), "the shortcut pastes");
         host.shutdown(&audio);
         fs::remove_dir_all(dir).ok();
         drop(second);
-        assert!(!picking() && !list_open());
+        assert!(!picking() && !pastes_on_shortcut());
         assert!(!capsule_key(CapsuleKey::Escape));
         assert_eq!(
             keys.try_iter().collect::<Vec<_>>(),
             [
                 (2, CapsuleKey::Shortcut),
                 (2, CapsuleKey::Escape),
-                (2, CapsuleKey::Press),
-                (2, CapsuleKey::Shift(true)),
                 (2, CapsuleKey::Shortcut),
-                (2, CapsuleKey::Text("h".into())),
-                (2, CapsuleKey::Text("É".into())),
-                (2, CapsuleKey::Tab { shift: false }),
-                (2, CapsuleKey::Return { shift: false }),
-                (2, CapsuleKey::Up),
-                (2, CapsuleKey::Down),
-                (2, CapsuleKey::Return { shift: false }),
-                (2, CapsuleKey::Return { shift: true }),
-                (2, CapsuleKey::Escape),
-                (2, CapsuleKey::Shortcut),
-                (2, CapsuleKey::Text("ho".into())),
-                (2, CapsuleKey::Press),
             ]
         );
-    }
-
-    #[test]
-    fn the_open_list_reads_keys_and_leaves_command_chords_to_the_app() {
-        let (shift, option, command, control) = (1 << 17, 1 << 19, 1 << 20, 1 << 18);
-        let key = |key| ListTap::Key(key);
-        assert_eq!(list_key(53, 0, "\u{1b}"), key(CapsuleKey::Escape));
-        assert_eq!(
-            list_key(36, 0, "\r"),
-            key(CapsuleKey::Return { shift: false })
-        );
-        assert_eq!(
-            list_key(76, shift, "\u{3}"),
-            key(CapsuleKey::Return { shift: true })
-        );
-        assert_eq!(list_key(48, 0, "\t"), key(CapsuleKey::Tab { shift: false }));
-        assert_eq!(list_key(126, 0, ""), key(CapsuleKey::Up));
-        assert_eq!(list_key(125, 0, ""), key(CapsuleKey::Down));
-        assert_eq!(
-            list_key(51, 0, "\u{7f}"),
-            key(CapsuleKey::Edit(EditKey::Backspace(TextStep::Char)))
-        );
-        assert_eq!(
-            list_key(51, option, "\u{7f}"),
-            key(CapsuleKey::Edit(EditKey::Backspace(TextStep::Word)))
-        );
-        assert_eq!(
-            list_key(51, command, "\u{7f}"),
-            key(CapsuleKey::Edit(EditKey::Backspace(TextStep::Line)))
-        );
-        assert_eq!(
-            list_key(117, 0, "\u{f728}"),
-            key(CapsuleKey::Edit(EditKey::Delete(TextStep::Char)))
-        );
-        assert_eq!(
-            list_key(123, 0, ""),
-            key(CapsuleKey::Edit(EditKey::Left {
-                step: TextStep::Char,
-                shift: false,
-            }))
-        );
-        assert_eq!(
-            list_key(124, option | shift, ""),
-            key(CapsuleKey::Edit(EditKey::Right {
-                step: TextStep::Word,
-                shift: true,
-            }))
-        );
-        assert_eq!(
-            list_key(123, command, ""),
-            key(CapsuleKey::Edit(EditKey::Left {
-                step: TextStep::Line,
-                shift: false,
-            }))
-        );
-        assert_eq!(
-            list_key(115, 0, ""),
-            key(CapsuleKey::Edit(EditKey::Home { shift: false }))
-        );
-        assert_eq!(
-            list_key(119, shift, ""),
-            key(CapsuleKey::Edit(EditKey::End { shift: true }))
-        );
-        assert_eq!(
-            list_key(0, command, "a"),
-            key(CapsuleKey::Edit(EditKey::SelectAll))
-        );
-        // Digits are typed, never picks: session names have numbers.
-        assert_eq!(list_key(18, 0, "1"), key(CapsuleKey::Text("1".into())));
-        assert_eq!(list_key(19, shift, "@"), key(CapsuleKey::Text("@".into())));
-        assert_eq!(list_key(29, 0, "0"), key(CapsuleKey::Text("0".into())));
-        assert_eq!(list_key(18, option, "¡"), key(CapsuleKey::Text("¡".into())));
-        assert_eq!(list_key(4, shift, "H"), key(CapsuleKey::Text("H".into())));
-        assert_eq!(list_key(116, 0, ""), ListTap::Swallow);
-        assert_eq!(list_key(9, command, "v"), ListTap::Pass);
-        assert_eq!(list_key(0, command | shift, "a"), ListTap::Pass);
-        assert_eq!(list_key(53, control, "\u{1b}"), ListTap::Pass);
     }
 
     #[test]
@@ -4951,7 +4614,6 @@ mod tests {
                     missing_transcript: None,
                 },
                 copy_error: None,
-                route: None,
             },
         );
         let done = watch.changed().unwrap();
@@ -4965,22 +4627,9 @@ mod tests {
         );
         let last = done.last.clone().unwrap();
         assert_eq!(
-            (last.bundle, last.stage, last.words, last.route),
-            (one.clone(), Stage::Done, Some(3), None)
+            (last.bundle, last.stage, last.words),
+            (one.clone(), Stage::Done, Some(3))
         );
-
-        // Only the newest capture's route shows.
-        outcomes.routed(&two, CaptureRoute::looking());
-        assert_eq!(watch.changed(), None);
-        outcomes.routed(&one, CaptureRoute::looking());
-        let routed = watch.changed().unwrap();
-        assert_eq!(
-            routed.last.clone().unwrap().route,
-            Some(CaptureRoute::looking())
-        );
-        outcomes.routed(&one, CaptureRoute::looking());
-        assert_eq!(watch.changed(), None);
-        let done = routed;
 
         // The engine's own Done and other late progress change nothing.
         outcomes.progress(&one, Stage::Done);
@@ -5041,48 +4690,15 @@ mod tests {
     }
 
     #[test]
-    fn word_times_move_earlier_by_the_measured_lag() {
-        let lag = word_lag(TranscriptionModelId::ParakeetUnifiedEnglish);
-        let corrected = corrected_words(
-            words(&[
-                // The first word counts as after a pause.
-                ("one", 600, 900),
-                ("two", 900, 1_200),
-                // 400 ms since "two" ended: a pause.
-                ("three", 1_600, 1_900),
-                // 200 ms: not a pause.
-                ("four", 2_100, 2_150),
-            ]),
-            lag,
-        );
-        assert_eq!(
-            times(&corrected),
-            [(80, 705), (620, 1_005), (1_080, 1_705), (1_820, 1_955)]
-        );
-        assert_eq!(corrected[2].text, "three");
-
-        // Times stay at 0 or later and never go backwards.
-        let clamped = corrected_words(
-            words(&[("a", 100, 150), ("b", 1_000, 1_300), ("c", 900, 950)]),
-            lag,
-        );
-        assert_eq!(times(&clamped), [(0, 0), (480, 1_105), (620, 1_105)]);
-    }
-
-    #[test]
-    fn only_a_measured_model_and_file_is_corrected() {
-        for (model, _, lag) in WORD_LAGS {
-            assert_eq!(
-                word_lag(*model),
-                Some(lag),
-                "{} has a new pinned file: measure its word lag again \
-                 (docs/hex-annotation.md) before keeping the correction",
-                model.as_str()
-            );
-        }
-        assert_eq!(word_lag(TranscriptionModelId::ParakeetV3), None);
-        assert_eq!(word_lag(TranscriptionModelId::AppleSpeech), None);
-        let raw = corrected_words(words(&[("one", 600, 900), ("two", 900, 1_200)]), None);
+    fn word_times_stay_ordered_and_never_negative() {
+        let raw = corrected_words(words(&[("one", 600, 900), ("two", 900, 1_200)]));
         assert_eq!(times(&raw), [(600, 900), (900, 1_200)]);
+        let clamped = corrected_words(words(&[
+            ("a", -100, -50),
+            ("b", 1_000, 1_300),
+            ("c", 900, 950),
+        ]));
+        assert_eq!(times(&clamped), [(0, 0), (1_000, 1_300), (1_000, 1_300)]);
+        assert_eq!(clamped[2].text, "c");
     }
 }

@@ -1,6 +1,6 @@
 //! Keyboard layouts (HKLs) as input sources. Windows keeps a layout per
-//! thread, so the current source is the keyboard-focused window's, and Hex's
-//! own windows name none, so focusing one is not a change. Hex reads them
+//! thread, so the current source is the keyboard-focused window's, and Appa's
+//! own windows name none, so focusing one is not a change. Appa reads them
 //! only while keyboard model switching is on.
 
 use windows_sys::Win32::Foundation::HWND;
@@ -30,7 +30,7 @@ fn id(layout: HKL) -> String {
     source_id(layout as usize as u32)
 }
 
-/// The keyboard-focused window's layout; `None` while one of Hex's own
+/// The keyboard-focused window's layout; `None` while one of Appa's own
 /// windows has the focus, without a window, as on the lock screen, or for a
 /// console that reports none.
 pub(crate) fn current() -> Option<String> {
@@ -41,29 +41,12 @@ pub(crate) fn current() -> Option<String> {
         let mut process_id = 0;
         let thread = GetWindowThreadProcessId(window, &mut process_id);
         // A window destroyed in between owns no thread, and
-        // `GetKeyboardLayout(0)` would answer for Hex's own runtime thread.
+        // `GetKeyboardLayout(0)` would answer for Appa's own runtime thread.
         if thread == 0 {
             return None;
         }
         let layout = GetKeyboardLayout(thread);
         source_from_window(process_id, GetCurrentProcessId(), layout as usize as u32)
-    }
-}
-
-/// The keyboard layout of the window with keyboard focus, for reading what a
-/// key types there; this thread's layout while no window has the focus.
-pub(crate) fn foreground_layout() -> HKL {
-    // SAFETY: plain Win32 queries; a window destroyed since the read reports
-    // no thread, and `GetKeyboardLayout(0)` answers for this thread then.
-    unsafe {
-        if let Some(window) = focused_window() {
-            let mut process_id = 0;
-            let thread = GetWindowThreadProcessId(window, &mut process_id);
-            if thread != 0 {
-                return GetKeyboardLayout(thread);
-            }
-        }
-        GetKeyboardLayout(0)
     }
 }
 

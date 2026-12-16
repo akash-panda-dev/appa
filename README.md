@@ -1,14 +1,12 @@
-# Hex
+# Appa
 
-<a href="https://opencode.ai"><picture><source media="(prefers-color-scheme: dark)" srcset="https://opencode.ai/brand/badges/opencode-built-with-g-dark-20.svg"><img alt="Built with OpenCode" src="https://opencode.ai/brand/badges/opencode-built-with-g-light-20.svg" height="20" /></picture></a>
-
-Hex is local voice dictation for Mac, Windows and Linux. Hold a key, speak, and
+Appa is local voice dictation for Mac, Windows and Linux. Hold a key, speak, and
 it pastes.
 
 ## How it works
 
 - hold the shortcut, speak, then let go
-- Hex transcribes on your device and pastes into whatever app you're in
+- Appa transcribes on your device and pastes into whatever app you're in
 - the first run downloads a speech model; after that nothing leaves your machine
 - experimental features live in Labs, at the bottom of the sidebar
 
@@ -20,11 +18,11 @@ it pastes.
 - Option-Shift-V pastes the last dictation again (Ctrl-Alt-V on Windows and Linux)
 - History keeps your dictations, searchable, for 7 days by default
 - Output runs every dictation through steps you choose (word replacements,
-  built-in cleanups, your own scripts, an optional OpenCode rewrite), with
-  different steps per app or website
-- Vocabulary is one list of names Hex should know; Whisper and Qwen3-ASR read
-  it while transcribing, Parakeet models read it with Labs › Vocabulary help
-  on, and the OpenCode rewrite uses it
+  built-in cleanups, your own scripts), with different steps per app or
+  website
+- Vocabulary is one list of names Appa should know; Whisper and Qwen3-ASR read
+  it while transcribing, and Parakeet models read it with Labs › Vocabulary
+  help on
 - Annotate records the screen while you draw and talk, on macOS, Linux and
   Windows (GNOME Wayland needs Labs › Annotate on GNOME)
 - an authenticated local API and the [TypeScript SDK](sdk/typescript/README.md)
@@ -33,22 +31,22 @@ it pastes.
 
 Output and History:
 
-<img src="docs/images/output.png" width="600" alt="Hex output: the steps every dictation runs, a Try box, and different steps per app">
+<img src="docs/images/output.png" width="600" alt="Appa output: the steps every dictation runs, a Try box, and different steps per app">
 
-<img src="docs/images/history.png" width="600" alt="Hex history: past dictations, a search field, and one entry's raw transcript, app, processing and model">
+<img src="docs/images/history.png" width="600" alt="Appa history: past dictations, a search field, and one entry's raw transcript, app, processing and model">
 
 ## Speech models
 
-Hex downloads one model the first time it runs and transcribes with it on your
-machine from then on. On an English system that's Parakeet Unified English: it
-writes while you talk, so the text is ready when you let go. Other languages
-start with the model recommended for them. That model also serves meetings and
-`hex transcribe`.
+Appa downloads one model the first time it runs and transcribes with it on your
+machine from then on. In English and the 13 other languages it speaks that's
+Cohere Transcribe 2 (Apache-2.0), the most accurate open model on the Open ASR
+leaderboard, with auto-detect and word timing. Other languages start with the
+model recommended for them. That model also serves meetings and
+`appa transcribe`. Every model Appa offers has openly licensed weights.
 
 Settings' picker offers more, among others:
 
 - Parakeet v3: 25 European languages, and it hears which one you speak
-- Cohere Transcribe 2: the fewest wrong words, in 14 languages, with auto-detect and word timing
 - Whisper large-v3-turbo: almost any language, and it reads your vocabulary
 - Qwen3-ASR 0.6B: Chinese and 29 more, and it reads your vocabulary
 - Nemotron 3.5 ASR: writes while you talk, in 27 languages
@@ -60,53 +58,71 @@ Settings' picker offers more, among others:
 
 Add a GGUF model of your own with "Add model file…" in the picker.
 
-## Downloads
+## Build from source
 
-Stable is the current release. Dev is the newest build of `dev` and updates
-itself from the dev channel. The [changelog](https://anoma.ly/hex/changelog)
-says what each release changed.
+There are no published builds: build Appa from this repository. Appa never
+checks for updates; pull and rebuild to update.
 
-| Platform | Stable | Dev |
-| --- | --- | --- |
-| macOS (Apple silicon) | [DMG](https://anoma.ly/hex/download/macos-arm64-dmg) | [DMG](https://anoma.ly/hex/download/dev/macos-arm64-dmg) |
-| Windows x64 | [Installer](https://anoma.ly/hex/download/windows-x64-setup) | [Installer](https://anoma.ly/hex/download/dev/windows-x64-setup) |
-| Windows ARM64 | [Installer](https://anoma.ly/hex/download/windows-arm64-setup) | [Installer](https://anoma.ly/hex/download/dev/windows-arm64-setup) |
-| Linux x86_64 | [Executable](https://anoma.ly/hex/download/linux-x64) | [Executable](https://anoma.ly/hex/download/dev/linux-x64) |
-| Linux x86_64 (Debian, Ubuntu) | [.deb](https://anoma.ly/hex/download/linux-x64-deb) | [.deb](https://anoma.ly/hex/download/dev/linux-x64-deb) |
-| Linux x86_64 (Fedora, openSUSE) | [.rpm](https://anoma.ly/hex/download/linux-x64-rpm) | [.rpm](https://anoma.ly/hex/download/dev/linux-x64-rpm) |
-| Linux ARM64 | [Executable](https://anoma.ly/hex/download/linux-arm64) | [Executable](https://anoma.ly/hex/download/dev/linux-arm64) |
-| Linux ARM64 (Debian, Ubuntu) | [.deb](https://anoma.ly/hex/download/linux-arm64-deb) | [.deb](https://anoma.ly/hex/download/dev/linux-arm64-deb) |
-| Linux ARM64 (Fedora, openSUSE) | [.rpm](https://anoma.ly/hex/download/linux-arm64-rpm) | [.rpm](https://anoma.ly/hex/download/dev/linux-arm64-rpm) |
+You need Rust 1.100 or newer (`rustup update stable`) and CMake. On macOS,
+install the Xcode command line tools and CMake first:
 
-Or install with:
+```sh
+xcode-select --install
+brew install cmake
+```
 
-- Homebrew: `brew install --cask anomalyco/tap/hex`
-- AUR: `yay -S hex-bin`
-- install script (Linux): `curl -fsSL https://anoma.ly/hex/install-linux.sh | sh`
-- Nix (Linux): `nix profile add github:anomalyco/hex`
+On Debian or Ubuntu, install the native build dependencies first:
+
+```sh
+sudo apt-get install -y clang cmake pkg-config python3 libasound2-dev \
+  libssl-dev libgtk-3-dev libxkbcommon-x11-dev libx11-xcb-dev \
+  libfontconfig1-dev libfreetype-dev libxcursor-dev libxi-dev \
+  libxrandr-dev libopenblas-dev libvulkan-dev glslc libshaderc-dev
+```
+
+Then:
+
+```sh
+git clone https://github.com/akash-panda-dev/appa.git
+cd appa
+./scripts/setup.sh
+```
+
+- macOS (Apple silicon): `APPA_TEAM_ID=<your Apple team> APPA_LOCAL_BUILD=1 ./scripts/install-app.sh`
+  builds `Appa.app` signed with your Developer ID and installs it in
+  `/Applications`. Without an Apple Developer account, use
+  `APPA_RELEASE_UNSIGNED=1 APPA_LOCAL_BUILD=1 ./scripts/install-app.sh`
+  (ad-hoc signed, so macOS may ask for permissions again after a rebuild).
+- Linux (x86_64, ARM64): `./scripts/install-linux.sh` builds Appa and installs
+  it for your user ([`docs/linux.md`](docs/linux.md)).
+- Windows (x64, ARM64): build with `scripts/build-windows.sh` from Git Bash,
+  then wrap it with `scripts/build-windows-installer.ps1`
+  ([`docs/windows.md`](docs/windows.md)).
+- Nix (Linux): `nix profile add github:akash-panda-dev/appa`
+  ([`docs/nix.md`](docs/nix.md)).
 
 ## Command line
 
-`hex transcribe meeting.m4a` prints a recording's transcript, whether or not
+`appa transcribe meeting.m4a` prints a recording's transcript, whether or not
 the app is running. It reads WAV, AIFF, CAF, FLAC, MP3, AAC, Ogg, WebM, MKV, and
-MP4/M4A/MOV, including a video's soundtrack. The same `hex` controls the
-running app (`hex status`, `hex dictation`, `hex settings`); see
+MP4/M4A/MOV, including a video's soundtrack. The same `appa` controls the
+running app (`appa status`, `appa dictation`, `appa settings`); see
 [`docs/cli.md`](docs/cli.md).
 
-On macOS the CLI is inside the app. Homebrew links it for you; otherwise link
-it somewhere on your `PATH` that you own:
+On macOS the CLI is inside the app. Link it somewhere on your `PATH` that you
+own:
 
 ```sh
-ln -s /Applications/Hex.app/Contents/MacOS/hex ~/.local/bin/hex
+ln -s /Applications/Appa.app/Contents/MacOS/appa ~/.local/bin/appa
 ```
 
-Linux and Windows installs put `hex` on your `PATH`.
+Linux and Windows installs put `appa` on your `PATH`.
 
 ## MCP server
 
-Hex includes a built-in local Model Context Protocol (MCP) server. `hex mcp`
-speaks MCP over stdio and serves the meetings Hex recorded on this machine,
-read-only. It runs against Hex's local data without launching the app, needs no
+Appa includes a built-in local Model Context Protocol (MCP) server. `appa mcp`
+speaks MCP over stdio and serves the meetings Appa recorded on this machine,
+read-only. It runs against Appa's local data without launching the app, needs no
 API key, and sends no audio or text anywhere. Its tools are:
 
 - `list_meetings`: recorded meetings, newest first
@@ -115,28 +131,25 @@ API key, and sends no audio or text anywhere. Its tools are:
 - `get_meeting_notes`: the stored title and summary, when there is one
 - `get_chapters`: the topics a meeting moved through, when it has chapters
 
-Each meeting is also a `hex-meeting://<meeting_id>` resource holding its
+Each meeting is also a `appa-meeting://<meeting_id>` resource holding its
 metadata, notes, and transcript as Markdown. Point an MCP client at it:
 
 ```json
 {
   "mcpServers": {
-    "hex": { "command": "hex", "args": ["mcp"] }
+    "appa": { "command": "appa", "args": ["mcp"] }
   }
 }
 ```
 
-The tools share their queries with `hex meetings`; see
-[`docs/transcript-cli.md`](docs/transcript-cli.md) and
-[anoma.ly/hex/mcp](https://anoma.ly/hex/mcp).
+The tools share their queries with `appa meetings`; see
+[`docs/transcript-cli.md`](docs/transcript-cli.md).
 
 More docs are in [`docs/`](docs/README.md).
 
 ## Contributing
 
-We don't take pull requests. [Open an issue](https://github.com/anomalyco/hex/issues/new/choose)
-describing the bug or idea, and our agents usually turn it around fast.
-Diagnoses, redacted logs, or diff snippets are welcome in the issue; if your
-analysis shapes the fix, we credit you in the pull request that lands it.
+[Open an issue](https://github.com/akash-panda-dev/appa/issues/new) describing
+the bug or idea.
 
 MIT licensed.

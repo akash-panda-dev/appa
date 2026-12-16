@@ -1,5 +1,5 @@
 //! Annotate's captures (annotations and replays) for the Captures pane: the
-//! Hex and legacy packages from the last 30 days, read in place.
+//! Appa and legacy packages from the last 30 days, read in place.
 //! Nothing is copied or indexed; the
 //! bundles are the record. A scan runs on a thread of its own, at most every
 //! few seconds while the pane asks, and reads again only the bundles whose
@@ -36,8 +36,6 @@ pub struct Annotation {
     /// What was said over it.
     pub words: String,
     pub timed: Vec<CaptureWord>,
-    /// The session it was sent to.
-    pub sent_to: Option<String>,
     /// Its movie, while it's still there.
     pub movie: Option<PathBuf>,
     /// It had a movie that retention has since removed; its words and
@@ -49,14 +47,13 @@ pub struct Annotation {
 }
 
 impl Annotation {
-    /// Whether every word of `words` (lowercased) is in its words, app,
-    /// destination, or kind.
+    /// Whether every word of `words` (lowercased) is in its words, app, or
+    /// kind.
     pub fn matches(&self, words: &[String]) -> bool {
         let haystack = format!(
-            "{} {} {} annotation",
+            "{} {} annotation",
             self.words,
-            self.app.as_deref().unwrap_or(""),
-            self.sent_to.as_deref().unwrap_or("")
+            self.app.as_deref().unwrap_or("")
         )
         .to_lowercase();
         words.iter().all(|word| haystack.contains(word.as_str()))
@@ -105,10 +102,6 @@ pub(crate) fn from_manifest(
                 text: w.text,
             })
             .collect(),
-        sent_to: manifest
-            .destination
-            .map(|destination| destination.title)
-            .filter(|title| !title.is_empty()),
         expired: movie.is_some() && present.is_none(),
         movie: present,
         picture,
@@ -118,16 +111,16 @@ pub(crate) fn from_manifest(
 #[derive(Clone)]
 struct Cached {
     modified: SystemTime,
-    is_hex: bool,
+    is_appa: bool,
     movie_path: Option<PathBuf>,
     annotation: Option<Annotation>,
 }
 
-fn read_cached(bundle: &Path, is_hex: bool, modified: SystemTime) -> Cached {
+fn read_cached(bundle: &Path, is_appa: bool, modified: SystemTime) -> Cached {
     let Ok(manifest) = read_manifest(bundle) else {
         return Cached {
             modified,
-            is_hex,
+            is_appa,
             movie_path: None,
             annotation: None,
         };
@@ -135,7 +128,7 @@ fn read_cached(bundle: &Path, is_hex: bool, modified: SystemTime) -> Cached {
     let movie_path = manifest.video.as_ref().map(|v| bundle.join(v));
     Cached {
         modified,
-        is_hex,
+        is_appa,
         movie_path,
         annotation: Some(from_manifest(bundle, manifest)),
     }
@@ -156,13 +149,13 @@ fn scan(folders: &[PathBuf], now_ms: u64, cache: &mut HashMap<PathBuf, Cached>) 
         let Some(name) = manifest_name(&path) else {
             continue;
         };
-        let is_hex = name == MANIFEST;
+        let is_appa = name == MANIFEST;
         let Ok(modified) = fs::symlink_metadata(path.join(name)).and_then(|meta| meta.modified())
         else {
             continue;
         };
         let entry = match cache.remove(&path) {
-            Some(mut cached) if cached.modified == modified && cached.is_hex == is_hex => {
+            Some(mut cached) if cached.modified == modified && cached.is_appa == is_appa => {
                 if let (Some(movie), Some(a)) = (&cached.movie_path, &mut cached.annotation) {
                     let present = movie.is_file();
                     a.movie = present.then(|| movie.clone());
@@ -170,19 +163,19 @@ fn scan(folders: &[PathBuf], now_ms: u64, cache: &mut HashMap<PathBuf, Cached>) 
                 }
                 cached
             }
-            _ => read_cached(&path, is_hex, modified),
+            _ => read_cached(&path, is_appa, modified),
         };
         seen.insert(path, entry);
     }
     *cache = seen;
     let mut cached: Vec<(bool, Annotation)> = cache
         .values()
-        .filter_map(|c| c.annotation.clone().map(|a| (c.is_hex, a)))
+        .filter_map(|c| c.annotation.clone().map(|a| (c.is_appa, a)))
         .filter(|(_, a)| now_ms.saturating_sub(a.at_ms) < WINDOW_MS)
         .collect();
-    cached.sort_by(|(a_hex, a), (b_hex, b)| {
-        (!a_hex)
-            .cmp(&(!b_hex))
+    cached.sort_by(|(a_appa, a), (b_appa, b)| {
+        (!a_appa)
+            .cmp(&(!b_appa))
             .then_with(|| a.bundle.cmp(&b.bundle))
     });
     let mut ids = std::collections::HashSet::new();
@@ -196,7 +189,7 @@ fn scan(folders: &[PathBuf], now_ms: u64, cache: &mut HashMap<PathBuf, Cached>) 
 
 /// The Captures view's bounded annotation source across `folders`, read by the
 /// mixed History reader off the window thread. Presence here never authorizes paste.
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", appa_capture))]
 pub(crate) fn in_folders(folders: &[PathBuf], now: u64) -> Vec<Annotation> {
     let mut cache = shared()
         .as_mut()
@@ -247,7 +240,7 @@ pub fn refresh() {
         shared.scanning = true;
     }
     let spawned = std::thread::Builder::new()
-        .name("hex-captures-scan".into())
+        .name("appa-captures-scan".into())
         .spawn(|| {
             let folders = crate::app_settings::capture_settings().annotation_roots();
             let mut cache = shared()
@@ -309,7 +302,7 @@ mod tests {
 
     fn folder(name: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!(
-            "hex-annotations-{name}-{}",
+            "appa-annotations-{name}-{}",
             SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
                 .unwrap()
@@ -348,7 +341,7 @@ mod tests {
             &folder,
             &format!("scrawl-{}-1-1.scrawl", now - 60_000),
             now - 60_000,
-            r#","video":"recording.mp4","destination":{"session":"ses_1","title":"Hex","via":"chosen"}"#,
+            r#","video":"recording.mp4","destination":{"session":"ses_1","title":"Appa","via":"chosen"}"#,
         );
         let newer = write(&folder, &format!("{}.scrawl", now - 1_000), now - 1_000, "");
         fs::write(newer.join("recording.mp4"), b"mp4").unwrap();
@@ -367,7 +360,6 @@ mod tests {
         let older = &listed[1];
         assert_eq!(older.words, "make it blue");
         assert_eq!(older.app.as_deref(), Some("Brave"));
-        assert_eq!(older.sent_to.as_deref(), Some("Hex"));
         assert!(older.expired && older.movie.is_none(), "its movie is gone");
         assert_eq!(
             older.picture,
@@ -377,7 +369,7 @@ mod tests {
             !listed[0].expired,
             "a bundle that never had a movie hasn't lost one"
         );
-        assert!(older.matches(&["blue".into(), "hex".into()]));
+        assert!(older.matches(&["blue".into(), "brave".into()]));
         assert!(older.matches(&["annotation".into()]));
         assert!(!older.matches(&["red".into()]));
         assert_ne!(listed[0].id, listed[1].id);
@@ -391,24 +383,24 @@ mod tests {
     }
 
     #[test]
-    fn hex_annotation_mixed_roots_show_one_record_at_its_original_time() {
+    fn appa_annotation_mixed_roots_show_one_record_at_its_original_time() {
         let tmp = folder("mixed");
         let roots = [tmp.join("own"), tmp.join("legacy")];
         let legacy = roots[1].join("original.scrawl");
-        let hex = roots[0].join("renamed.hexannotation");
+        let appa = roots[0].join("renamed.appaannotation");
         fs::create_dir_all(&legacy).unwrap();
-        fs::create_dir_all(&hex).unwrap();
+        fs::create_dir_all(&appa).unwrap();
         fs::write(
             legacy.join("scrawl.json"),
             include_bytes!("../../tests/fixtures/annotations/marked-v1.json"),
         )
         .unwrap();
         let b = read_manifest(&legacy).unwrap();
-        scrawl_capture::bundle::publish(&hex, &b).unwrap();
+        scrawl_capture::bundle::publish(&appa, &b).unwrap();
         let listed = scan(&roots, b.created_at_ms + 1, &mut HashMap::new());
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].id, read(&legacy).unwrap().id);
-        assert_eq!(listed[0].bundle, hex);
+        assert_eq!(listed[0].bundle, appa);
         assert_eq!(listed[0].at_ms, b.created_at_ms);
         assert!(listed[0].expired);
         assert_eq!(listed[0].words, "Move this");
@@ -424,7 +416,7 @@ mod tests {
         fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[cfg(all(target_os = "macos", hex_capture))]
+    #[cfg(all(target_os = "macos", appa_capture))]
     #[test]
     fn in_folders_persists_its_mtime_cache_across_expired_and_live_bundles() {
         let tmp = folder("cached");

@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::dictation::vocabulary::{VocabularyEntry, serialize_saved};
 use crate::transcription::models::{TranscriptionModelId, TranscriptionSelection};
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 mod capture;
 mod chinese;
 mod dictation_defaults;
@@ -35,16 +35,14 @@ mod shortcut_repair;
 mod slots;
 mod typing_speed;
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub use capture::*;
 pub use chinese::{ChineseScript, chinese_script, cjk_spacing};
 pub(crate) use dictation_defaults::clean_up_may_run;
 pub use dictation_defaults::{
     clean_up_may_run_now, clean_up_what_i_say, learn_from_corrections, screen_vocabulary,
 };
-pub use dictation_processing::{
-    DictationMode, DictationPostProcessing, DictationProcessingSettings,
-};
+pub use dictation_processing::{DictationMode, DictationProcessingSettings};
 pub use extra_shortcuts::*;
 pub use hotkeys::*;
 pub use labs::*;
@@ -80,8 +78,7 @@ static DOUBLE_TAP_ONLY: AtomicBool = AtomicBool::new(false);
 static SHORTCUT_TOGGLE: AtomicBool = AtomicBool::new(false);
 static MEETINGS_ENABLED: AtomicBool = AtomicBool::new(false);
 static PAUSE_BROWSER_MEDIA: AtomicBool = AtomicBool::new(false);
-static HEX_MICROPHONE_ENABLED: AtomicBool = AtomicBool::new(false);
-static MEETING_SUMMARIES: AtomicU8 = AtomicU8::new(MeetingSummaries::platform_default() as u8);
+static APPA_MICROPHONE_ENABLED: AtomicBool = AtomicBool::new(false);
 static MEETING_INDICATOR_ENABLED: AtomicBool =
     AtomicBool::new(meetings::DEFAULT_SHOW_RECORDING_INDICATOR);
 static MEETING_INDICATOR_CORNER: AtomicU8 = AtomicU8::new(MeetingIndicatorCorner::TopRight as u8);
@@ -93,7 +90,6 @@ static MEETING_RETENTION: AtomicU8 = AtomicU8::new(RETENTION_UNSET);
 /// [`MeetingRetention::encode`]d; [`RETENTION_UNSET`] until settings apply.
 static MEETING_AUDIO_RETENTION: AtomicU8 = AtomicU8::new(RETENTION_UNSET);
 static MEETING_SPEAKER_NAMES: AtomicBool = AtomicBool::new(meetings::DEFAULT_SPEAKER_NAMES);
-static MEETING_LIVE_CHAPTERS: AtomicBool = AtomicBool::new(meetings::DEFAULT_LIVE_CHAPTERS);
 static MEETING_STOP_WHEN_CALL_ENDS: AtomicBool = AtomicBool::new(false);
 static MEETING_DESCRIPTIVE_FILENAMES: AtomicBool = AtomicBool::new(false);
 static MEETING_NOTES_FILE: AtomicBool = AtomicBool::new(false);
@@ -112,11 +108,11 @@ static HOTKEY_CAPTURE_ACTIVE: AtomicBool = AtomicBool::new(false);
 static SETTINGS_TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 static TRANSCRIPTION_SELECTION: OnceLock<RwLock<RuntimeTranscriptionSelection>> = OnceLock::new();
 static MICROPHONE_SELECTION: OnceLock<RwLock<RuntimeMicrophoneSelection>> = OnceLock::new();
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 static CAPTURE_SETTINGS: OnceLock<RwLock<CaptureSettings>> = OnceLock::new();
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 static SCRAWL_APP_RUNNING: AtomicBool = AtomicBool::new(false);
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 static CAPTURE_ON: AtomicBool = AtomicBool::new(false);
 
 #[derive(Default)]
@@ -135,33 +131,33 @@ struct RuntimeMicrophoneSelection {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
 pub struct ExperimentalSettings {
-    pub hex_microphone: bool,
-    pub hex_microphone_mode: crate::audio::voice_filter::VoiceFilterMode,
-    pub hex_microphone_comfort_noise: bool,
-    pub hex_microphone_strength: f32,
+    pub appa_microphone: bool,
+    pub appa_microphone_mode: crate::audio::voice_filter::VoiceFilterMode,
+    pub appa_microphone_comfort_noise: bool,
+    pub appa_microphone_strength: f32,
 }
 
 impl Default for ExperimentalSettings {
     fn default() -> Self {
         Self {
-            hex_microphone: false,
-            hex_microphone_mode: crate::audio::voice_filter::VoiceFilterMode::Muffled,
-            hex_microphone_comfort_noise: true,
-            hex_microphone_strength: 1.0,
+            appa_microphone: false,
+            appa_microphone_mode: crate::audio::voice_filter::VoiceFilterMode::Muffled,
+            appa_microphone_comfort_noise: true,
+            appa_microphone_strength: 1.0,
         }
     }
 }
 
-/// Whether the Voice Filter runs: the listener streams the Hex Microphone
-/// and Hex watches its driver. Its Labs toggle (`experimental.hex_microphone`,
-/// or `HEX_EXPERIMENTAL_MIC`) or an installed driver turns it on, so a driver
+/// Whether the Voice Filter runs: the listener streams the Appa Microphone
+/// and Appa watches its driver. Its Labs toggle (`experimental.appa_microphone`,
+/// or `APPA_EXPERIMENTAL_MIC`) or an installed driver turns it on, so a driver
 /// apps already use keeps receiving audio.
 pub fn voice_filter_enabled(setting: bool, driver_installed: bool) -> bool {
-    setting || env_hex_experimental_mic() || driver_installed
+    setting || env_appa_experimental_mic() || driver_installed
 }
 
-pub fn env_hex_experimental_mic() -> bool {
-    std::env::var("HEX_EXPERIMENTAL_MIC")
+pub fn env_appa_experimental_mic() -> bool {
+    std::env::var("APPA_EXPERIMENTAL_MIC")
         .ok()
         .is_some_and(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes"))
 }
@@ -196,42 +192,6 @@ pub enum IndicatorPosition {
 #[cfg(test)]
 impl IndicatorPosition {
     pub const ALL: [Self; 3] = [Self::Top, Self::Bottom, Self::Hidden];
-}
-
-/// Which release-service channel a direct install updates from
-/// (`crate::updater`).
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum UpdateChannel {
-    Stable,
-    Dev,
-}
-
-impl UpdateChannel {
-    pub const ALL: [Self; 2] = [Self::Stable, Self::Dev];
-
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Stable => "stable",
-            Self::Dev => "dev",
-        }
-    }
-
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Stable => "Stable",
-            Self::Dev => "Dev",
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(default)]
-pub struct UpdateSettings {
-    /// `None` follows the build: the channel it was published on (stamped at
-    /// build time), else `dev` for a dev version, else its install's channel.
-    /// Another channel than the build's is a switch the user confirms.
-    pub channel: Option<UpdateChannel>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -317,7 +277,7 @@ pub struct AppSettings {
     )]
     pub retired_edit_hotkey: Option<serde_json::Value>,
     pub paste_last_hotkey: Option<HotkeyBinding>,
-    /// Toggle mode's cancel shortcut: discards the recording. Hex takes it
+    /// Toggle mode's cancel shortcut: discards the recording. Appa takes it
     /// only while a toggled recording runs; Hold mode has no cancel.
     pub cancel_hotkey: HotkeyBinding,
     /// Dictate without processing: records like the dictation shortcut and
@@ -380,10 +340,10 @@ pub struct AppSettings {
     )]
     pub typing_wpm: u32,
     pub meetings: MeetingSettings,
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     pub capture: CaptureSettings,
     /// Capture settings from a build with captures, kept as they were.
-    #[cfg(not(hex_capture))]
+    #[cfg(not(appa_capture))]
     #[serde(rename = "capture", skip_serializing_if = "Option::is_none")]
     pub capture_from_other_build: Option<serde_json::Value>,
     #[serde(default)]
@@ -392,12 +352,12 @@ pub struct AppSettings {
     pub labs: LabsSettings,
     /// Labs › Screenshots' shortcut and folder (macOS).
     pub screenshots: ScreenshotSettings,
-    /// Start listening when Hex opens (Windows and Linux, where the
+    /// Start listening when Appa opens (Windows and Linux, where the
     /// listener can be off).
     pub enable_on_launch: bool,
     /// Paste with Ctrl-Shift-V for terminals (Linux and Windows).
     pub paste_with_shift: bool,
-    /// Hex keeps its own GNOME custom keyboard shortcuts, on GNOME without a
+    /// Appa keeps its own GNOME custom keyboard shortcuts, on GNOME without a
     /// shortcuts portal (Linux, #781).
     pub gnome_keyboard_shortcuts: bool,
     /// Let other apps see the dictation shortcut's key presses too
@@ -410,7 +370,6 @@ pub struct AppSettings {
     /// The interface language code; `None` follows the system language.
     pub ui_language: Option<String>,
     pub indicator_position: IndicatorPosition,
-    pub updates: UpdateSettings,
     /// The shared vocabulary (`crate::dictation::vocabulary`). Left out of the file
     /// while empty, so settings without one stay as they were.
     #[serde(
@@ -429,50 +388,36 @@ pub struct AppSettings {
     pub text_replacements: Vec<TextReplacement>,
 }
 
-/// Moves English dictation to the streaming English model once.
-const STREAMING_ENGLISH_MIGRATION: &str = "streaming-english-model";
 /// Annotate became a default feature: on for everyone once.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 const ANNOTATE_DEFAULT_MIGRATION: &str = "annotate-on-by-default";
-/// Settings saved by an `anomaly.hex` build. Up to 2.3.1 Hex was
-/// `com.kitlangton.hex2` and used the same folder, so a file without this
-/// ID may carry onboarding finished under grants macOS no longer gives the
-/// new identity; the macOS launch checks setup once
+/// Settings saved by an `io.github.akashpandadev.appa` build. A file without
+/// this ID was written by some other build of the app and may carry
+/// onboarding finished under grants macOS does not give this identity; the macOS launch checks setup once
 /// (`onboarding::recheck_after_identity_change`).
-const ANOMALY_IDENTITY_MIGRATION: &str = "anomaly-hex-identity";
-#[cfg(hex_capture)]
+const APPA_IDENTITY_MIGRATION: &str = "appa-identity";
+#[cfg(appa_capture)]
 const MIGRATIONS: &[&str] = &[
-    STREAMING_ENGLISH_MIGRATION,
     ANNOTATE_DEFAULT_MIGRATION,
-    ANOMALY_IDENTITY_MIGRATION,
+    APPA_IDENTITY_MIGRATION,
     MEETING_RETENTION_DEFAULT_MIGRATION,
-    MEETING_SUMMARIES_MIGRATION,
     MEETING_LABS_SETTINGS_MIGRATION,
     labs::YEARLY_STATS_MERGE_MIGRATION,
 ];
-#[cfg(not(hex_capture))]
+#[cfg(not(appa_capture))]
 const MIGRATIONS: &[&str] = &[
-    STREAMING_ENGLISH_MIGRATION,
-    ANOMALY_IDENTITY_MIGRATION,
+    APPA_IDENTITY_MIGRATION,
     MEETING_RETENTION_DEFAULT_MIGRATION,
-    MEETING_SUMMARIES_MIGRATION,
     MEETING_LABS_SETTINGS_MIGRATION,
     labs::YEARLY_STATS_MERGE_MIGRATION,
 ];
 /// Scrawl's settings were read into `capture` once. Left out of
 /// `MIGRATIONS` so new settings import them too.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 const SCRAWL_IMPORT_MIGRATION: &str = "scrawl-capture-settings";
-/// Scrawl's router settings were read into `capture.routing` once: its own
-/// migration, as it came after the first import.
-#[cfg(hex_capture)]
-const SCRAWL_ROUTING_IMPORT_MIGRATION: &str = "scrawl-routing-settings";
 /// Meeting retention first saved `forever` as its default; that default is
 /// now unchosen (7 days for new meetings, older ones kept).
 const MEETING_RETENTION_DEFAULT_MIGRATION: &str = "meeting-retention-default";
-/// Summarize with Apple Intelligence and Summarize with OpenCode became one
-/// choice, `meetings.summaries`.
-const MEETING_SUMMARIES_MIGRATION: &str = "meeting-summaries-choice";
 /// Stop when the call ends, Descriptive meeting file names, Separate
 /// notes file, and Expire meeting audio separately became Meetings ›
 /// Settings rows: their switches were read into `meetings.*` once.
@@ -530,9 +475,9 @@ impl Default for AppSettings {
             history_retention: crate::history::HistoryRetention::default(),
             typing_wpm: DEFAULT_TYPING_WPM,
             meetings: MeetingSettings::default(),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             capture: CaptureSettings::default(),
-            #[cfg(not(hex_capture))]
+            #[cfg(not(appa_capture))]
             capture_from_other_build: None,
             experimental: ExperimentalSettings::default(),
             labs: LabsSettings::default(),
@@ -544,7 +489,6 @@ impl Default for AppSettings {
             mouse_shortcut_notice: false,
             ui_language: None,
             indicator_position: IndicatorPosition::default(),
-            updates: UpdateSettings::default(),
             vocabulary: Vec::new(),
             vocabulary_boost: crate::dictation::vocabulary::VocabularyBoost::default(),
             migrations: MIGRATIONS.iter().map(|id| id.to_string()).collect(),
@@ -571,7 +515,7 @@ pub struct KeyboardModelChoice {
 }
 
 impl KeyboardModelChoice {
-    /// The picker's downloadable models only; Apple Speech is never mapped.
+    /// The picker's downloadable models only.
     pub fn validate(&self) -> Result<()> {
         let selection = TranscriptionSelection {
             model: self.model,
@@ -582,13 +526,7 @@ impl KeyboardModelChoice {
         if self.model.is_labs_gated() {
             return crate::transcription::models::validate_saved(&selection);
         }
-        let model = crate::transcription::models::validate(&selection)?;
-        match model.runtime {
-            crate::transcription::models::ModelRuntime::Gguf(_) => Ok(()),
-            crate::transcription::models::ModelRuntime::AppleSpeech => {
-                Err(eyre!("{} can't be switched to by input source", model.name))
-            }
-        }
+        crate::transcription::models::validate(&selection).map(|_| ())
     }
 }
 
@@ -668,9 +606,9 @@ impl AppSettings {
 
     pub fn load() -> Result<Self> {
         let path = path()?;
-        #[cfg_attr(not(hex_capture), allow(unused_mut))]
+        #[cfg_attr(not(appa_capture), allow(unused_mut))]
         let mut settings = Self::load_from(&path)?;
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         {
             let base = settings.clone();
             let read = |path: PathBuf| fs::read(path).ok();
@@ -686,13 +624,6 @@ impl AppSettings {
                 settings.migrations.push(SCRAWL_IMPORT_MIGRATION.into());
                 imported = true;
             }
-            if !settings.has_migration(SCRAWL_ROUTING_IMPORT_MIGRATION) {
-                settings.import_scrawl_routing(engine.as_deref());
-                settings
-                    .migrations
-                    .push(SCRAWL_ROUTING_IMPORT_MIGRATION.into());
-                imported = true;
-            }
             if imported
                 && path.exists()
                 && persistence::healthy_file(&path)
@@ -706,23 +637,16 @@ impl AppSettings {
     }
 
     /// Reads Scrawl's settings into `capture`, never writing Scrawl's
-    /// files: `engine` is `~/.config/scrawl/config.json` (transcriber,
-    /// captures folder, retention) and `app` is the app's shortcut file.
-    /// Missing or unreadable values keep Hex's defaults.
-    #[cfg(hex_capture)]
+    /// files: `engine` is `~/.config/scrawl/config.json` (captures
+    /// folder, retention) and `app` is the app's shortcut file.
+    /// Missing or unreadable values keep Appa's defaults.
+    #[cfg(appa_capture)]
     fn import_scrawl_settings(&mut self, engine: Option<&[u8]>, app: Option<&[u8]>) {
         if let Some(config) = engine.and_then(|bytes| {
             serde_json::from_slice::<serde_json::Value>(bytes)
                 .ok()
                 .filter(serde_json::Value::is_object)
         }) {
-            if config
-                .get("transcriber")
-                .and_then(serde_json::Value::as_str)
-                == Some("apple")
-            {
-                self.capture.transcriber = CaptureTranscriber::Apple;
-            }
             let home = crate::app_paths::home_dir();
             if let Some(folder) = config
                 .get("capturesDir")
@@ -750,37 +674,6 @@ impl AppSettings {
         }
     }
 
-    /// Reads the router's settings from Scrawl's `config.json` (`engine`):
-    /// its rules, `autoSend`, and the `smartRouting` and `jevRouting`
-    /// experiments, leniently as Scrawl reads them, leaving out the Jev key.
-    /// A missing or unreadable file keeps the defaults.
-    #[cfg(hex_capture)]
-    fn import_scrawl_routing(&mut self, engine: Option<&[u8]>) {
-        let Some(serde_json::Value::Object(root)) =
-            engine.and_then(|bytes| serde_json::from_slice(bytes).ok())
-        else {
-            return;
-        };
-        let mut warnings = Vec::new();
-        let own_host = self.capture.routing.config().agent_host.clone();
-        let own_opencode = self.capture.routing.config().agent_opencode.clone();
-        let mut imported = scrawl_capture::router_config_from_scrawl(&root, &mut warnings);
-        if own_host.is_some() {
-            imported.agent_host = own_host;
-        }
-        if own_opencode.is_some() {
-            imported.agent_opencode = own_opencode;
-        }
-        self.capture.routing = imported.into();
-        // A warning quotes the value it dropped, which may be the Jev key.
-        if !warnings.is_empty() {
-            tracing::info!(
-                count = warnings.len(),
-                "Scrawl routing settings were left out"
-            );
-        }
-    }
-
     /// The saved `labs` switches, read without loading, normalizing, or
     /// writing anything else.
     pub fn saved_labs() -> LabsSettings {
@@ -795,18 +688,6 @@ impl AppSettings {
             .and_then(|data| serde_json::from_slice::<File>(&data).ok())
             .map(|file| file.labs)
             .unwrap_or_default()
-    }
-
-    /// The saved `updates.channel`, read without loading, normalizing, or
-    /// writing anything else, so the updater thread never races a save.
-    pub fn saved_update_channel() -> Option<UpdateChannel> {
-        #[derive(Deserialize)]
-        struct File {
-            #[serde(default)]
-            updates: UpdateSettings,
-        }
-        let data = fs::read(path().ok()?).ok()?;
-        serde_json::from_slice::<File>(&data).ok()?.updates.channel
     }
 
     /// The saved settings as `load` would see them, for a reader that must
@@ -880,7 +761,7 @@ impl AppSettings {
         crate::meeting::watcher::wake();
         crate::labs::apply(&self.labs);
         screenshots::apply_screenshots(self);
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         {
             *CAPTURE_SETTINGS
                 .get_or_init(Default::default)
@@ -891,14 +772,12 @@ impl AppSettings {
             #[cfg(target_os = "macos")]
             crate::screenshots::reconcile_settings();
         }
-        HEX_MICROPHONE_ENABLED.store(self.experimental.hex_microphone, Ordering::Release);
-        crate::audio::hex_microphone::sync_from_settings(
-            self.experimental.hex_microphone_mode,
-            self.experimental.hex_microphone_comfort_noise,
-            self.experimental.hex_microphone_strength,
+        APPA_MICROPHONE_ENABLED.store(self.experimental.appa_microphone, Ordering::Release);
+        crate::audio::appa_microphone::sync_from_settings(
+            self.experimental.appa_microphone_mode,
+            self.experimental.appa_microphone_comfort_noise,
+            self.experimental.appa_microphone_strength,
         );
-        MEETING_SUMMARIES.store(self.meetings.summaries as u8, Ordering::Release);
-        crate::meeting::generator::set_summary_model(self.meetings.opencode_model.as_deref());
         MEETING_INDICATOR_ENABLED.store(self.meetings.show_recording_indicator, Ordering::Release);
         MEETING_INDICATOR_CORNER.store(
             self.meetings.recording_indicator_corner as u8,
@@ -918,7 +797,6 @@ impl AppSettings {
             Ordering::Release,
         );
         MEETING_SPEAKER_NAMES.store(self.meetings.speaker_names, Ordering::Release);
-        MEETING_LIVE_CHAPTERS.store(self.meetings.live_chapters, Ordering::Release);
         MEETING_STOP_WHEN_CALL_ENDS.store(self.meetings.stop_when_call_ends, Ordering::Release);
         MEETING_DESCRIPTIVE_FILENAMES.store(
             self.meetings.export.descriptive_filenames,
@@ -953,10 +831,7 @@ impl AppSettings {
         ));
         set_microphone_selection(self.microphone.as_deref());
         #[cfg(target_os = "macos")]
-        crate::dictation::config::update_dictation_profiles(
-            &self.dictation_processing,
-            self.labs.voice_prompt,
-        );
+        crate::dictation::config::update_dictation_profiles(&self.dictation_processing);
         chinese::apply_chinese_output(self.chinese_script, self.cjk_spacing);
         dictation_defaults::apply_dictation_defaults(self);
         crate::dictation::vocabulary::apply(&self.vocabulary, self.vocabulary_boost);
@@ -1011,19 +886,6 @@ impl AppSettings {
     /// Applies each one-time change this file has not seen, then records it
     /// so a later choice, such as switching back, sticks.
     fn apply_one_time_migrations(&mut self) {
-        self.apply_one_time_migrations_with(|model| {
-            crate::transcription::models::is_installed(model, "en")
-        });
-    }
-
-    fn apply_one_time_migrations_with(
-        &mut self,
-        installed: impl Fn(&crate::transcription::models::ModelDefinition) -> bool,
-    ) {
-        if !self.has_migration(STREAMING_ENGLISH_MIGRATION) {
-            self.switch_english_to_streaming_model(installed);
-            self.migrations.push(STREAMING_ENGLISH_MIGRATION.into());
-        }
         if !self.has_migration(MEETING_RETENTION_DEFAULT_MIGRATION) {
             if self.meetings.retention == Some(MeetingRetention::Forever) {
                 self.meetings.retention = None;
@@ -1031,29 +893,13 @@ impl AppSettings {
             self.migrations
                 .push(MEETING_RETENTION_DEFAULT_MIGRATION.into());
         }
-        self.migrate_meeting_summaries();
         self.migrate_meeting_labs();
         self.migrate_yearly_stats_lab();
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         if !self.has_migration(ANNOTATE_DEFAULT_MIGRATION) {
             self.capture.enabled = true;
             self.migrations.push(ANNOTATE_DEFAULT_MIGRATION.into());
         }
-    }
-
-    /// The two retired summary switches become `meetings.summaries` once.
-    pub(super) fn migrate_meeting_summaries(&mut self) {
-        if !self.has_migration(MEETING_SUMMARIES_MIGRATION) {
-            self.meetings.summaries = MeetingSummaries::from_retired(
-                self.meetings
-                    .summarize_with_apple_intelligence
-                    .unwrap_or(true),
-                self.meetings.summarize_with_opencode.unwrap_or(false),
-            );
-            self.migrations.push(MEETING_SUMMARIES_MIGRATION.into());
-        }
-        self.meetings.summarize_with_apple_intelligence = None;
-        self.meetings.summarize_with_opencode = None;
     }
 
     /// The four meeting labs that became Meetings › Settings rows carry
@@ -1081,10 +927,10 @@ impl AppSettings {
         self.migrations.iter().any(|applied| applied == id)
     }
 
-    /// Whether these settings come from before the `anomaly.hex` identity.
+    /// Whether these settings come from before the `io.github.akashpandadev.appa` identity.
     #[cfg(target_os = "macos")]
     pub(crate) fn predates_anomaly_identity(&self) -> bool {
-        !self.has_migration(ANOMALY_IDENTITY_MIGRATION)
+        !self.has_migration(APPA_IDENTITY_MIGRATION)
     }
 
     /// Records the identity check in the file at `path`, changing nothing else.
@@ -1092,72 +938,25 @@ impl AppSettings {
     pub(crate) fn record_anomaly_identity(&mut self, path: &std::path::Path) -> Result<()> {
         if self.predates_anomaly_identity() {
             let mut candidate = self.clone();
-            candidate.migrations.push(ANOMALY_IDENTITY_MIGRATION.into());
+            candidate.migrations.push(APPA_IDENTITY_MIGRATION.into());
             *self = self.update_at(&candidate, path, crate::policy::Policy::current())?;
         }
         Ok(())
-    }
-
-    /// English dictation moves to Parakeet Unified English, which streams
-    /// while the shortcut is held. The previous model stays downloaded and
-    /// in the recent models, one click away. Other languages and Auto keep
-    /// their model because Parakeet Unified is English-only. Only an installed
-    /// model is switched to, so an upgrade never leaves dictation waiting on a
-    /// download.
-    fn switch_english_to_streaming_model(
-        &mut self,
-        installed: impl Fn(&crate::transcription::models::ModelDefinition) -> bool,
-    ) {
-        if self.transcription.language != "en"
-            || self.transcription.model == TranscriptionModelId::ParakeetUnifiedEnglish
-        {
-            return;
-        }
-        let model =
-            crate::transcription::models::definition(TranscriptionModelId::ParakeetUnifiedEnglish);
-        if !installed(&model) {
-            return;
-        }
-        let selection = TranscriptionSelection {
-            model: model.id,
-            language: "en".into(),
-        };
-        if crate::transcription::models::validate(&selection).is_err() {
-            return;
-        }
-        tracing::info!(
-            from = self.transcription.model.as_str(),
-            "switched English dictation to the streaming English model"
-        );
-        self.remember_transcription(selection);
-    }
-
-    fn migrate_disabled_transcription_model(&mut self) {
-        if self.transcription.model.is_labs_gated()
-            || crate::transcription::models::definition(self.transcription.model).available()
-        {
-            return;
-        }
-        tracing::warn!(
-            model = self.transcription.model.as_str(),
-            "replaced a disabled transcription model"
-        );
-        self.transcription = TranscriptionSelection::default();
     }
 
     pub fn runtime_hotkeys(&self) -> RuntimeHotkeys {
         RuntimeHotkeys {
             dictation: self.dictation_hotkey.runtime(),
             paste_last: self.paste_last_hotkey.as_ref().map(HotkeyBinding::runtime),
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             capture: self.capture_on().then(|| self.capture.hotkey.runtime()),
-            #[cfg(not(hex_capture))]
+            #[cfg(not(appa_capture))]
             capture: None,
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             capture_replay: self
                 .active_capture_replay_hotkey()
                 .map(HotkeyBinding::runtime),
-            #[cfg(not(hex_capture))]
+            #[cfg(not(appa_capture))]
             capture_replay: None,
             raw_dictation: self
                 .raw_dictation_hotkey
@@ -1191,7 +990,7 @@ impl AppSettings {
     /// Labs › Second dictation shortcut's binding while it takes effect:
     /// its toggle on, bound, sharing no key with another active shortcut,
     /// and, on Linux and Windows, naming a key (both register a key). On
-    /// macOS a shortcut without a key can still run. Otherwise Hex matches,
+    /// macOS a shortcut without a key can still run. Otherwise Appa matches,
     /// suppresses, registers, and checks nothing for it.
     pub fn active_second_dictation_hotkey(&self) -> Option<&HotkeyBinding> {
         if !self.labs.second_dictation_shortcut {
@@ -1249,7 +1048,7 @@ impl AppSettings {
 
     /// Labs › Terminal paste shortcut's binding while it takes effect:
     /// Windows or Linux, its toggle on, bound, and sharing no key with
-    /// another active shortcut. Otherwise Hex registers, matches, and
+    /// another active shortcut. Otherwise Appa registers, matches, and
     /// checks nothing for it.
     #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
     pub fn active_terminal_paste_hotkey(&self) -> Option<&HotkeyBinding> {
@@ -1264,7 +1063,7 @@ impl AppSettings {
     }
 
     /// Annotate is on: the person hasn't turned it off.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     pub fn capture_on(&self) -> bool {
         self.capture.enabled
     }
@@ -1272,7 +1071,7 @@ impl AppSettings {
     /// Labs › Annotate last 15 seconds shortcut while it takes effect: macOS 27+,
     /// Annotate and the Lab on, bound, and sharing no key with another active
     /// shortcut.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     pub fn active_capture_replay_hotkey(&self) -> Option<&HotkeyBinding> {
         if !cfg!(target_os = "macos")
             || !self.capture_on()
@@ -1373,12 +1172,12 @@ pub fn shortcut_toggle() -> bool {
 }
 
 /// [`voice_filter_enabled`] for the running listener.
-pub fn hex_microphone_enabled() -> bool {
+pub fn appa_microphone_enabled() -> bool {
     crate::labs::Feature::VoiceFilter.shipped()
         && crate::labs::Feature::VoiceFilter.managed().is_none()
         && voice_filter_enabled(
-            HEX_MICROPHONE_ENABLED.load(Ordering::Acquire),
-            crate::audio::hex_microphone::driver_bundle_installed(),
+            APPA_MICROPHONE_ENABLED.load(Ordering::Acquire),
+            crate::audio::appa_microphone::driver_bundle_installed(),
         )
 }
 
@@ -1429,13 +1228,13 @@ pub fn refresh_layout_hotkeys() {
 }
 
 pub fn runtime_hotkeys() -> RuntimeHotkeys {
-    #[cfg_attr(not(hex_capture), allow(unused_mut))]
+    #[cfg_attr(not(appa_capture), allow(unused_mut))]
     let mut hotkeys = HOTKEYS
         .get_or_init(Default::default)
         .read()
         .unwrap_or_else(|error| error.into_inner())
         .runtime;
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     if scrawl_app_running() {
         hotkeys.capture = None;
         hotkeys.capture_replay = None;
@@ -1445,7 +1244,7 @@ pub fn runtime_hotkeys() -> RuntimeHotkeys {
 
 /// Paste Last's keycaps, from the settings last applied; none while it is
 /// unbound.
-#[cfg(all(target_os = "macos", hex_capture))]
+#[cfg(all(target_os = "macos", appa_capture))]
 pub fn paste_last_keycaps() -> Vec<String> {
     HOTKEYS
         .get_or_init(Default::default)
@@ -1484,14 +1283,14 @@ pub fn set_hotkey_capture_active(active: bool) {
 }
 
 /// Whether shortcut matching is suspended: a new shortcut binding is being
-/// recorded, or Labs › Pause from menu bar paused Hex. Every capture
+/// recorded, or Labs › Pause from menu bar paused Appa. Every capture
 /// shortcut reads this instead of `hotkey_capture_active` alone.
 pub fn shortcuts_suspended() -> bool {
     hotkey_capture_active() || crate::shortcut_pause::suspended()
 }
 
 /// The Dock policy while no Settings window is open. An open window always
-/// shows the icon: hiding it deactivates Hex asynchronously, which would drop
+/// shows the icon: hiding it deactivates Appa asynchronously, which would drop
 /// that window behind other applications.
 pub fn dock_icon_visible(show_dock_icon: bool, status_item_available: bool) -> bool {
     show_dock_icon || !status_item_available
@@ -1525,7 +1324,7 @@ pub fn set_dock_icon_visible(visible: bool) -> bool {
 #[cfg(target_os = "macos")]
 pub fn hide_application() {
     let Some(marker) = MainThreadMarker::new() else {
-        tracing::warn!("cannot hide Hex outside the main thread");
+        tracing::warn!("cannot hide Appa outside the main thread");
         return;
     };
     NSApplication::sharedApplication(marker).hide(None);
@@ -1558,13 +1357,13 @@ mod tests {
         let gnome = HotkeyBinding::linux_dictation_default(true);
         assert_eq!(gnome.keycaps(), ["Ctrl", "Alt", "Space"]);
         assert_ne!(gnome, HotkeyBinding::paste_last_default());
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         assert_ne!(gnome, HotkeyBinding::capture_default());
     }
 
     /// Annotate is on out of the box, so its shortcut and the rest of the
     /// defaults share no key on any OS.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     #[test]
     fn annotates_default_shortcuts_share_no_key() {
         let settings = AppSettings::default();
@@ -1574,77 +1373,47 @@ mod tests {
 
     /// A settings file from before Annotate was on by default turns it on
     /// once.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     #[test]
     fn annotate_turns_on_once_for_older_settings() {
         let mut settings = AppSettings {
-            migrations: vec![STREAMING_ENGLISH_MIGRATION.into()],
+            migrations: Vec::new(),
             ..AppSettings::default()
         };
         settings.capture.enabled = false;
-        settings.apply_one_time_migrations_with(|_| true);
+        settings.apply_one_time_migrations();
         assert!(settings.capture.enabled);
         settings.capture.enabled = false;
-        settings.apply_one_time_migrations_with(|_| true);
+        settings.apply_one_time_migrations();
         assert!(!settings.capture.enabled, "only once");
     }
 
-    /// The two retired summary switches become one choice once; On this Mac
-    /// wins over the old OpenCode fallback.
+    /// Settings from builds that titled and summarized meetings (with
+    /// Apple Intelligence or OpenCode) or wrote live chapters still load;
+    /// their retired keys are not written back.
     #[test]
-    fn retired_summary_switches_become_one_choice_once() {
-        let migrated = |meetings: &str| {
-            let mut settings: AppSettings =
-                serde_json::from_str(&format!(r#"{{"meetings":{meetings}}}"#)).unwrap();
-            settings.apply_one_time_migrations_with(|_| true);
-            assert!(settings.has_migration(MEETING_SUMMARIES_MIGRATION));
+    fn retired_meeting_summary_keys_still_load() {
+        for meetings in [
+            r#"{"summaries":"mac","live_chapters":true}"#,
+            r#"{"summaries":"opencode","opencode_model":"openai/gpt-5"}"#,
+            r#"{"summarize_with_apple_intelligence":true,"summarize_with_opencode":true}"#,
+        ] {
+            let mut settings: AppSettings = serde_json::from_str(&format!(
+                r#"{{"meetings":{meetings},"migrations":["meeting-summaries-choice"]}}"#
+            ))
+            .unwrap();
+            settings.apply_one_time_migrations();
             let written = serde_json::to_value(&settings).unwrap();
-            assert!(written["meetings"].get("summarize_with_opencode").is_none());
-            assert!(
-                written["meetings"]
-                    .get("summarize_with_apple_intelligence")
-                    .is_none()
-            );
-            settings.meetings.summaries
-        };
-        let mac = |or: MeetingSummaries| {
-            if cfg!(target_os = "macos") {
-                MeetingSummaries::Mac
-            } else {
-                or
+            for key in [
+                "summaries",
+                "opencode_model",
+                "live_chapters",
+                "summarize_with_opencode",
+                "summarize_with_apple_intelligence",
+            ] {
+                assert!(written["meetings"].get(key).is_none(), "{key}");
             }
-        };
-        use MeetingSummaries::{Off, OpenCode};
-        assert_eq!(migrated("{}"), mac(Off));
-        assert_eq!(
-            migrated(
-                r#"{"summarize_with_apple_intelligence":true,"summarize_with_opencode":true}"#
-            ),
-            mac(OpenCode)
-        );
-        assert_eq!(
-            migrated(
-                r#"{"summarize_with_apple_intelligence":false,"summarize_with_opencode":true}"#
-            ),
-            OpenCode
-        );
-        assert_eq!(
-            migrated(r#"{"summarize_with_opencode":true}"#),
-            mac(OpenCode)
-        );
-        assert_eq!(
-            migrated(r#"{"summarize_with_apple_intelligence":false}"#),
-            Off
-        );
-
-        // Later choices stick.
-        let mut settings: AppSettings = serde_json::from_str(
-            r#"{"meetings":{"summaries":"off","summarize_with_opencode":true},"migrations":["meeting-summaries-choice"]}"#,
-        )
-        .unwrap();
-        settings.apply_one_time_migrations_with(|_| true);
-        assert_eq!(settings.meetings.summaries, Off);
-        assert!(AppSettings::default().has_migration(MEETING_SUMMARIES_MIGRATION));
+        }
     }
 
     /// The meeting labs that became Meetings › Settings rows carry their
@@ -1653,7 +1422,7 @@ mod tests {
     fn retired_meeting_labs_become_meeting_settings_once() {
         let migrated = |json: &str| {
             let mut settings: AppSettings = serde_json::from_str(json).unwrap();
-            settings.apply_one_time_migrations_with(|_| true);
+            settings.apply_one_time_migrations();
             assert!(settings.has_migration(MEETING_LABS_SETTINGS_MIGRATION));
             let written = serde_json::to_value(&settings).unwrap();
             for retired in [
@@ -1687,7 +1456,7 @@ mod tests {
             r#"{"labs":{"stop_when_call_ends":true},"meetings":{"audio_retention":"day"},"migrations":["meeting-labs-settings"]}"#,
         )
         .unwrap();
-        settings.apply_one_time_migrations_with(|_| true);
+        settings.apply_one_time_migrations();
         assert!(!settings.meetings.stop_when_call_ends);
         assert_eq!(
             settings.meetings.audio_retention,
@@ -1702,7 +1471,7 @@ mod tests {
     fn retired_yearly_stats_becomes_dictation_stats_once() {
         let migrated = |json: &str| {
             let mut settings: AppSettings = serde_json::from_str(json).unwrap();
-            settings.apply_one_time_migrations_with(|_| true);
+            settings.apply_one_time_migrations();
             assert!(settings.has_migration(labs::YEARLY_STATS_MERGE_MIGRATION));
             let written = serde_json::to_value(&settings).unwrap();
             assert!(
@@ -1721,7 +1490,7 @@ mod tests {
             r#"{"labs":{"history_stats":false,"yearly_stats":true},"migrations":["yearly-stats-merge"]}"#,
         )
         .unwrap();
-        settings.apply_one_time_migrations_with(|_| true);
+        settings.apply_one_time_migrations();
         assert!(!settings.labs.history_stats);
         assert!(settings.labs.yearly_stats.is_none());
         assert!(AppSettings::default().has_migration(labs::YEARLY_STATS_MERGE_MIGRATION));
@@ -1763,7 +1532,7 @@ mod tests {
         settings.keyboard_model_switching.mappings.insert(
             "Japanese".into(),
             KeyboardModelChoice {
-                model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                model: TranscriptionModelId::ParakeetV2,
                 language: "ja".into(),
             },
         );
@@ -1821,7 +1590,7 @@ mod tests {
             DictationMode {
                 name: "Japanese".into(),
                 speech: Some(KeyboardModelChoice {
-                    model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                    model: TranscriptionModelId::ParakeetV2,
                     language: "ja".into(),
                 }),
                 ..DictationMode::default()
@@ -1850,9 +1619,9 @@ mod tests {
             ..AppSettings::default()
         })
         .unwrap();
-        file["transcription"]["recognition_hints"] = "Hex, rune\nKaffar".into();
+        file["transcription"]["recognition_hints"] = "Appa, rune\nKaffar".into();
         file["transcription_recents"] = serde_json::json!([
-            {"model": "parakeet_v3", "language": "de", "recognition_hints": "Old; Hex"},
+            {"model": "parakeet_v3", "language": "de", "recognition_hints": "Old; Appa"},
             {"model": "qwen3_asr06_b", "language": "en", "recognition_hints": "Rodolfo"},
         ]);
         fs::write(&dir.path, serde_json::to_vec(&file).unwrap()).unwrap();
@@ -1862,7 +1631,7 @@ mod tests {
             .iter()
             .map(|entry| entry.term.as_str())
             .collect();
-        assert_eq!(terms, ["Rune", "Hex", "Kaffar", "Rodolfo", "Old"]);
+        assert_eq!(terms, ["Rune", "Appa", "Kaffar", "Rodolfo", "Old"]);
         assert_eq!(loaded.vocabulary[0].sounds_like, ["rune's"]);
         assert_eq!(loaded.sound_effect_volume, 0.25);
         let written = fs::read_to_string(&dir.path).unwrap();
@@ -2238,7 +2007,7 @@ mod tests {
 
     #[test]
     fn the_setting_or_an_installed_driver_turns_the_voice_filter_on_and_labs_never_does() {
-        if env_hex_experimental_mic() {
+        if env_appa_experimental_mic() {
             return;
         }
         assert!(!voice_filter_enabled(false, false));
@@ -2288,19 +2057,8 @@ mod tests {
         );
         assert!(settings.show_dock_icon);
         assert_eq!(settings.transcription, AppSettings::default().transcription);
-        assert!(
-            !settings
-                .dictation_processing
-                .default_mode
-                .post_processing
-                .enabled
-        );
         assert!(!settings.meetings.enabled);
         assert_eq!(settings.meetings.output_folder, None);
-        assert_eq!(
-            settings.meetings.summaries,
-            MeetingSummaries::platform_default()
-        );
         assert!(settings.meetings.show_recording_indicator);
         assert_eq!(
             settings.meetings.recording_indicator_corner,
@@ -2310,7 +2068,7 @@ mod tests {
             settings
                 .meetings
                 .resolved_output_folder()
-                .ends_with("Hex Meetings")
+                .ends_with("Appa Meetings")
         );
         assert!(settings.text_replacements.is_empty());
     }
@@ -2453,113 +2211,14 @@ mod tests {
     }
 
     #[test]
-    fn existing_meeting_settings_summarize_by_default() {
+    fn existing_meeting_settings_load_with_defaults() {
         let settings: AppSettings =
             serde_json::from_str(r#"{"meetings":{"enabled":true}}"#).unwrap();
         assert!(settings.meetings.enabled);
-        assert_eq!(
-            settings.meetings.summaries,
-            MeetingSummaries::platform_default()
-        );
         assert!(settings.meetings.show_recording_indicator);
         assert_eq!(
             settings.meetings.recording_indicator_corner,
             MeetingIndicatorCorner::TopRight
-        );
-    }
-
-    fn english(model: TranscriptionModelId) -> String {
-        format!(
-            r#"{{"transcription":{{"model":"{}","language":"en"}}}}"#,
-            model.as_str()
-        )
-    }
-
-    #[test]
-    fn english_dictation_switches_to_the_installed_streaming_model_once() {
-        let mut settings: AppSettings =
-            serde_json::from_str(&english(TranscriptionModelId::ParakeetV3)).unwrap();
-        settings.apply_one_time_migrations_with(|_| true);
-        assert_eq!(
-            settings.transcription.model,
-            TranscriptionModelId::ParakeetUnifiedEnglish
-        );
-        assert!(settings.has_migration(STREAMING_ENGLISH_MIGRATION));
-        assert!(
-            settings
-                .transcription_recents
-                .iter()
-                .any(|recent| recent.model == TranscriptionModelId::ParakeetV3),
-            "the previous model stays one click away"
-        );
-
-        // Switching back after the migration sticks.
-        let dir = TestSettingsDir::new("streaming-english");
-        let mut chosen = settings.clone();
-        chosen.transcription.model = TranscriptionModelId::ParakeetV3;
-        chosen.write_to(&dir.path).unwrap();
-        let reloaded = AppSettings::load_from(&dir.path).unwrap();
-        assert_eq!(
-            reloaded.transcription.model,
-            TranscriptionModelId::ParakeetV3
-        );
-    }
-
-    #[test]
-    fn english_dictation_keeps_its_model_when_the_streaming_model_is_missing() {
-        let mut settings: AppSettings =
-            serde_json::from_str(&english(TranscriptionModelId::ParakeetV3)).unwrap();
-        settings.apply_one_time_migrations_with(|_| false);
-        assert_eq!(
-            settings.transcription.model,
-            TranscriptionModelId::ParakeetV3
-        );
-        assert!(
-            settings.has_migration(STREAMING_ENGLISH_MIGRATION),
-            "a later download never switches the model behind the user's back"
-        );
-    }
-
-    #[test]
-    fn other_languages_and_auto_keep_their_model() {
-        for language in ["de", "auto"] {
-            let model = crate::transcription::models::choices_for_runtime(language)
-                .iter()
-                .map(|choice| choice.model.id)
-                .find(|model| *model != TranscriptionModelId::ParakeetUnifiedEnglish)
-                .expect("a model for the language");
-            let dir = TestSettingsDir::new("streaming-other");
-            fs::write(
-                &dir.path,
-                format!(
-                    r#"{{"transcription":{{"model":"{}","language":"{language}"}}}}"#,
-                    model.as_str()
-                ),
-            )
-            .unwrap();
-            let settings = AppSettings::load_from(&dir.path).unwrap();
-            assert_eq!(settings.transcription.model, model);
-            assert_eq!(settings.transcription.language, language);
-            assert!(settings.has_migration(STREAMING_ENGLISH_MIGRATION));
-        }
-    }
-
-    #[test]
-    fn new_settings_need_no_one_time_migration() {
-        assert!(AppSettings::default().has_migration(STREAMING_ENGLISH_MIGRATION));
-        let dir = TestSettingsDir::new("streaming-new");
-        let settings = AppSettings {
-            transcription: TranscriptionSelection {
-                model: TranscriptionModelId::ParakeetV3,
-                language: "en".into(),
-            },
-            ..AppSettings::default()
-        };
-        settings.write_to(&dir.path).unwrap();
-        let reloaded = AppSettings::load_from(&dir.path).unwrap();
-        assert_eq!(
-            reloaded.transcription.model,
-            TranscriptionModelId::ParakeetV3
         );
     }
 
@@ -2618,7 +2277,7 @@ mod tests {
     impl TestSettingsDir {
         fn new(prefix: &str) -> Self {
             let directory = std::env::temp_dir().join(format!(
-                "hex-{prefix}-{}-{}",
+                "appa-{prefix}-{}-{}",
                 std::process::id(),
                 SETTINGS_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed),
             ));
@@ -2862,7 +2521,7 @@ mod tests {
     #[test]
     fn retired_commands_settings_load_cleanly_and_survive_saves() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-retired-commands-{}-{}",
+            "appa-retired-commands-{}-{}",
             std::process::id(),
             SETTINGS_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -2899,7 +2558,7 @@ mod tests {
     #[test]
     fn retired_voice_action_settings_load_cleanly_and_survive_saves() {
         let directory = std::env::temp_dir().join(format!(
-            "hex-retired-voice-action-{}-{}",
+            "appa-retired-voice-action-{}-{}",
             std::process::id(),
             SETTINGS_TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed)
         ));
@@ -3100,16 +2759,6 @@ mod tests {
         assert!(encoded.contains(r#""language":"auto""#));
         assert_eq!(decoded.transcription, settings.transcription);
         assert!(crate::transcription::models::validate(&decoded.transcription).is_ok());
-    }
-
-    #[test]
-    fn disabled_apple_speech_selection_migrates_to_the_default_model() {
-        let mut settings: AppSettings =
-            serde_json::from_str(r#"{"transcription":{"model":"apple_speech","language":"de"}}"#)
-                .unwrap();
-
-        settings.migrate_disabled_transcription_model();
-        assert_eq!(settings.transcription, TranscriptionSelection::default());
     }
 
     #[test]
@@ -3622,50 +3271,5 @@ mod tests {
                 ..Default::default()
             }
         );
-    }
-
-    #[cfg(hex_capture)]
-    #[test]
-    fn scrawls_routing_imports_without_its_jev_key() {
-        let engine = br#"{
-            "autoSend": false,
-            "jevApiKey": "not-a-real-key",
-            "experiments": { "smartRouting": true, "jevRouting": "on" },
-            "routing": {
-                "sites": { "http://localhost:5173": "~/code/site" },
-                "undoWindowSec": 120
-            }
-        }"#;
-        let mut settings = AppSettings::default();
-        settings.import_scrawl_routing(Some(engine));
-        let config = settings.capture.routing.config();
-        assert!(!config.send_captures);
-        assert!(config.smart_routing && config.jev_routing);
-        assert_eq!(config.undo_window_sec, Some(120));
-        assert_eq!(
-            config
-                .sites
-                .get("http://localhost:5173")
-                .map(String::as_str),
-            Some("~/code/site")
-        );
-        assert_eq!(config.jev_api_key, None);
-
-        let saved = serde_json::to_string(&settings).unwrap();
-        assert!(!saved.contains("not-a-real-key"));
-        let read: AppSettings = serde_json::from_str(&saved).unwrap();
-        assert_eq!(read.capture.routing, settings.capture.routing);
-
-        // A key typed into settings.json is dropped on read.
-        let typed = saved.replace("\"jevApiKey\":null", "\"jevApiKey\":\"x\"");
-        assert_ne!(typed, saved);
-        let read: AppSettings = serde_json::from_str(&typed).unwrap();
-        assert_eq!(read.capture.routing.config().jev_api_key, None);
-
-        // Nothing to read keeps the defaults.
-        let mut settings = AppSettings::default();
-        settings.import_scrawl_routing(None);
-        settings.import_scrawl_routing(Some(b"not json"));
-        assert_eq!(settings.capture.routing, CaptureRouting::default());
     }
 }

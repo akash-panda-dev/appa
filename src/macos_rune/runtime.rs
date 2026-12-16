@@ -11,13 +11,12 @@ use crate::app_settings::AppSettings;
 use crate::desktop::activity::{DesktopActivity, last_completed_at};
 use crate::desktop::events::{EventReader, VoiceState};
 use crate::desktop::host::{
-    DesktopListenerSnapshot, DesktopShortcuts, DesktopTranscriptionSnapshot, DesktopUpdateStatus,
-    ListenerStatus,
+    DesktopListenerSnapshot, DesktopShortcuts, DesktopTranscriptionSnapshot, ListenerStatus,
 };
 use crate::transcription::models::TranscriptionSelection;
 use crate::transcription::preparation::TranscriptionPreparation;
 
-use super::{Published, RUNTIME_TICK, Request, Shared, UPDATER, lock, update_status};
+use super::{Published, RUNTIME_TICK, Request, Shared, lock};
 
 /// Idle poll interval when the Settings window and status menu are closed and
 /// no dictation, preparation, or layout-switch debounce is active. Matches the
@@ -68,8 +67,6 @@ pub(super) fn run_runtime(
     let mut applied_history_retention = runtime.settings.history_retention;
     let initial = Arc::new(runtime.publish());
     let mut last_running = initial.listener.running;
-    let mut last_update_status = initial.update_status.clone();
-    let mut last_update_notes = initial.update_notes.clone();
     *lock(&shared.published) = Some(initial);
     for wake in lock(&shared.wakers).iter() {
         wake();
@@ -103,36 +100,16 @@ pub(super) fn run_runtime(
         let preparation_active = runtime.preparation.is_active();
         let running =
             runtime.recognition_start.is_none() && lock(&runtime.listener_failure).is_none();
-        let update = update_status();
         let ui_open = super::window_visible() || super::status_item::is_menu_open();
-        let check_notes = update != last_update_status
-            || matches!(update, DesktopUpdateStatus::ReadyToRestart)
-            || (ui_open && last_update_notes.is_some());
-        let notes = check_notes.then(|| UPDATER.get().and_then(crate::updater::Updater::notes));
-        let notes_changed = notes
-            .as_ref()
-            .is_some_and(|next| next != &last_update_notes);
         let model_menu_stale = ui_open
             && runtime
                 .model_menu_cache
                 .needs_refresh(&runtime.settings, preparation_active, now);
-        if !dirty
-            && !preparation_active
-            && running == last_running
-            && update == last_update_status
-            && !notes_changed
-            && !model_menu_stale
-        {
+        if !dirty && !preparation_active && running == last_running && !model_menu_stale {
             continue;
         }
-        let published = Arc::new(runtime.publish_with(
-            now,
-            update,
-            notes.unwrap_or_else(|| last_update_notes.clone()),
-        ));
+        let published = Arc::new(runtime.publish_with(now));
         last_running = published.listener.running;
-        last_update_status = published.update_status.clone();
-        last_update_notes = published.update_notes.clone();
         let new_retention = (published.settings.history_retention != applied_history_retention)
             .then_some(published.settings.history_retention);
         let changed = {
@@ -242,7 +219,7 @@ impl ModelMenuCache {
         settings: &AppSettings,
         preparing: bool,
         now: Instant,
-        installed: impl Fn(&crate::transcription::models::ModelDefinition, &str) -> bool,
+        installed: impl Fn(&crate::transcription::models::ModelDefinition) -> bool,
     ) -> Vec<crate::desktop::tray_menu::ModelMenuEntry> {
         if let Some(cached) = self.state.borrow().as_ref()
             && cached.revision == settings.source.revision
@@ -282,9 +259,8 @@ impl Runtime {
                 // A saved file still needs its check even when the choice
                 // names it again; one with no file has nothing to load.
                 let same = same_model_and_language(&selection, &self.settings.transcription);
-                let check = crate::transcription::models::validate(&selection).is_ok_and(|model| {
-                    crate::transcription::models::needs_check(&model, &selection.language)
-                });
+                let check = crate::transcription::models::validate(&selection)
+                    .is_ok_and(|model| crate::transcription::models::needs_check(&model));
                 if !same || check {
                     self.start_preparation(selection, true);
                 }
@@ -449,7 +425,7 @@ impl Runtime {
         true
     }
 
-    /// Feeds one foreground read to the app switcher. Hex's own window and a
+    /// Feeds one foreground read to the app switcher. Appa's own window and a
     /// moment with no application in front carry no mode, so they leave the
     /// last match and any switch it scheduled alone. A dictation that records
     /// or transcribes, or a meeting that records, holds a due switch until it
@@ -515,7 +491,7 @@ impl Runtime {
             changed = true;
         }
         changed |= self.switch_with_keyboard(now);
-        // Read the frontmost application only while the lab is on. Hex's own
+        // Read the frontmost application only while the lab is on. Appa's own
         // window names no mode and is ignored.
         if self.settings.labs.app_model_switching {
             let (application, bundle_name) =
@@ -538,7 +514,7 @@ impl Runtime {
                 .flatten();
             let result = result.and_then(|selection| {
                 crate::transcription::models::validate(&selection).map_err(|e| e.to_string())?;
-                // Only a preparation that changes what Hex runs replaces the
+                // Only a preparation that changes what Appa runs replaces the
                 // saved choice: a check of that same model, or of a lost
                 // import's fallback, leaves the saved selection alone.
                 let effective =
@@ -597,19 +573,10 @@ impl Runtime {
     }
 
     fn publish(&self) -> Published {
-        self.publish_with(
-            Instant::now(),
-            update_status(),
-            UPDATER.get().and_then(crate::updater::Updater::notes),
-        )
+        self.publish_with(Instant::now())
     }
 
-    fn publish_with(
-        &self,
-        now: Instant,
-        update_status: DesktopUpdateStatus,
-        update_notes: Option<crate::desktop::host::UpdateNotes>,
-    ) -> Published {
+    fn publish_with(&self, now: Instant) -> Published {
         let preparation = self.preparation.status();
         let failure = lock(&self.listener_failure).clone();
         let running = self.recognition_start.is_none() && failure.is_none();
@@ -640,8 +607,6 @@ impl Runtime {
                 preparing: preparation.model,
                 backend: None,
             },
-            update_status,
-            update_notes,
             settings: self.settings.clone(),
             model_menu: self.model_menu_cache.get_with(
                 &self.settings,

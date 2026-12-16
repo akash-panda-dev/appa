@@ -1,5 +1,6 @@
 use super::*;
 use crate::capture_host::{TimedWord, Timeline};
+use crate::transcription::models::TranscriptionModelId;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn heard(index: usize) -> HeardPiece {
@@ -71,13 +72,9 @@ fn rolling_pieces_join_exactly_like_batch_with_one_global_lag_correction() {
         serde_json::to_value(expected).unwrap()
     );
     assert_eq!(result.text, vec!["echo"; calls.len()].join(" "));
-    let lag = crate::capture_host::word_lag(TranscriptionModelId::default()).unwrap();
     let mut offset = 0;
     for (index, piece) in calls.iter().enumerate() {
-        assert_eq!(
-            result.words[index * 2].t0,
-            (offset / 16 + 600 - lag.start_after_pause) as u64
-        );
+        assert_eq!(result.words[index * 2].t0, (offset / 16 + 600) as u64);
         offset += piece.len() as i64;
     }
 }
@@ -231,7 +228,7 @@ fn trimming_submitted_audio_or_a_tiny_tail_uses_full_batch() {
 #[test]
 fn timeline_leading_silence_gaps_and_rate_reopen_match_wav_sample_for_sample() {
     use crate::audio::CaptureInstant;
-    let dir = std::env::temp_dir().join(format!("hex-rolling-clock-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("appa-rolling-clock-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("audio.wav");
     let calls = Arc::new(Mutex::new(Vec::new()));
@@ -293,7 +290,8 @@ fn model_selection_change_discards_completed_words_before_fallback() {
 #[test]
 fn stalled_asr_leaves_the_entire_wav_intact() {
     use crate::audio::CaptureInstant;
-    let dir = std::env::temp_dir().join(format!("hex-rolling-backpressure-{}", std::process::id()));
+    let dir =
+        std::env::temp_dir().join(format!("appa-rolling-backpressure-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let (queued, jobs) = mpsc::channel();
     let rolling = Rolling::new(

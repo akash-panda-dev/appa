@@ -1,4 +1,4 @@
-//! The shared vocabulary: names Hex should know (people, projects,
+//! The shared vocabulary: names Appa should know (people, projects,
 //! products), each with spellings a transcript may show instead ("sounds
 //! like"). Search uses it to find a term's likely mis-transcriptions,
 //! prompts can read it through [`terms`], Parakeet biases its transcripts
@@ -266,7 +266,7 @@ pub fn entries() -> Vec<VocabularyEntry> {
 
 /// Whether the selected dictation model would read vocabulary terms at all:
 /// Parakeet biases with a boost other than Off; Whisper and Qwen3-ASR read
-/// them as a prompt; Apple Speech and other models ignore them. Read as a capture becomes real, before reading
+/// them as a prompt; other models ignore them. Read as a capture becomes real, before reading
 /// the screen, and again before giving up its live stream.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn uses_terms() -> bool {
@@ -496,21 +496,6 @@ pub(crate) fn correct_sounds_like(transcript: &mut transcribe_cpp::Transcript) {
     correct(transcript, &corrections);
 }
 
-/// [`correct_sounds_like`] for an Apple Speech transcript, which takes no
-/// vocabulary: corrected only with Labs › Misheard as for every model on.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) fn correct_spellings_only(
-    transcript: &mut crate::transcription::transcript::Transcript,
-) {
-    if !corrects_spellings_only() {
-        return;
-    }
-    let Some(corrections) = sounds_like_corrections() else {
-        return;
-    };
-    correct_hex(transcript, &corrections);
-}
-
 /// Labs › Sound-alike vocabulary: the saved and mode terms (never screen
 /// terms, which nobody chose) a whole-clip transcript's names and split
 /// compounds are spelled as. `None` while the lab or the boost is off or the
@@ -550,28 +535,6 @@ pub(crate) fn correct_sound_alikes(transcript: &mut transcribe_cpp::Transcript, 
     );
 }
 
-/// [`correct_sound_alikes`] for an Apple Speech transcript.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) fn correct_sound_alikes_in(
-    transcript: &mut crate::transcription::transcript::Transcript,
-    language: &str,
-) {
-    let Some(terms) = sound_alike_terms() else {
-        return;
-    };
-    let terms: Vec<&str> = terms.iter().map(String::as_str).collect();
-    sound_alike_texts(
-        &terms,
-        language,
-        &mut transcript.text,
-        transcript
-            .segments
-            .iter_mut()
-            .map(|segment| &mut segment.text),
-        transcript.words.iter_mut().map(|word| &mut word.text),
-    );
-}
-
 fn sound_alike_texts<'a>(
     terms: &[&str],
     language: &str,
@@ -587,21 +550,6 @@ fn sound_alike_texts<'a>(
     for word in words {
         *word = apply(terms, word, language);
     }
-}
-
-fn correct_hex(
-    transcript: &mut crate::transcription::transcript::Transcript,
-    corrections: &SoundsLikeCorrections,
-) {
-    correct_texts(
-        &mut transcript.text,
-        transcript
-            .segments
-            .iter_mut()
-            .map(|segment| &mut segment.text),
-        transcript.words.iter_mut().map(|word| &mut word.text),
-        corrections,
-    );
 }
 
 fn correct(transcript: &mut transcribe_cpp::Transcript, corrections: &SoundsLikeCorrections) {
@@ -926,7 +874,7 @@ mod tests {
             serde_json::to_string(&file).unwrap(),
             r#"{"vocabulary":["Rune",{"term":"OpenCode","sounds_like":["open code"]},"Kaffar"]}"#
         );
-        // Replies to `hex vocabulary` keep the object form.
+        // Replies to `appa vocabulary` keep the object form.
         assert_eq!(
             serde_json::to_string(&entry("Rune", &[])).unwrap(),
             r#"{"term":"Rune"}"#
@@ -986,7 +934,7 @@ mod tests {
     #[test]
     fn screen_terms_never_evict_saved_vocabulary_from_qwen() {
         let saved = vec![
-            entry("Hex", &[]),
+            entry("Appa", &[]),
             entry("OpenCode", &["open code"]),
             entry("Rune", &[]),
         ];
@@ -1343,27 +1291,6 @@ mod tests {
     }
 
     #[test]
-    fn an_apple_speech_transcript_is_corrected_like_a_gguf_one() {
-        use crate::transcription::transcript::{Transcript, TranscriptSegment};
-        let corrections = corrections_for(&[entry("Wealthsimple", &["well simple"])]).unwrap();
-        let segment = |text: &str| TranscriptSegment {
-            start_ms: 0,
-            end_ms: 1_000,
-            text: text.into(),
-        };
-        let mut transcript = Transcript {
-            text: "Open well simple today.".into(),
-            segments: vec![segment("Open well simple today.")],
-            words: vec![segment("well"), segment("simple")],
-        };
-        correct_hex(&mut transcript, &corrections);
-        assert_eq!(transcript.text, "Open Wealthsimple today.");
-        assert_eq!(transcript.segments[0].text, "Open Wealthsimple today.");
-        // A two-word spelling never matches inside one timed word.
-        assert_eq!(transcript.words[0].text, "well");
-    }
-
-    #[test]
     fn a_multi_word_spelling_corrects_text_and_segments_but_not_words() {
         let corrections = corrections_for(&[entry("OpenCode", &["open code"])]).unwrap();
         let mut transcript = timed_transcript("use open code now", &["use", "open", "code", "now"]);
@@ -1469,7 +1396,8 @@ mod tests {
 
     #[test]
     fn saved_entries_read_without_loading_settings() {
-        let directory = std::env::temp_dir().join(format!("hex-vocabulary-{}", std::process::id()));
+        let directory =
+            std::env::temp_dir().join(format!("appa-vocabulary-{}", std::process::id()));
         std::fs::create_dir_all(&directory).unwrap();
         let path = directory.join("settings.json");
         assert_eq!(read_from(&path).unwrap(), []);

@@ -1,12 +1,12 @@
 //! Speech models already on this computer: GGUF files in the Hugging Face
 //! hub cache (`$HF_HUB_CACHE`, else `$HF_HOME/hub`, else
 //! `~/.cache/huggingface/hub`). A scan runs only when the model picker or
-//! onboarding's model step opens (or `hex model list`/`hex model status`
+//! onboarding's model step opens (or `appa model list`/`appa model status`
 //! runs), never in the background, and reads headers alone (`gguf_header`,
 //! the same checks as an import). Each file's result is kept per path, size,
 //! modification time, and file ID, so an unchanged file is never read twice.
 //!
-//! Hex never writes or deletes inside the cache. A file whose blob name is a
+//! Appa never writes or deletes inside the cache. A file whose blob name is a
 //! catalog model's pinned SHA-256 (with its size) counts as that model
 //! already downloaded, used in place; any other compatible file is offered
 //! under "Found on this computer" and, once chosen, is hashed in full once
@@ -29,7 +29,7 @@ use super::models::{MODELS, ModelDefinition, ModelRuntime, TranscriptionModelId,
 /// One compatible GGUF found in the cache.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
-    /// The snapshot path, which Hex reads in place.
+    /// The snapshot path, which Appa reads in place.
     pub path: PathBuf,
     /// `owner/name` from the cache folder (`models--owner--name`).
     pub repository: String,
@@ -284,14 +284,14 @@ fn inspect(
     let header = match super::gguf_header::read(path) {
         Ok(header) => header,
         Err(error) => {
-            tracing::debug!(path = %path.display(), %error, "skipping a cached file Hex can't read");
+            tracing::debug!(path = %path.display(), %error, "skipping a cached file Appa can't read");
             return None;
         }
     };
     let profile = match super::custom_models::profile_of(&header, &file_name, types) {
         Ok(profile) => profile,
         Err(error) => {
-            tracing::debug!(path = %path.display(), %error, "skipping a cached model Hex can't run");
+            tracing::debug!(path = %path.display(), %error, "skipping a cached model Appa can't run");
             return None;
         }
     };
@@ -325,9 +325,7 @@ fn catalog_match(
     MODELS
         .iter()
         .find(|model| {
-            let ModelRuntime::Gguf(artifact) = &model.runtime else {
-                return false;
-            };
+            let ModelRuntime::Gguf(artifact) = &model.runtime;
             artifact.bytes == bytes
                 && match blob_sha256 {
                     Some(sha256) => sha256 == artifact.sha256,
@@ -367,10 +365,8 @@ fn catalog_found(
     model: TranscriptionModelId,
 ) -> Found {
     let definition = super::models::definition(model);
-    let (architecture, variant) = match &definition.runtime {
-        ModelRuntime::Gguf(artifact) => (artifact.architecture, artifact.variant.to_string()),
-        ModelRuntime::AppleSpeech => ("", String::new()),
-    };
+    let ModelRuntime::Gguf(artifact) = &definition.runtime;
+    let (architecture, variant) = (artifact.architecture, artifact.variant.to_string());
     Found {
         path: path.to_path_buf(),
         repository: repository.to_owned(),
@@ -393,8 +389,8 @@ fn catalog_found(
     }
 }
 
-/// A catalog model Hex uses from another app's download: where it is, and
-/// the receipt of the full check Hex made when it was first used.
+/// A catalog model Appa uses from another app's download: where it is, and
+/// the receipt of the full check Appa made when it was first used.
 #[derive(Deserialize, Serialize)]
 struct Adopted {
     path: PathBuf,
@@ -415,9 +411,7 @@ fn adopted(model: &ModelDefinition) -> Option<Adopted> {
 /// Where a catalog model already used from another app's download is, while
 /// that file is still there at the pinned size.
 pub fn adopted_catalog(model: &ModelDefinition) -> Option<PathBuf> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
-        return None;
-    };
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
     adopted(model)
         .map(|adopted| adopted.path)
         .filter(|path| fs::metadata(path).is_ok_and(|metadata| metadata.len() == artifact.bytes))
@@ -435,7 +429,7 @@ pub fn catalog_candidate(model: &ModelDefinition) -> Option<PathBuf> {
     })
 }
 
-/// Hex's note of the found file the person forgot for a catalog model, so
+/// Appa's note of the found file the person forgot for a catalog model, so
 /// the next scan doesn't count it as downloaded again.
 fn forgotten_file(model: &ModelDefinition) -> Result<PathBuf> {
     Ok(models_dir()?
@@ -453,7 +447,7 @@ pub fn is_forgotten(model: &ModelDefinition, path: &Path) -> bool {
     forgotten(model).is_some_and(|forgotten| forgotten == path)
 }
 
-/// Whether the adopted file still holds the receipt of Hex's full check.
+/// Whether the adopted file still holds the receipt of Appa's full check.
 pub fn catalog_verified(model: &ModelDefinition) -> bool {
     adopted(model).is_some_and(|adopted| {
         fs::metadata(&adopted.path).is_ok_and(|metadata| adopted.receipt.holds(&metadata))
@@ -462,15 +456,13 @@ pub fn catalog_verified(model: &ModelDefinition) -> bool {
 
 /// Uses `path`, another app's download of `model`, where it is: hashed in
 /// full against the pinned SHA-256 the first time, and again only when its
-/// size, modification time, or file ID change. Hex writes only its own record.
+/// size, modification time, or file ID change. Appa writes only its own record.
 pub fn adopt_catalog(
     model: &ModelDefinition,
     path: &Path,
     canceled: &AtomicBool,
 ) -> Result<PathBuf> {
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
-        bail!("{} has no file to check", model.name);
-    };
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
     if let Some(adopted) = adopted(model)
         && adopted.path == path
         && fs::metadata(path).is_ok_and(|metadata| adopted.receipt.holds(&metadata))
@@ -480,14 +472,14 @@ pub fn adopt_catalog(
     let metadata = fs::metadata(path)?;
     if metadata.len() != artifact.bytes {
         bail!(
-            "{} found on this computer is not the size Hex pins",
+            "{} found on this computer is not the size Appa pins",
             model.name
         );
     }
     let sha256 = super::models::sha256_hex(path, Some(canceled))?;
     if sha256 != artifact.sha256.as_ref() {
         bail!(
-            "{} found on this computer doesn't match the checksum Hex pins",
+            "{} found on this computer doesn't match the checksum Appa pins",
             model.name
         );
     }
@@ -511,7 +503,7 @@ pub fn adopt_catalog(
     Ok(path.to_path_buf())
 }
 
-/// Forgets a catalog model found on this computer: Hex's record goes and
+/// Forgets a catalog model found on this computer: Appa's record goes and
 /// the file no longer counts as downloaded; the file stays where it is.
 pub fn forget_catalog(model: &ModelDefinition) -> Result<()> {
     let candidate = catalog_candidate(model);
@@ -597,7 +589,7 @@ mod tests {
 
     fn temporary(name: &str) -> PathBuf {
         let directory =
-            std::env::temp_dir().join(format!("hex-found-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-found-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).unwrap();
         directory
@@ -688,9 +680,7 @@ mod tests {
     fn a_scan_finds_catalog_matches_and_compatible_files_without_writing() {
         let hub = temporary("scan");
         let v3 = super::super::models::definition(TranscriptionModelId::ParakeetV3);
-        let ModelRuntime::Gguf(artifact) = &v3.runtime else {
-            unreachable!("Parakeet v3 is a GGUF model")
-        };
+        let ModelRuntime::Gguf(artifact) = &v3.runtime;
         cache(
             &hub,
             artifact.repository,
@@ -711,7 +701,7 @@ mod tests {
             Some(&contents),
             0,
         );
-        // Not a model Hex can run, and not a GGUF at all.
+        // Not a model Appa can run, and not a GGUF at all.
         cache(
             &hub,
             "someone/broken",
@@ -860,9 +850,8 @@ mod tests {
         let (model, artifact) = MODELS
             .iter()
             .filter(|model| !model.id.is_custom())
-            .filter_map(|model| match &model.runtime {
-                ModelRuntime::Gguf(artifact) => Some((model, artifact)),
-                ModelRuntime::AppleSpeech => None,
+            .map(|model| match &model.runtime {
+                ModelRuntime::Gguf(artifact) => (model, artifact),
             })
             .min_by_key(|(_, artifact)| artifact.bytes)
             .unwrap();
@@ -897,7 +886,7 @@ mod tests {
         assert!(is_forgotten(model, &path));
         assert_eq!(catalog_candidate(model), None);
         assert!(!super::super::models::is_in_place(model));
-        assert!(!super::super::models::is_installed(model, "en"));
+        assert!(!super::super::models::is_installed(model));
         assert_eq!(snapshot_of(&hub), before, "the cache is never written");
         CACHE
             .lock()
@@ -917,9 +906,7 @@ mod tests {
         // A model the other tests here don't push, so the shared scan cache
         // can't answer with their files.
         let model = super::super::models::definition(TranscriptionModelId::CohereTranscribe);
-        let ModelRuntime::Gguf(artifact) = &model.runtime else {
-            unreachable!("Cohere is a GGUF model")
-        };
+        let ModelRuntime::Gguf(artifact) = &model.runtime;
         let path = cache(
             &hub,
             artifact.repository,
@@ -944,10 +931,10 @@ mod tests {
             .last
             .push(found);
         // Another app's file at the pinned size counts as installed, but
-        // nothing may call it ready before Hex has checked it.
-        assert!(super::super::models::is_installed(&model, "en"));
+        // nothing may call it ready before Appa has checked it.
+        assert!(super::super::models::is_installed(&model));
         assert!(!super::super::models::is_verified(&model));
-        assert!(!super::super::models::is_ready(&model, "en"));
+        assert!(!super::super::models::is_ready(&model));
         // The record adopt_catalog writes once its full hash matches.
         fs::create_dir_all(adopted_file(&model).unwrap().parent().unwrap()).unwrap();
         super::super::models::write_json_atomically(
@@ -959,7 +946,7 @@ mod tests {
         )
         .unwrap();
         assert!(catalog_verified(&model));
-        assert!(super::super::models::is_ready(&model, "en"));
+        assert!(super::super::models::is_ready(&model));
         CACHE
             .lock()
             .unwrap_or_else(|error| error.into_inner())
@@ -979,9 +966,8 @@ mod tests {
         let (v3, artifact) = MODELS
             .iter()
             .filter(|model| !model.id.is_custom())
-            .filter_map(|model| match &model.runtime {
-                ModelRuntime::Gguf(artifact) => Some((model, artifact)),
-                ModelRuntime::AppleSpeech => None,
+            .map(|model| match &model.runtime {
+                ModelRuntime::Gguf(artifact) => (model, artifact),
             })
             .min_by_key(|(_, artifact)| artifact.bytes)
             .unwrap();

@@ -2,13 +2,13 @@
 //! finishes it as if the shortcut were pressed again, and the phrase never
 //! reaches the pasted text.
 //!
-//! Matching reuses [`super::voice_prompt::words`], so it is whole-word and
+//! Matching reuses [`super::phrase::words`], so it is whole-word and
 //! case- and punctuation-insensitive the same way a voice prompt's is:
 //! "Stop dictation." matches, while "stops dictation" and "stop dictations"
 //! don't. A hyphen joins a word, so "stop-dictation" is one word and doesn't
 //! match the two-word phrase.
 
-use super::voice_prompt::{trim_joining_end, words};
+use super::phrase::{trim_joining_end, words};
 
 /// The phrase Labs › Stop phrase ends a hands-free dictation with.
 pub const DEFAULT_PHRASE: &str = "stop dictation";

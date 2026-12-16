@@ -6,7 +6,6 @@
 /// Spanish, Ukrainian.
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
-    ("Sent to", ["Wysłano do", "已发送到", "送信先", "Gesendet an", "Enviado a", "Надіслано до"]),
     ("Nothing here yet", ["Jeszcze nic tu nie ma", "这里还没有内容", "まだ何もありません", "Noch nichts hier", "Aún no hay nada aquí", "Тут ще нічого немає"]),
     ("Dictations, annotations, and captures show here.", ["Tutaj pojawiają się dyktowania, adnotacje i zrzuty ekranu.", "听写、标注和截图会显示在这里。", "音声入力、注釈、キャプチャがここに表示されます。", "Diktate, Anmerkungen und Aufnahmen erscheinen hier.", "Los dictados, las anotaciones y las capturas aparecen aquí.", "Тут з’являються диктування, анотації та знімки."]),
     ("Move to Trash…", ["Przenieś do kosza…", "移到废纸篓…", "ゴミ箱に入れる…", "In den Papierkorb legen…", "Trasladar a la papelera…", "Перемістити в смітник…"]),

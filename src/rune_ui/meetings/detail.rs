@@ -192,7 +192,7 @@ pub(super) fn detail(ui: &Ui, p: Paint, meeting: &Meeting, layer: &mut Vec<El>) 
                     .center_y()
                     .child(Loader::new().build(p.k))
                     .child(
-                        text(notes_running_label(ui))
+                        text(notes_running_label())
                             .font(DESCRIPTION)
                             .color(p.muted()),
                     ),
@@ -385,25 +385,6 @@ pub(super) fn overflow(ui: &Ui, p: Paint, meeting: &Meeting, layer: &mut Vec<El>
                 );
             }),
         );
-        items += 1;
-    }
-    if meeting.status == Status::Complete && notes_available(ui) {
-        if meeting.notes_running {
-            menu = menu.item(MenuItem::new(tr("Summarizing…")).disabled(true));
-        } else {
-            let id = meeting.id.clone();
-            menu = menu.item(
-                MenuItem::new(if meeting.summary.is_some() {
-                    tr("Regenerate summary")
-                } else {
-                    tr("Summarize")
-                })
-                .on_select(move |ui: &mut Ui| {
-                    ui.open = None;
-                    ask(ui, MeetingRequest::Summarize(id.clone()));
-                }),
-            );
-        }
         items += 1;
     }
     menu = super::again::menu_items(ui, meeting, menu, &mut items);

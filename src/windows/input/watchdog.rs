@@ -1,4 +1,4 @@
-//! Checks that the session's input still reaches Hex's low-level hooks.
+//! Checks that the session's input still reaches Appa's low-level hooks.
 //!
 //! Windows silently removes a low-level hook whose callback takes longer than
 //! `LowLevelHooksTimeout`, and an app that registers raw keyboard input can
@@ -28,8 +28,8 @@
 //! A streak's first line names the app in front, whether it runs elevated,
 //! and how long the hooks have been silent, so a log tells an elevated
 //! window apart from a hook Windows dropped. While a window whose token
-//! says elevated is in front of a Hex that is not, the silence is Windows
-//! keeping its input from Hex (`foreground`): the tick logs that once and
+//! says elevated is in front of an Appa that is not, the silence is Windows
+//! keeping its input from Appa (`foreground`): the tick logs that once and
 //! does not re-arm, since a fresh hook would hear nothing either. Any less
 //! certain case re-arms as before.
 
@@ -124,7 +124,7 @@ impl Backoff {
         keyboard_generation: u32,
         session_last_ms: Option<u32>,
         hook_last_ms: u32,
-        hex_foreground: bool,
+        appa_foreground: bool,
     ) -> Decision {
         if keyboard_generation != self.seen_keyboard_generation {
             self.seen_keyboard_generation = keyboard_generation;
@@ -148,7 +148,7 @@ impl Backoff {
             hook_last_ms,
             self.last_rearm_ms,
             self.wait_ms,
-            hex_foreground,
+            appa_foreground,
         ) {
             return Decision::Idle;
         }
@@ -275,7 +275,7 @@ fn tick() {
             tracing::info!(
                 rearms,
                 streak_ms,
-                "input is reaching Hex's keyboard hook again"
+                "input is reaching Appa's keyboard hook again"
             );
         }
     }
@@ -284,8 +284,8 @@ fn tick() {
 }
 
 /// Re-arms the hooks the session's input stopped reaching, unless an
-/// elevated window is in front of a Hex that is not: Windows keeps its input
-/// from every hook Hex installs, and the next foreground change re-arms
+/// elevated window is in front of an Appa that is not: Windows keeps its input
+/// from every hook Appa installs, and the next foreground change re-arms
 /// them anyway. A streak's first line says what was in front; none of
 /// these lines run under `BACKOFF`.
 fn rearm_silent(now_ms: u32, hook_last_ms: u32, first: bool) {
@@ -294,7 +294,7 @@ fn rearm_silent(now_ms: u32, hook_last_ms: u32, first: bool) {
     let elevated = in_front.elevation.label();
     let hooks_silent_ms = silence_since(now_ms, hook_last_ms);
     let keyboard_silent_ms = silence_since(now_ms, LAST_KEYBOARD_EVENT_MS.load(Ordering::Relaxed));
-    if foreground::blocks_hooks(in_front.elevation, foreground::hex_elevation()) {
+    if foreground::blocks_hooks(in_front.elevation, foreground::appa_elevation()) {
         let note = BACKOFF
             .lock()
             .unwrap_or_else(|error| error.into_inner())
@@ -305,7 +305,7 @@ fn rearm_silent(now_ms: u32, hook_last_ms: u32, first: bool) {
                 elevated,
                 hooks_silent_ms,
                 keyboard_silent_ms,
-                "input is going to an elevated window, which Windows hides from Hex's hooks; not re-arming"
+                "input is going to an elevated window, which Windows hides from Appa's hooks; not re-arming"
             );
         }
         return;
@@ -319,7 +319,7 @@ fn rearm_silent(now_ms: u32, hook_last_ms: u32, first: bool) {
             elevated,
             hooks_silent_ms,
             keyboard_silent_ms,
-            "input was reaching the session but not Hex's low-level hooks; re-armed them"
+            "input was reaching the session but not Appa's low-level hooks; re-armed them"
         );
     }
     BACKOFF
@@ -379,7 +379,7 @@ fn session_last_input() -> Option<u32> {
 /// Whether input is reaching the session but not the hooks: the session saw
 /// input within `SESSION_INPUT_MS`, neither hook has stamped anything for
 /// `HOOK_SILENCE_MS`, and the back-off since the last silent re-arm
-/// (`last_rearm_ms` zero for none, `wait_ms` doubling) has passed. Hex in
+/// (`last_rearm_ms` zero for none, `wait_ms` doubling) has passed. Appa in
 /// front is skipped: re-arming over its own raw keyboard input would
 /// recreate the silence. Tick counts wrap every 49.7 days, so every distance
 /// is a wrapping subtraction; `hook_last_ms` of zero (nothing seen since the
@@ -390,9 +390,9 @@ fn should_rearm(
     hook_last_ms: u32,
     last_rearm_ms: u32,
     wait_ms: u32,
-    hex_foreground: bool,
+    appa_foreground: bool,
 ) -> bool {
-    !hex_foreground
+    !appa_foreground
         && now_ms.wrapping_sub(session_last_ms) <= SESSION_INPUT_MS
         && now_ms.wrapping_sub(hook_last_ms) >= HOOK_SILENCE_MS
         && (last_rearm_ms == 0 || now_ms.wrapping_sub(last_rearm_ms) >= wait_ms)
@@ -517,7 +517,7 @@ mod tests {
         assert!(should_rearm(now, now - 500, now - 3_000, 0, 3_000, false));
         // A slow callback gets the first tick.
         assert!(!should_rearm(now, now - 500, now - 2_000, 0, 3_000, false));
-        // Hex in front: re-arming would silence the app's own raw input.
+        // Appa in front: re-arming would silence the app's own raw input.
         assert!(!should_rearm(now, now - 500, now - 3_000, 0, 3_000, true));
     }
 

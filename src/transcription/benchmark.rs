@@ -594,7 +594,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let directory = std::env::temp_dir().join(format!(
-            "hex-transcription-benchmark-{}-{unique}",
+            "appa-transcription-benchmark-{}-{unique}",
             std::process::id()
         ));
         fs::create_dir(&directory).unwrap();
@@ -649,8 +649,8 @@ mod tests {
         let mut quality = Quality::default();
         quality.record(
             &clip,
-            "Tom Hex found a rune",
-            &["Hex".into(), "Rune".into()],
+            "Tom Appa found a rune",
+            &["Appa".into(), "Rune".into()],
         );
         assert_eq!(quality.false_replacements, 1);
         assert_eq!(quality.clips_with_false_replacements, 1);

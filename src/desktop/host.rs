@@ -12,10 +12,6 @@ pub(crate) struct DesktopSnapshot {
     pub(crate) listener: DesktopListenerSnapshot,
     pub(crate) operation_error: Option<String>,
     pub(crate) transcription: DesktopTranscriptionSnapshot,
-    pub(crate) update_status: DesktopUpdateStatus,
-    /// What the staged dev build changed, while Restart to update shows.
-    #[serde(default)]
-    pub(crate) update_notes: Option<UpdateNotes>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -26,12 +22,12 @@ pub(crate) struct DesktopTranscriptionSnapshot {
     pub(crate) selection: TranscriptionSelection,
     pub(crate) preparing: Option<TranscriptionModelId>,
     /// Where the loaded model runs; `None` before a load and once it is
-    /// unloaded, and on macOS, which `hex status` leaves out.
+    /// unloaded, and on macOS, which `appa status` leaves out.
     #[serde(default)]
     pub(crate) backend: Option<crate::transcription::SpeechBackend>,
 }
 
-/// What the listener card and `hex status` say the listener is doing, on
+/// What the listener card and `appa status` say the listener is doing, on
 /// every OS. Each name is translated, so a new status needs translations.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(into = "&'static str", try_from = "String")]
@@ -115,7 +111,7 @@ pub(crate) struct DesktopListenerSnapshot {
     pub(crate) warming: bool,
     pub(crate) status: ListenerStatus,
     /// Why the listener itself could not run (stopped, or its HUD could not
-    /// show). `hex status` treats this as a stopped listener.
+    /// show). `appa status` treats this as a stopped listener.
     #[serde(default)]
     pub(crate) warning: Option<String>,
     /// An environment notice while listening (e.g. a missing paste helper),
@@ -128,7 +124,7 @@ pub(crate) struct DesktopListenerSnapshot {
     pub(crate) last_failure: Option<String>,
     #[serde(default)]
     pub(crate) shortcuts: DesktopShortcuts,
-    /// The desktop can show its own dialog for Hex's shortcuts.
+    /// The desktop can show its own dialog for Appa's shortcuts.
     #[serde(default)]
     pub(crate) shortcuts_configurable: bool,
 }
@@ -139,11 +135,11 @@ pub(crate) enum DesktopShortcuts {
     /// No listener has registered its shortcuts yet: it is starting or stopped.
     #[default]
     Unregistered,
-    /// Hex registers the shortcuts Settings records (X11).
+    /// Appa registers the shortcuts Settings records (X11).
     Registered,
     /// The desktop's shortcuts portal bound these, in request order.
     Portal(Vec<DesktopGrantedShortcut>),
-    /// Nothing registers shortcuts: the desktop's keybindings run `hex` commands.
+    /// Nothing registers shortcuts: the desktop's keybindings run `appa` commands.
     Commands,
 }
 
@@ -155,49 +151,9 @@ pub(crate) struct DesktopGrantedShortcut {
     pub(crate) trigger: Option<String>,
     /// The desktop assigns the key in its own configuration and its portal
     /// describes no trigger (Hyprland), so a missing trigger is not a
-    /// refusal: Hex cannot confirm which key, if any, runs it.
+    /// refusal: Appa cannot confirm which key, if any, runs it.
     #[serde(default)]
     pub(crate) unconfirmed: bool,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-pub(crate) enum DesktopUpdateStatus {
-    /// A test build, which never updates.
-    Unavailable,
-    /// An administrator turned updates off (`DisableUpdates`).
-    Managed,
-    Checking,
-    Current,
-    Failed,
-    Downloading,
-    /// Another release exists that this install cannot apply itself; the
-    /// window links to its download.
-    Available,
-    ReadyToRestart,
-    /// The Update channel setting names another channel; its current
-    /// release installs only once the user confirms ("Switch to Stable
-    /// 2.3.1").
-    SwitchAvailable {
-        channel: String,
-        version: String,
-    },
-    /// Installed from a source checkout, which updates it; the release
-    /// service never replaces it.
-    SourceBuild,
-    /// Installed by a package manager (pacman, Nix), which updates it.
-    PackageManager,
-    /// The package manager that installed Hex serves another version.
-    PackageUpdate {
-        command: String,
-    },
-}
-
-/// What changed between the running build and a staged dev build: the
-/// titles of the PRs merged in between, and the dev changelog's entry.
-#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-pub(crate) struct UpdateNotes {
-    pub(crate) items: Vec<String>,
-    pub(crate) url: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -212,16 +168,7 @@ pub(crate) struct DesktopShortcut {
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum DesktopAction {
-    /// Checks for an update now ("Check for updates").
-    CheckForUpdates,
     ClearError,
-    /// Opens the download an install cannot apply itself.
-    OpenUpdate,
-    RestartIntoUpdate,
-    /// Installs the other channel's release the Update channel setting chose.
-    ConfirmUpdateSwitch,
-    /// The window opened or gained focus; the Dev channel checks then.
-    WindowFocused,
     SetDictationShortcut(DesktopShortcut),
     /// Opens the desktop's dialog for the shortcuts its portal bound.
     ConfigureShortcuts,

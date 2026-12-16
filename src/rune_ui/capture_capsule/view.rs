@@ -7,8 +7,6 @@ pub(super) fn tone(cue: Cue) -> crate::feedback::Tone {
     match cue {
         Cue::Start => Tone::CaptureStart,
         Cue::Stop => Tone::CaptureStop,
-        Cue::Sent => Tone::CaptureSent,
-        Cue::TakenBack => Tone::CaptureUndo,
         Cue::Discarded => Tone::Cancel,
         Cue::Failed => Tone::Error,
     }
@@ -48,18 +46,16 @@ pub(super) fn presence(surface: &Surface, rect: [f32; 4], reduced: bool) -> Tran
 }
 
 /// The capsule in its `PANEL_W` × `PANEL_H` panel. Its live chips and
-/// buttons and the list are its `.hit()` boxes (and, on Windows, the open
-/// search's field, which has no tap there to feed it): a click anywhere else
-/// on it reaches the app beneath, and hover still comes from the pointer.
+/// buttons are its `.hit()` boxes: a click anywhere else on it reaches the
+/// app beneath, and hover still comes from the pointer.
 pub(super) fn capsule(p: Paint, s: &CapsuleState, cx: &mut Cx<CapsuleState>) -> El {
     let surface = &s.surface;
     let live = &s.live;
     let reduced = cx.is_reduced_motion() || surface.reduced;
-    let caret_on = s.caret_visible();
     if surface.reduced {
         cx.reduced_motion(true);
     }
-    let mut root = el()
+    let root = el()
         .key("panel")
         .size(PANEL_W, PANEL_H)
         .child(shell(p, surface, &live.meter));
@@ -112,25 +108,8 @@ pub(super) fn capsule(p: Paint, s: &CapsuleState, cx: &mut Cx<CapsuleState>) -> 
         .size(w, h)
         .motion(surface.shell_motion)
         .clip_rounded(corner(h))
-        .on_hover_change(|s: &mut CapsuleState, on, tx| s.hover(Part::Pill, on, tx))
-        .on_pointer_move_local(|s: &mut CapsuleState, _, tx| s.pointer_moved(tx));
-    root = root.child(clip.child(inner.child(content)));
-    if let Pres::Done(Done {
-        open: Some((typed, list)),
-        ..
-    }) = &surface.pres
-    {
-        let typed = s.search_edit(typed);
-        root = root.child(list_view(p, list, typed, caret_on, x, w, reduced));
-    }
-    if let Pres::Done(Done {
-        always_popover: Some(config),
-        ..
-    }) = &surface.pres
-    {
-        root = root.child(always_view::always_view(p, config, x, w, reduced));
-    }
-    root
+        .on_hover_change(|s: &mut CapsuleState, on, tx| s.hover(on, tx));
+    root.child(clip.child(inner.child(content)))
 }
 
 pub(super) fn placed(e: El, shown: &Shown) -> El {
@@ -347,8 +326,6 @@ pub(super) fn item(p: Paint, s: &CapsuleState, shown: &Shown) -> El {
                 Pres::Done(done) => done.lead,
                 _ => Lead::Check,
             };
-            let strong = matches!(&surface.pres, Pres::Done(done) if done.strong_text);
-            let ink = if strong { p.text() } else { p.muted() };
             let mut done = placed(el(), shown).trace_name("done").child(glyph(
                 p,
                 lead,
@@ -360,7 +337,7 @@ pub(super) fn item(p: Paint, s: &CapsuleState, shown: &Shown) -> El {
                         .center_y()
                         .absolute(done_text_x(lead), 0.0)
                         .h(CHIP_H)
-                        .child(label(&shown.ident, done_style(), ink)),
+                        .child(label(&shown.ident, done_style(), p.muted())),
                 );
             }
             if matches!(&surface.pres, Pres::Done(d) if d.inspect_preview() && d.lead == Lead::Thumbnail)
@@ -380,127 +357,6 @@ pub(super) fn item(p: Paint, s: &CapsuleState, shown: &Shown) -> El {
         Id::Why => placed(row().center_y(), shown)
             .trace_name("why")
             .child(quiet(p, shown.text(), done_style())),
-        // The quiet way out of a send that just went, matching Paste's button
-        // box height and corners.
-        // Click only: Escape meant for another app was taking sends back.
-        Id::Undo => {
-            let bw = shown.rect[2] - 2.0 * surface::BUTTON_INSET;
-            base.child(undo_ring::chip(
-                p,
-                button_box(p, bw),
-                [bw, BUTTON_H],
-                c.bg_base,
-                live.ring.as_ref(),
-            ))
-            .role("button")
-            .label(surface::undo_label())
-            .hit()
-            .on_press(press(id))
-        }
-        // The destination: two buttons side by side, 4 pt apart, with no
-        // rule between them. Quick-send is the filled one; ⌄ is a quieter
-        // tinted square that opens the picker.
-        Id::Split => {
-            let queued = shown.active;
-            let help = match &surface.pres {
-                Pres::Done(Done {
-                    split: Some(split), ..
-                }) => split.help.clone(),
-                _ => None,
-            };
-            let glyph = if queued {
-                &crate::rune_ui::icons::CLOCK
-            } else {
-                &rune_theme_opencode::icons::ARROW_RIGHT
-            };
-            let send_w = surface::split_send_width(&shown.ident);
-            let mut left = row()
-                .key("send")
-                .size(send_w, BUTTON_H)
-                .pl(surface::SEND_PL)
-                .gap(surface::SEND_ICON_GAP)
-                .center_y()
-                .radius(ICON_BUTTON_RADIUS)
-                .fill(c.layer_02)
-                .hover(c.hover)
-                .press(c.pressed)
-                .role("button")
-                .label(if queued {
-                    tr_fill("Queued for {}", &shown.ident)
-                } else {
-                    tr_fill("Send to {}", &shown.ident)
-                })
-                .hit()
-                .on_press(press(if queued { Id::More } else { Id::QuickSend }))
-                .child(rune::icon(glyph, surface::SEND_ICON).color(p.muted()))
-                .child(label(&shown.ident, medium(), p.text()));
-            if let Some(tip) = help {
-                left = left.help(tip);
-            }
-            // Open, the picker half stays pressed while its list hangs under it.
-            let open = matches!(&surface.pres, Pres::Done(Done { open: Some(_), .. }));
-            let tint = p.k.alpha(c.text_base, if p.k.dark { 0.05 } else { 0.04 });
-            let more = row()
-                .key("more")
-                .size(surface::CHEVRON_W, BUTTON_H)
-                .center()
-                .radius(ICON_BUTTON_RADIUS)
-                .fill(if open { c.layer_02 } else { tint })
-                .hover(c.hover)
-                .press(c.pressed);
-            let more = more
-                .role("button")
-                .label(tr("Send to…"))
-                .help(tr("Choose another session"))
-                .hit()
-                .on_press(press(Id::More))
-                .child(
-                    rune::icon(&rune_theme_opencode::icons::CHEVRON_DOWN, 14.0).color(p.muted()),
-                );
-            base.child(
-                row()
-                    .key("split-fill")
-                    .gap(surface::SPLIT_GAP)
-                    .h(BUTTON_H)
-                    .child(left)
-                    .child(more),
-            )
-        }
-        // Post-send `Always…` button beside Undo: quiet at rest, filled while open.
-        Id::Always => {
-            let bw = shown.rect[2] - 2.0 * surface::BUTTON_INSET;
-            let lit = shown.active;
-            let mut box_el = button_box(p, bw);
-            if lit {
-                box_el = box_el.fill(c.layer_02);
-            }
-            base.child(box_el.child(label(
-                &shown.ident,
-                medium(),
-                if lit { p.text() } else { p.muted() },
-            )))
-            .role("button")
-            .label(shown.ident.clone())
-            .checked(lit)
-            .hit()
-            .on_press(press(id))
-        }
-        Id::Search => {
-            let keys = chord(&surface::shortcut_keycaps());
-            let help = if keys.is_empty() {
-                tr("Search").into()
-            } else {
-                tr_fill("Search {}", &keys)
-            };
-            base.child(
-                button_box(p, BUTTON_H).child(rune::icon(p.k.glyph.search, 16.0).color(p.muted())),
-            )
-            .role("button")
-            .label(help.clone())
-            .help(help)
-            .hit()
-            .on_press(press(id))
-        }
         // A permission helper's Annotate action: a filled button, as Allow
         // is, its keycaps inside it.
         Id::Ask
@@ -557,16 +413,6 @@ pub(super) fn item(p: Paint, s: &CapsuleState, shown: &Shown) -> El {
                 .hit()
                 .on_press(press(id)),
         ),
-        // Rows and popover actions live outside the capsule bar.
-        Id::Row(_)
-        | Id::QuickSend
-        | Id::More
-        | Id::AlwaysScopeNarrow
-        | Id::AlwaysScopeWide
-        | Id::AlwaysToSession
-        | Id::AlwaysToProject
-        | Id::AlwaysSave
-        | Id::OpenRules => base,
     }
 }
 
@@ -599,38 +445,6 @@ pub(super) fn quiet(p: Paint, content: &str, beside: rune::TextStyle) -> El {
 /// the theme face's ascender less its descender (Inter: 0.969, 0.242).
 pub(super) const BASELINE_DROP: f32 = 0.364;
 
-/// What a hint does in the muted ink, then its keys as Settings draws a
-/// shortcut: keycaps in one small tray ("Send [⏎]").
-pub(super) fn hint<S: AsRef<str>>(p: Paint, copy: &str, keys: &[S]) -> El {
-    let mut hint = row().center_y().gap(HINT_GAP);
-    if !copy.is_empty() {
-        hint = hint.child(label(copy, small(), p.muted()));
-    }
-    if !keys.is_empty() {
-        hint = hint.child(super::super::controls::keycaps(p, "keys", &key_parts(keys)));
-    }
-    hint
-}
-
-/// A [`hint`]'s width.
-pub(super) fn hint_width<S: AsRef<str>>(copy: &str, keys: &[S]) -> f32 {
-    let gap = if copy.is_empty() || keys.is_empty() {
-        0.0
-    } else {
-        HINT_GAP
-    };
-    let tray = if keys.is_empty() {
-        0.0
-    } else {
-        super::super::controls::keycaps_width(&key_parts(keys), measure)
-    };
-    measure(copy, small()) + gap + tray
-}
-
-pub(super) fn key_parts<S: AsRef<str>>(keys: &[S]) -> Vec<String> {
-    keys.iter().map(|key| key.as_ref().to_owned()).collect()
-}
-
 /// The finished capsule's check, or its warning: its ink spans 12…20,
 /// where the recording dot's does.
 pub(super) fn glyph(p: Paint, lead: Lead, thumb: Option<&rune::Pixels>) -> El {
@@ -646,7 +460,7 @@ pub(super) fn glyph(p: Paint, lead: Lead, thumb: Option<&rune::Pixels>) -> El {
     glyph.absolute(8.0, (CHIP_H - CHECK) * 0.5)
 }
 
-/// The kit's ✕, at the size Hex's icon buttons draw it.
+/// The kit's ✕, at the size Appa's icon buttons draw it.
 pub(super) fn close_glyph(p: Paint) -> El {
     rune::icon(p.k.glyph.close, 16.0).color(p.muted())
 }
@@ -667,7 +481,7 @@ pub(super) fn mark(id: Id, size: f32, color: Color) -> El {
 }
 
 pub(super) const CHECK: f32 = 16.0;
-/// The finished line's buttons (Paste, Search, Inspect, ✕) are 28 pt tall,
+/// The finished line's buttons (Paste, Inspect, ✕) are 28 pt tall,
 /// 6 pt in from the walls, their corners concentric with the shell's.
 pub(super) const BUTTON_H: f32 = CHIP_H - 2.0 * surface::BUTTON_INSET;
 pub(super) const ICON_BUTTON_RADIUS: f32 = surface::CHIP_RADIUS - 2.0;

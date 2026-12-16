@@ -9,9 +9,8 @@ use url::Url;
 use crate::app_settings::{AppSettings, DictationProcessingSettings};
 use crate::dictation::processor::{Processed, Profiles};
 
-/// Live mode-processing snapshot. The output worker clones it before any
-/// deadline-bounded OpenCode call, so settings writes never wait on
-/// inference.
+/// Live mode-processing snapshot. The output worker clones it before
+/// processing, so settings writes never wait on a transformation.
 #[derive(Clone)]
 pub struct ModeRuntime {
     profiles: Profiles,
@@ -23,21 +22,19 @@ impl ModeRuntime {
         let processing = &settings.dictation_processing;
         Self {
             profiles: Profiles::from_settings(processing),
-            // Labs › Rewrite by voice carries the browser host in its request,
-            // so its mode runtime reads the page too.
-            reads_page: uses_page(processing) || settings.labs.voice_prompt,
+            reads_page: uses_page(processing),
         }
     }
 
     /// Whether processing looks at the focused page: a mode chosen by
-    /// website, an OpenCode rewrite, or a script transformation. Otherwise
+    /// website or a script transformation. Otherwise
     /// the listener never asks the browser for its address, as on macOS.
     pub fn reads_page(&self) -> bool {
         self.reads_page
     }
 
-    /// Speech preparation, Global corrections, mode corrections, rewrite,
-    /// and transformations, through the same profiles macOS uses.
+    /// Speech preparation, Global corrections, mode corrections, and
+    /// transformations, through the same profiles macOS uses.
     pub fn process(
         &self,
         raw_text: &str,
@@ -57,7 +54,7 @@ impl ModeRuntime {
     }
 
     /// [`Self::process`] with a cancellation flag the stages check, for work
-    /// that ends early when Hex quits.
+    /// that ends early when Appa quits.
     pub fn process_cancellable(
         &self,
         raw_text: &str,
@@ -119,10 +116,9 @@ impl ProcessingState {
 }
 
 /// Whether anything set up in `settings` looks at the focused page: a mode
-/// chosen by website, an OpenCode rewrite (its prompt names the site), or a
-/// script transformation (it receives the page address). Every OS asks the
-/// browser for its page only for one of these or Labs › Rewrite by voice (macOS
-/// through `config::reads_browser`).
+/// chosen by website or a script transformation (it receives the page
+/// address). Every OS asks the browser for its page only for one of these
+/// (macOS through `config::reads_browser`).
 pub(crate) fn uses_page(settings: &DictationProcessingSettings) -> bool {
     settings
         .modes
@@ -131,11 +127,9 @@ pub(crate) fn uses_page(settings: &DictationProcessingSettings) -> bool {
         || std::iter::once(&settings.default_mode)
             .chain(&settings.modes)
             .any(|mode| {
-                mode.post_processing.enabled
-                    || mode
-                        .transformations
-                        .iter()
-                        .any(|id| !crate::personal_commands::is_builtin_transformation(id))
+                mode.transformations
+                    .iter()
+                    .any(|id| !crate::personal_commands::is_builtin_transformation(id))
             })
 }
 
@@ -281,24 +275,6 @@ mod tests {
             })
             .reads_page()
         );
-        assert!(
-            runtime(|settings| {
-                settings
-                    .dictation_processing
-                    .default_mode
-                    .post_processing
-                    .enabled = true;
-            })
-            .reads_page()
-        );
-        // A voice prompt's request carries the browser host, so its lab
-        // reads the page even with no rewrite or website rule.
-        assert!(
-            runtime(|settings| {
-                settings.labs.voice_prompt = true;
-            })
-            .reads_page()
-        );
     }
 
     #[test]
@@ -313,8 +289,8 @@ mod tests {
             let processing = &mut settings.dictation_processing;
             processing.default_mode.replacements =
                 vec![crate::dictation::text_replacements::TextReplacement {
-                    matched_phrase: "hex".into(),
-                    output: "Hex".into(),
+                    matched_phrase: "appa".into(),
+                    output: "Appa".into(),
                 }];
             processing.modes = vec![DictationMode {
                 replacements: vec![crate::dictation::text_replacements::TextReplacement {
@@ -331,14 +307,14 @@ mod tests {
         let transformations = crate::personal_commands::TransformationClient::default();
 
         let processed = runtime.process(
-            "Use open code in hex.",
+            "Use open code in appa.",
             "en",
             &context,
             &transformations,
             crate::dictation::processor::Source::Dictation,
         );
 
-        assert_eq!(processed.text, "Use OpenCode in Hex.");
+        assert_eq!(processed.text, "Use OpenCode in Appa.");
         assert!(processed.observation.is_none());
     }
 
@@ -367,8 +343,8 @@ mod tests {
     }
 
     #[test]
-    fn saved_post_processing_enables_the_global_rewrite() {
-        let path = std::env::temp_dir().join(format!("hex-970-{}.json", std::process::id()));
+    fn a_saved_retired_rewrite_loads_and_processes_nothing() {
+        let path = std::env::temp_dir().join(format!("appa-970-{}.json", std::process::id()));
         std::fs::write(
             &path,
             br#"{"dictation_processing":{"default_mode":{"post_processing":{"enabled":true,"prompt":"Fix it.","model":"opencode/big-pickle","deadline_seconds":30}}}}"#,
@@ -381,7 +357,8 @@ mod tests {
             application: Some("kitty".into()),
             ..crate::dictation::context::ContextSnapshot::default()
         };
-        assert!(runtime.profiles.processes(&context));
+        assert!(!runtime.profiles.processes(&context));
+        assert!(!runtime.reads_page());
     }
 
     #[test]
@@ -433,7 +410,7 @@ mod tests {
             Some("x.com")
         );
         assert_eq!(
-            canonical_host("github.com/hex/pull/1").as_deref(),
+            canonical_host("github.com/appa/pull/1").as_deref(),
             Some("github.com")
         );
         assert_eq!(

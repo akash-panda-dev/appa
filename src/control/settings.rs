@@ -1,4 +1,4 @@
-//! The `hex settings` registry: one key per persisted setting, named by its
+//! The `appa settings` registry: one key per persisted setting, named by its
 //! dotted path in `settings.json`, with the same rules and side effects the
 //! window applies when you change it there.
 
@@ -21,7 +21,7 @@ use hotkeys::check_shortcut;
 pub use hotkeys::{format_hotkey, parse_hotkey};
 use registry::{CAPTURE_KEYS, KEYS, Key, Kind, RETIRED};
 
-/// One setting as `hex settings get` reports it.
+/// One setting as `appa settings get` reports it.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct SettingValue {
     pub key: String,
@@ -42,7 +42,7 @@ fn available() -> bool {
     true
 }
 
-/// Why `hex settings set` refuses `name` on this OS, if it does.
+/// Why `appa settings set` refuses `name` on this OS, if it does.
 pub fn unavailable(name: &str) -> Option<ControlError> {
     unavailable_under(name, crate::policy::Policy::current())
 }
@@ -69,11 +69,11 @@ fn keys() -> impl Iterator<Item = &'static Key> {
     KEYS.iter().chain(CAPTURE_KEYS)
 }
 
-/// Settings `hex settings` never shows: Hex's own bookkeeping.
+/// Settings `appa settings` never shows: Appa's own bookkeeping.
 #[cfg(test)]
 const INTERNAL: &[&str] = &["migrations", "mouse_shortcut_notice", "labs.groups"];
 
-/// Settings another `hex` command edits instead (`hex vocabulary`).
+/// Settings another `appa` command edits instead (`appa vocabulary`).
 #[cfg(test)]
 const OWN_COMMAND: &[&str] = &["vocabulary"];
 
@@ -88,8 +88,6 @@ pub struct ShortcutRules {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
     DockIcon,
-    /// Check the newly chosen channel now rather than within the hour.
-    CheckForUpdates,
 }
 
 /// A validated change, ready to save.
@@ -125,7 +123,7 @@ fn recognition_hints(settings: &AppSettings) -> SettingValue {
         kind: Kind::Text.name().into(),
         choices: Vec::new(),
         writable: true,
-        about: "Deprecated: the vocabulary's terms; setting it adds names to the vocabulary                 (use `hex vocabulary`)"
+        about: "Deprecated: the vocabulary's terms; setting it adds names to the vocabulary                 (use `appa vocabulary`)"
             .into(),
         available: true,
     }
@@ -158,7 +156,7 @@ fn unknown(name: &str) -> ControlError {
     if name == "labs.settings_search" {
         return ControlError::new(
             "unknown-setting",
-            "Settings search no longer needs a lab. Use Cmd+K (Ctrl+K off macOS) in the Hex window.",
+            "Settings search no longer needs a lab. Use Cmd+K (Ctrl+K off macOS) in the Appa window.",
         );
     }
     if name == "labs.transcript_edits" {
@@ -206,7 +204,7 @@ fn unknown(name: &str) -> ControlError {
     if let Some((_, replacement)) = RETIRED.iter().find(|(retired, _)| *retired == name) {
         return ControlError::new(
             "unknown-setting",
-            format!("`{name}` was replaced: use `hex settings set {replacement}`"),
+            format!("`{name}` was replaced: use `appa settings set {replacement}`"),
         );
     }
     let near = keys()
@@ -220,7 +218,7 @@ fn unknown(name: &str) -> ControlError {
         .unwrap_or_default();
     ControlError::new(
         "unknown-setting",
-        format!("unknown setting `{name}`.{near} Run `hex settings list` for every key."),
+        format!("unknown setting `{name}`.{near} Run `appa settings list` for every key."),
     )
 }
 
@@ -259,11 +257,7 @@ fn describe(key: &Key, json: &Value, environment: &access::Environment<'_>) -> S
 }
 
 fn pointer(key: &str) -> String {
-    match key {
-        "capture.routing.agent_host" => "/capture/routing/agentHost".into(),
-        "capture.routing.agent_opencode" => "/capture/routing/agentOpencode".into(),
-        _ => format!("/{}", key.replace('.', "/")),
-    }
+    format!("/{}", key.replace('.', "/"))
 }
 
 /// Validates `raw` for `name` against `settings` and returns the settings
@@ -281,7 +275,7 @@ pub fn apply(
             settings: candidate,
             effects: Vec::new(),
             message: "Added the names to the vocabulary (transcription.recognition_hints is \
-                      deprecated; use `hex vocabulary`)"
+                      deprecated; use `appa vocabulary`)"
                 .into(),
         });
     }
@@ -323,13 +317,6 @@ pub fn apply(
     let mut effects = Vec::new();
     let message = format!("Set {name}");
     match key.key {
-        "meetings.summaries"
-            if candidate.meetings.summaries == crate::app_settings::MeetingSummaries::OpenCode
-                && crate::policy::Policy::current()
-                    .locks(crate::policy::Lock::OpenCodeProcessing) =>
-        {
-            return Err(managed(name, crate::policy::Lock::OpenCodeProcessing));
-        }
         "double_tap_lock" if !candidate.double_tap_lock => candidate.double_tap_only = false,
         "double_tap_only" if candidate.double_tap_only => {
             if !candidate.double_tap_lock
@@ -418,7 +405,7 @@ pub fn apply(
                 validate_mode_speech(name, mode)?;
             }
         }
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         "capture.enabled"
             if candidate.capture.enabled
                 && candidate.hotkey_in_use(HotkeySlot::Capture, &candidate.capture.hotkey) =>
@@ -446,7 +433,6 @@ pub fn apply(
             }
         }
         "show_dock_icon" => effects.push(Effect::DockIcon),
-        "updates.channel" => effects.push(Effect::CheckForUpdates),
         _ => {}
     }
     if let Some(feature) = crate::labs::Feature::for_settings_key(key.key)
@@ -462,10 +448,10 @@ pub fn apply(
 }
 
 /// Validates every `key: value` in `values` against `settings` and returns
-/// the settings to save, all or none (`hex settings apply`, the Home Manager
+/// the settings to save, all or none (`appa settings apply`, the Home Manager
 /// module). Values are JSON: booleans, numbers, `null` for `none`, objects
 /// and arrays for json settings, text for the rest. `transcription.model`
-/// and `transcription.language` select a model, as `hex model use` would,
+/// and `transcription.language` select a model, as `appa model use` would,
 /// without needing it installed. Keys that depend on each other (a
 /// double-tap-only start and its shortcut) apply in any order.
 pub fn apply_all(
@@ -652,23 +638,6 @@ fn parse(key: &Key, raw: &str, shortcuts: &ShortcutRules) -> Result<Value, Contr
                 _ => Value::String((*choice).into()),
             })
         }
-        #[cfg(hex_capture)]
-        Kind::Text
-            if matches!(
-                name,
-                "capture.routing.agent_host" | "capture.routing.agent_opencode"
-            ) =>
-        {
-            if trimmed.starts_with('-') || !scrawl_capture::config::safe_word(trimmed) {
-                let what = if name == "capture.routing.agent_host" {
-                    "expected an SSH host name or user@host"
-                } else {
-                    "expected a command name or path"
-                };
-                return Err(invalid(name, what));
-            }
-            Ok(Value::String(trimmed.into()))
-        }
         Kind::Text => Ok(Value::String(raw.into())),
         Kind::Path => {
             let path = match trimmed.strip_prefix("~/") {
@@ -686,17 +655,6 @@ fn parse(key: &Key, raw: &str, shortcuts: &ShortcutRules) -> Result<Value, Contr
             crate::transcription::auto_languages::parse_list(trimmed)
                 .map(Value::from)
                 .map_err(|why| invalid(name, &why))
-        }
-        Kind::Json if name == "labs.meeting_radar_terms" => {
-            let terms = if trimmed.starts_with('[') {
-                let parsed: Vec<String> = serde_json::from_str(trimmed)
-                    .map_err(|error| invalid(name, &error.to_string()))?;
-                crate::meeting::radar::normalize_terms(&parsed)
-            } else {
-                crate::meeting::radar::parse_terms_input(trimmed)
-            };
-            serde_json::to_value(terms)
-                .map_err(|error| ControlError::new("internal", error.to_string()))
         }
         Kind::Json => serde_json::from_str(raw).map_err(|error| invalid(name, &error.to_string())),
         Kind::Shortcut(_) => {
@@ -718,10 +676,7 @@ mod tests {
     #[test]
     fn a_managed_setting_is_refused() {
         use crate::policy::{Lock, Policy};
-        let policy = Policy::default()
-            .with(Lock::Meetings)
-            .with(Lock::Annotate)
-            .with(Lock::OpenCodeProcessing);
+        let policy = Policy::default().with(Lock::Meetings).with(Lock::Annotate);
         for name in ["meetings.enabled", "capture.enabled"] {
             let error = unavailable_under(name, policy).expect(name);
             assert_eq!(error.code, "managed");
@@ -872,9 +827,9 @@ mod tests {
         }
     }
 
-    /// Fails when a persisted setting has no `hex settings` key: add one to
-    /// `KEYS` (or to `INTERNAL` if it is Hex's own bookkeeping, or to
-    /// `OWN_COMMAND` if another `hex` command edits it).
+    /// Fails when a persisted setting has no `appa settings` key: add one to
+    /// `KEYS` (or to `INTERNAL` if it is Appa's own bookkeeping, or to
+    /// `OWN_COMMAND` if another `appa` command edits it).
     #[test]
     fn every_persisted_setting_has_a_cli_key() {
         // Lists left empty and unchosen options are left out of the file;
@@ -887,7 +842,6 @@ mod tests {
             meetings: crate::app_settings::MeetingSettings {
                 retention: Some(crate::app_settings::MeetingRetention::Day),
                 audio_retention: Some(crate::app_settings::MeetingRetention::Day),
-                opencode_model: Some("anthropic/claude-haiku".into()),
                 recording_indicator_display: Some(r"\\.\DISPLAY2".into()),
                 ..Default::default()
             },
@@ -904,7 +858,7 @@ mod tests {
                 .any(|key| path == key || path.starts_with(&format!("{key}.")));
             assert!(
                 covered,
-                "settings.json has `{path}`, which `hex settings` can't name"
+                "settings.json has `{path}`, which `appa settings` can't name"
             );
         }
         for key in keys() {
@@ -929,7 +883,7 @@ mod tests {
             let name = feature.settings_key();
             let key = keys().find(|key| key.key == name).unwrap_or_else(|| {
                 panic!(
-                    "Labs feature `{}` names no `hex settings` key `{name}`",
+                    "Labs feature `{}` names no `appa settings` key `{name}`",
                     feature.name()
                 )
             });
@@ -1090,41 +1044,6 @@ mod tests {
     }
 
     #[test]
-    fn a_voice_prompt_phrase_needs_two_words_and_six_letters() {
-        let change = apply(&AppSettings::default(), "labs.voice_prompt", "on", &rules()).unwrap();
-        assert!(change.settings.labs.voice_prompt);
-        assert_eq!(
-            change.settings.labs.voice_prompt_phrase,
-            crate::dictation::voice_prompt::DEFAULT_PHRASE
-        );
-        let change = apply(
-            &change.settings,
-            "labs.voice_prompt_phrase",
-            "  say it better ",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.labs.voice_prompt_phrase, "say it better",
-            "a saved phrase is trimmed"
-        );
-        for (raw, reason) in [
-            ("rewrite", "two words"),
-            ("a b c", "six letters"),
-            ("", "two words"),
-        ] {
-            let error =
-                apply(&change.settings, "labs.voice_prompt_phrase", raw, &rules()).unwrap_err();
-            assert_eq!(error.code, "invalid-value", "{raw}");
-            assert!(error.message.contains(reason), "{raw}: {}", error.message);
-        }
-        assert_eq!(
-            change.settings.labs.voice_prompt_phrase, "say it better",
-            "a refused draft leaves the saved phrase"
-        );
-    }
-
-    #[test]
     fn a_clipboard_phrase_needs_two_words_and_six_letters() {
         let change = apply(
             &AppSettings::default(),
@@ -1220,12 +1139,12 @@ mod tests {
         let change = apply(
             &change.settings,
             "labs.signature_text",
-            "  Dax, from Hex ",
+            "  Dax, from Appa ",
             &rules(),
         )
         .unwrap();
         assert_eq!(
-            change.settings.labs.signature_text, "Dax, from Hex",
+            change.settings.labs.signature_text, "Dax, from Appa",
             "a saved signature is trimmed"
         );
         let error = apply(
@@ -1238,7 +1157,7 @@ mod tests {
         assert_eq!(error.code, "invalid-value");
         assert!(error.message.contains("one line"), "{}", error.message);
         assert_eq!(
-            change.settings.labs.signature_text, "Dax, from Hex",
+            change.settings.labs.signature_text, "Dax, from Appa",
             "a refused draft leaves the saved signature"
         );
         let change = apply(&change.settings, "labs.signature_text", "", &rules()).unwrap();
@@ -1267,29 +1186,6 @@ mod tests {
         }
     }
 
-    #[cfg(hex_capture)]
-    #[test]
-    fn capture_routing_is_set_as_one_object_without_a_jev_key() {
-        let settings = AppSettings::default();
-        let value = concat!(
-            r#"{"smartRouting": true, "sites": {"https://example.com": "ses_a"}, "#,
-            r#""jevApiKey": "not-a-real-key"}"#
-        );
-        let change = apply(&settings, "capture.routing", value, &rules()).unwrap();
-        let config = change.settings.capture.routing.config();
-        assert!(config.smart_routing);
-        assert_eq!(config.sites.len(), 1);
-        assert_eq!(config.jev_api_key, None);
-        let shown = get(&change.settings, "capture.routing").unwrap();
-        assert!(!shown[0].value.to_string().contains("not-a-real-key"));
-        assert_eq!(
-            apply(&settings, "capture.routing", "[", &rules())
-                .unwrap_err()
-                .code,
-            "invalid-value"
-        );
-    }
-
     #[test]
     fn app_model_switching_is_named_and_modes_validate_their_speech_choice() {
         let settings = apply(
@@ -1310,8 +1206,7 @@ mod tests {
                 language: "es".into(),
             })
         );
-        let invalid =
-            r#"[{"name":"Japanese","speech":{"model":"parakeet_unified_en","language":"ja"}}]"#;
+        let invalid = r#"[{"name":"Japanese","speech":{"model":"parakeet_v2","language":"ja"}}]"#;
         assert!(
             apply(&settings, "dictation_processing.modes", invalid, &rules()).is_err(),
             "a language the model lacks was accepted"
@@ -1350,7 +1245,7 @@ mod tests {
         for invalid in [
             r#"{"Spanish":"parakeet_v3"}"#,
             r#"{"Spanish":{"model":"unknown-model","language":"es"}}"#,
-            r#"{"Japanese":{"model":"parakeet_unified_en","language":"ja"}}"#,
+            r#"{"Japanese":{"model":"parakeet_v2","language":"ja"}}"#,
             r#"{"ABC":{"model":"apple_speech","language":"en"}}"#,
         ] {
             assert!(
@@ -1540,51 +1435,8 @@ mod tests {
         );
         let change = apply(&settings, "ui_language", "none", &rules()).unwrap();
         assert_eq!(change.settings.ui_language, None);
-        let change = apply(
-            &settings,
-            "meetings.opencode_model",
-            "anthropic/claude-haiku",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.meetings.opencode_model.as_deref(),
-            Some("anthropic/claude-haiku")
-        );
-        assert_eq!(
-            get(&change.settings, "meetings.opencode_model").unwrap()[0].value,
-            "anthropic/claude-haiku"
-        );
-        let cleared = apply(
-            &change.settings,
-            "meetings.opencode_model",
-            "none",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(cleared.settings.meetings.opencode_model, None);
-        assert!(
-            get(&cleared.settings, "meetings.opencode_model").unwrap()[0]
-                .value
-                .is_null()
-        );
-        let change = apply(&settings, "meetings.summaries", "opencode", &rules()).unwrap();
-        assert_eq!(
-            change.settings.meetings.summaries,
-            crate::app_settings::MeetingSummaries::OpenCode
-        );
-        assert_eq!(
-            get(&change.settings, "meetings.summaries").unwrap()[0].value,
-            "opencode"
-        );
-        let retired = apply(
-            &settings,
-            "meetings.summarize_with_opencode",
-            "on",
-            &rules(),
-        )
-        .unwrap_err();
-        assert!(retired.message.contains("meetings.summaries opencode"));
+        // The retired OpenCode writer is no longer a choice.
+        assert!(apply(&settings, "meetings.summaries", "opencode", &rules()).is_err());
         let mut saved = settings.clone();
         saved.microphone = Some("USB Mic".into());
         let change = apply(&saved, "microphone", "system-default", &rules()).unwrap();
@@ -1745,7 +1597,7 @@ mod tests {
             format_hotkey(&change.settings.dictation_hotkey),
             "option+mic"
         );
-        // Screenshots never take it: their keys are read after Hex's session
+        // Screenshots never take it: their keys are read after Appa's session
         // tap has taken the press.
         let error = apply(&on, "screenshots.hotkey", "microphone", &rules()).unwrap_err();
         assert_eq!(error.code, "invalid-value");
@@ -2088,48 +1940,6 @@ mod tests {
     }
 
     #[test]
-    fn meeting_radar_terms_accepts_json_or_comma_list_and_normalizes() {
-        let change = apply(
-            &AppSettings::default(),
-            "labs.meeting_radar_terms",
-            r#"[" Alex ", "Phoenix", "alex"]"#,
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.labs.meeting_radar_terms,
-            vec!["Alex", "Phoenix"]
-        );
-
-        let change = apply(
-            &change.settings,
-            "labs.meeting_radar_terms",
-            "Sam,  Phoenix , sam",
-            &rules(),
-        )
-        .unwrap();
-        assert_eq!(
-            change.settings.labs.meeting_radar_terms,
-            vec!["Sam", "Phoenix"]
-        );
-        assert_eq!(
-            get(&change.settings, "labs.meeting_radar_terms").unwrap()[0].value,
-            serde_json::json!(["Sam", "Phoenix"])
-        );
-        assert_eq!(
-            apply(
-                &change.settings,
-                "labs.meeting_radar_terms",
-                "[123]",
-                &rules()
-            )
-            .unwrap_err()
-            .code,
-            "invalid-value"
-        );
-    }
-
-    #[test]
     fn a_bare_left_click_is_refused_but_other_mouse_buttons_are_not() {
         let named: fn(&str) -> Result<HotkeyKey, String> = |name| Ok(HotkeyKey::named(name));
         assert!(parse_hotkey("mouse1", named).is_err());
@@ -2256,79 +2066,5 @@ mod tests {
         .unwrap();
         assert!(!change.settings.labs.parakeet_ultra);
         assert_eq!(change.settings.transcription.model.as_str(), "parakeet_v3");
-    }
-
-    #[cfg(hex_capture)]
-    #[test]
-    fn capture_routing_agent_host_and_opencode_read_write_and_save_compatibly() {
-        let base = AppSettings::default();
-        assert_eq!(
-            get(&base, "capture.routing.agent_host").unwrap()[0].value,
-            Value::Null
-        );
-        assert_eq!(
-            get(&base, "capture.routing.agent_opencode").unwrap()[0].value,
-            Value::Null
-        );
-
-        let updated = apply(
-            &base,
-            "capture.routing.agent_host",
-            "  user@devbox.example  ",
-            &rules(),
-        )
-        .unwrap()
-        .settings;
-        let updated = apply(
-            &updated,
-            "capture.routing.agent_opencode",
-            "~/bin/opencode",
-            &rules(),
-        )
-        .unwrap()
-        .settings;
-
-        assert_eq!(
-            updated.capture.routing.config().agent_host(),
-            Some("user@devbox.example")
-        );
-        assert_eq!(
-            updated.capture.routing.config().configured_agent_opencode(),
-            Some("~/bin/opencode")
-        );
-        assert_eq!(
-            get(&updated, "capture.routing.agent_host").unwrap()[0].value,
-            Value::String("user@devbox.example".into())
-        );
-        assert_eq!(
-            get(&updated, "capture.routing.agent_opencode").unwrap()[0].value,
-            Value::String("~/bin/opencode".into())
-        );
-
-        // Saved JSON preserves camelCase keys inside capture.routing.
-        let saved = serde_json::to_value(&updated).unwrap();
-        assert_eq!(
-            saved.pointer("/capture/routing/agentHost"),
-            Some(&Value::String("user@devbox.example".into()))
-        );
-        assert_eq!(
-            saved.pointer("/capture/routing/agentOpencode"),
-            Some(&Value::String("~/bin/opencode".into()))
-        );
-
-        // Clearing with `none` restores None; invalid values are rejected.
-        let cleared = apply(&updated, "capture.routing.agent_host", "none", &rules())
-            .unwrap()
-            .settings;
-        assert_eq!(cleared.capture.routing.config().agent_host, None);
-        for bad in ["-oProxyCommand=id", "bad host", "host;id"] {
-            assert_eq!(
-                apply(&base, "capture.routing.agent_host", bad, &rules())
-                    .unwrap_err()
-                    .code,
-                "invalid-value",
-                "{bad}"
-            );
-        }
     }
 }

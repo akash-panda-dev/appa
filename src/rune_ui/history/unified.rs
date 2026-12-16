@@ -54,7 +54,7 @@ struct Sources {
 }
 
 /// Merge on manifest identity without promoting an unmarked copy to a
-/// pasteable receipt. A library annotation and a ready Hex receipt for the
+/// pasteable receipt. A library annotation and a ready Appa receipt for the
 /// same manifest produce one row with the completion timestamp.
 type FileRows = (Vec<Listed>, BTreeMap<PathBuf, Receipt>);
 type MarkedCache = HashMap<
@@ -359,12 +359,9 @@ impl Entry<'_> {
             Self::File(e) => {
                 let fields = match e {
                     Listed::Saved(e) => format!("{} {} {}", e.words, e.name(), e.kind.label()),
-                    Listed::Annotated(a) => format!(
-                        "{} {} {} annotation",
-                        a.words,
-                        a.app.as_deref().unwrap_or(""),
-                        a.sent_to.as_deref().unwrap_or("")
-                    ),
+                    Listed::Annotated(a) => {
+                        format!("{} {} annotation", a.words, a.app.as_deref().unwrap_or(""))
+                    }
                 };
                 let fields = fields.to_lowercase();
                 terms.iter().all(|s| fields.contains(s))
@@ -535,13 +532,10 @@ fn file_detail(ui: &Ui, p: Paint, entry: &Listed) -> El {
         );
     }
     let mut facts = Vec::new();
-    if let Listed::Annotated(annotation) = entry {
-        if let Some(app) = &annotation.app {
-            facts.push((tr("Application"), app.clone(), None));
-        }
-        if let Some(sent) = &annotation.sent_to {
-            facts.push((tr("Sent to"), sent.clone(), None));
-        }
+    if let Listed::Annotated(annotation) = entry
+        && let Some(app) = &annotation.app
+    {
+        facts.push((tr("Application"), app.clone(), None));
     }
     body = body.child(ld::facts(p, facts));
     col()

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Appa
+Comment=Local voice dictation
+Exec=@APPA_BIN@
+Icon=io.github.akashpandadev.appa
+Terminal=false
+Categories=Utility;Accessibility;
+StartupNotify=true
+StartupWMClass=io.github.akashpandadev.appa
+Actions=quit;
+
+[Desktop Action quit]
+Name=Quit Appa
+Exec=@APPA_BIN@ quit

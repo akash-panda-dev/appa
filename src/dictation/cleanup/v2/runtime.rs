@@ -99,15 +99,15 @@ pub(super) fn settings(json: Option<&str>) -> Result<Settings, String> {
 /// True when neither cleanup model-directory override is set.
 #[cfg(not(test))]
 pub(super) fn uses_default_folder() -> bool {
-    ["HEX_CLEANUP_MODEL_DIR", "HEX_CLEANUP_V2_DIR"]
+    ["APPA_CLEANUP_MODEL_DIR", "APPA_CLEANUP_V2_DIR"]
         .iter()
         .all(|key| std::env::var_os(key).is_none_or(|folder| folder.is_empty()))
 }
 
-/// Explicit `HEX_CLEANUP_MODEL_DIR`, legacy `HEX_CLEANUP_V2_DIR`, or
+/// Explicit `APPA_CLEANUP_MODEL_DIR`, legacy `APPA_CLEANUP_V2_DIR`, or
 /// `<models>/cleanup-v3`, in that priority order.
 pub(super) fn folder() -> color_eyre::eyre::Result<PathBuf> {
-    match ["HEX_CLEANUP_MODEL_DIR", "HEX_CLEANUP_V2_DIR"]
+    match ["APPA_CLEANUP_MODEL_DIR", "APPA_CLEANUP_V2_DIR"]
         .iter()
         .filter_map(std::env::var_os)
         .find(|folder| !folder.is_empty())
@@ -293,7 +293,7 @@ pub(super) use core_ml::CoreMlV2;
 pub(super) use core_ml::run;
 
 /// Core ML on the CPU, through the shared bridge for compiling and loading and
-/// `hex_cleanup_tagger_v2_run` for the four heads.
+/// `appa_cleanup_tagger_v2_run` for the four heads.
 #[cfg(target_os = "macos")]
 mod core_ml {
     use std::ffi::c_char;
@@ -303,7 +303,7 @@ mod core_ml {
     use super::{ACTIONS, CASES, PUNCTS, SPANS, WordLogits};
 
     unsafe extern "C" {
-        fn hex_cleanup_tagger_v2_run(
+        fn appa_cleanup_tagger_v2_run(
             tagger: *mut std::ffi::c_void,
             input_ids: *const i32,
             length: i32,
@@ -334,7 +334,7 @@ mod core_ml {
         // holds `length` rows of its classes, all for the whole call, and the
         // model stays loaded while it is borrowed.
         let ran = unsafe {
-            hex_cleanup_tagger_v2_run(
+            appa_cleanup_tagger_v2_run(
                 model.as_ptr(),
                 input_ids.as_ptr(),
                 length,

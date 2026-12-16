@@ -3,10 +3,10 @@ use super::*;
 const LEGACY: &[u8] = include_bytes!("../../../../tests/fixtures/annotations/marked-v1.json");
 
 #[test]
-fn hex_annotation_preserves_identity_geometry_times_and_media_without_migrating() {
+fn appa_annotation_preserves_identity_geometry_times_and_media_without_migrating() {
     let root = std::env::temp_dir().join(crate::util::make_bundle_id());
     let old = root.join("original.scrawl");
-    let new = root.join("chart-note.hexannotation");
+    let new = root.join("chart-note.appaannotation");
     for dir in [&old, &new] {
         fs::create_dir_all(dir.join("frames")).unwrap();
         for file in [
@@ -31,10 +31,8 @@ fn hex_annotation_preserves_identity_geometry_times_and_media_without_migrating(
     assert_eq!(reopened.transcript.words[1].t0, 700);
     assert_eq!(reopened.created_at_ms, 1777000000123);
     assert!(!new.join("scrawl.json").exists());
-    assert_eq!(
-        crate::opencode::recorded_destination(&new).as_deref(),
-        Some("example-session")
-    );
+    // A retired field, such as the old send destination, is kept as it was.
+    assert_eq!(reopened.extra["destination"]["session"], "example-session");
     fs::remove_file(new.join("recording.mp4")).unwrap();
     assert_eq!(load_bundle_in(None, &new.join(MANIFEST)).unwrap().1, b);
     assert_eq!(fs::read(original.clone()).unwrap(), LEGACY);
@@ -51,9 +49,9 @@ fn hex_annotation_preserves_identity_geometry_times_and_media_without_migrating(
 }
 
 #[test]
-fn hex_annotation_ignores_unpublished_and_future_packages_even_with_a_legacy_decoy() {
+fn appa_annotation_ignores_unpublished_and_future_packages_even_with_a_legacy_decoy() {
     let root = std::env::temp_dir().join(crate::util::make_bundle_id());
-    let dir = root.join("partial.hexannotation");
+    let dir = root.join("partial.appaannotation");
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("scrawl.json"), LEGACY).unwrap();
     assert!(read_manifest(&dir).is_err());
@@ -78,14 +76,14 @@ fn hex_annotation_ignores_unpublished_and_future_packages_even_with_a_legacy_dec
 }
 
 #[test]
-fn hex_annotation_preserves_unknown_v1_fields_and_clean_frames_across_republish() {
+fn appa_annotation_preserves_unknown_v1_fields_and_clean_frames_across_republish() {
     let root = std::env::temp_dir().join(crate::util::make_bundle_id());
-    let dir = root.join("editable.hexannotation");
+    let dir = root.join("editable.appaannotation");
     fs::create_dir_all(dir.join("frames-clean")).unwrap();
     let base: serde_json::Value = serde_json::from_slice(LEGACY).unwrap();
     let future_v1 = serde_json::json!({
         "formatVersion": 1,
-        "producer": "hex-future-1.x",
+        "producer": "appa-future-1.x",
         "annotation": {
             "version": 1,
             "id": base["id"],
@@ -112,25 +110,13 @@ fn hex_annotation_preserves_unknown_v1_fields_and_clean_frames_across_republish(
     assert_eq!(loaded.clean_frames.as_deref(), Some("frames-clean"));
     assert_eq!(loaded.extra["inkEdits"][0]["dx"], 120);
 
-    crate::routing::record_destination(
-        &dir,
-        &mut loaded,
-        crate::model::Destination {
-            session: "ses_updated".into(),
-            title: "Updated".into(),
-            via: "chosen".into(),
-            url: None,
-            directory: None,
-        },
-    )
-    .unwrap();
+    publish(&dir, &loaded).unwrap();
 
     let raw: serde_json::Value =
         serde_json::from_slice(&fs::read(dir.join(MANIFEST)).unwrap()).unwrap();
-    assert_eq!(raw["producer"], "hex-future-1.x");
+    assert_eq!(raw["producer"], "appa-future-1.x");
     assert_eq!(raw["annotation"]["cleanFrames"], "frames-clean");
     assert_eq!(raw["annotation"]["inkEdits"][0]["dx"], 120);
-    assert_eq!(raw["annotation"]["destination"]["session"], "ses_updated");
 
     loaded.clean_frames = Some("../escape".into());
     publish(&dir, &loaded).unwrap();

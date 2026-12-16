@@ -1,19 +1,13 @@
 //! Reading a shot in, and the edited shot out: drawn on the GPU as the
-//! editor draws it, then copied, saved, or sent.
+//! editor draws it, then copied, saved, or opened.
 
 use std::sync::Arc;
-#[cfg(target_os = "macos")]
-use std::time::Duration;
 
-use rune::{Cx, El, OverlayHandle, el};
+use rune::{Cx, El, el};
 
 use super::marks::{self, Mark, Rect};
 use super::view::mark_el;
-use super::{Dest, Editor, Out, Sessions, Shot};
-
-/// What a sent shot says in the session.
-#[cfg(target_os = "macos")]
-const SEND_TEXT: &str = "Screenshot";
+use super::{Out, Shot};
 
 /// The size in points of the display under the pointer, where the overlay
 /// opens.
@@ -172,19 +166,13 @@ fn encode(width: u32, height: u32, rgba: &[u8], _scale: f32) -> anyhow::Result<V
     Ok(bytes)
 }
 
-/// `png` to `out`; a send says `words`, or [`SEND_TEXT`] without any.
+/// `png` to `out`.
 #[cfg(target_os = "macos")]
-pub(super) fn deliver(out: &Out, png: &[u8], words: &str) -> anyhow::Result<()> {
+pub(super) fn deliver(out: &Out, png: &[u8]) -> anyhow::Result<()> {
     use crate::screenshots::save;
     match out {
         Out::Copy => save::copy(png, None),
         Out::Save(path) => save::write_to(path, png),
-        Out::Send(dest) => {
-            let folder = scratch();
-            let path = save::write(&folder, png)?;
-            let text = if words.is_empty() { SEND_TEXT } else { words };
-            crate::capture_host::send_image(&dest.session, text, &path)
-        }
         Out::Preview => {
             let folder = scratch();
             let path = save::write(&folder, png)?;
@@ -194,15 +182,15 @@ pub(super) fn deliver(out: &Out, png: &[u8], words: &str) -> anyhow::Result<()> 
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(super) fn deliver(out: &Out, png: &[u8], _: &str) -> anyhow::Result<()> {
+pub(super) fn deliver(out: &Out, png: &[u8]) -> anyhow::Result<()> {
     match out {
         Out::Preview => {
-            let folder = std::env::temp_dir().join("hex-screenshots");
+            let folder = std::env::temp_dir().join("appa-screenshots");
             std::fs::create_dir_all(&folder)?;
             let stamp = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis());
-            let path = folder.join(format!("hex-preview-{stamp}.png"));
+            let path = folder.join(format!("appa-preview-{stamp}.png"));
             std::fs::write(&path, png)?;
             crate::rune_ui::screenshot_thumbnail::files::open_in_preview_sync(&path)
         }
@@ -218,16 +206,11 @@ pub(super) struct ClipExport {
     pub(super) trim: Option<[u64; 2]>,
     /// How it's made smaller; none keeps it as recorded.
     pub(super) shrink: Option<super::clip::Shrink>,
-    pub(super) length_ms: u64,
-    /// The contact sheet's RGBA and size.
-    pub(super) sheet: Option<(u32, u32, Vec<u8>)>,
-    pub(super) words: String,
 }
 
 impl ClipExport {
     /// The span kept, as a movie: copied as a file, saved in the
-    /// screenshots folder, or sent as its contact sheet with its words and
-    /// the movie's path. `progress` hears how far a shrink is.
+    /// screenshots folder, or opened. `progress` hears how far a shrink is.
     #[cfg(target_os = "macos")]
     pub(super) fn deliver(&self, out: &Out, progress: &mut dyn FnMut(f64)) -> anyhow::Result<()> {
         use crate::screenshots::save;
@@ -239,16 +222,6 @@ impl ClipExport {
             Out::Save(path) => {
                 super::clip::write_span(&self.movie, self.trim, self.shrink, path, progress)
             }
-            Out::Send(dest) => {
-                let movie = self.written(progress)?;
-                let (w, h, rgba) = self
-                    .sheet
-                    .as_ref()
-                    .ok_or_else(|| anyhow::anyhow!("the recording has no frames"))?;
-                let sheet = save::write(&scratch(), &encode(*w, *h, rgba, 1.0)?)?;
-                let text = clip_text(&self.words, &movie, self.length_ms);
-                crate::capture_host::send_image(&dest.session, &text, &sheet)
-            }
             Out::Preview => {
                 let movie = self.written(progress)?;
                 crate::rune_ui::screenshot_thumbnail::files::open_in_preview_sync(&movie)
@@ -256,7 +229,7 @@ impl ClipExport {
         }
     }
 
-    /// The movie to copy or send: the recording itself when it's kept
+    /// The movie to copy or open: the recording itself when it's kept
     /// whole as recorded, which is already saved, else a new one beside
     /// the editor's other exports.
     #[cfg(target_os = "macos")]
@@ -275,75 +248,10 @@ impl ClipExport {
     }
 }
 
-/// Where copied and sent exports are written: they aren't saves.
+/// Where copied and opened exports are written: they aren't saves.
 #[cfg(target_os = "macos")]
 fn scratch() -> std::path::PathBuf {
-    std::env::temp_dir().join("hex-screenshots")
-}
-
-/// What a sent recording says: its words, then where its movie is.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn clip_text(words: &str, movie: &std::path::Path, length_ms: u64) -> String {
-    let line = format!(
-        "Screen recording ({}): {}",
-        super::clip::duration_label(length_ms),
-        movie.display()
-    );
-    if words.trim().is_empty() {
-        line
-    } else {
-        format!("{}\n\n{line}", words.trim())
-    }
-}
-
-/// Reads the open sessions into the list, on its own thread.
-pub(super) fn load_sessions(overlay: Option<OverlayHandle<Editor>>) {
-    let Some(overlay) = overlay else {
-        return;
-    };
-    let spawned = std::thread::Builder::new()
-        .name("hex-screenshot-sessions".into())
-        .spawn(move || {
-            let sessions = match recent_sessions() {
-                Ok(dests) => Sessions::Ready(dests),
-                Err(error) => {
-                    tracing::warn!(%error, "could not list OpenCode sessions");
-                    Sessions::Failed
-                }
-            };
-            overlay.update(move |s, tx| {
-                if let Some(list) = &mut s.send {
-                    list.sessions = sessions;
-                    list.selected = 0;
-                    tx.animated();
-                }
-            });
-        });
-    if let Err(error) = spawned {
-        tracing::warn!(%error, "could not list OpenCode sessions");
-    }
-}
-
-#[cfg(target_os = "macos")]
-fn recent_sessions() -> anyhow::Result<Vec<Dest>> {
-    let dests = crate::capture_host::recent_sessions(Duration::from_secs(2))?;
-    Ok(dests
-        .into_iter()
-        .map(|dest| Dest {
-            folder: dest
-                .directory
-                .as_deref()
-                .and_then(|directory| directory.file_name())
-                .map(|name| name.to_string_lossy().into_owned()),
-            session: dest.session,
-            name: dest.name,
-        })
-        .collect())
-}
-
-#[cfg(not(target_os = "macos"))]
-fn recent_sessions() -> anyhow::Result<Vec<Dest>> {
-    anyhow::bail!("sending a screenshot works on macOS only")
+    std::env::temp_dir().join("appa-screenshots")
 }
 
 /// What the export's offscreen view draws: the shot at its pixels, shifted

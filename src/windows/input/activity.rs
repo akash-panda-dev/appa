@@ -1,10 +1,10 @@
 //! What the low-level hooks count as the user's own input between
 //! dictations: a real key or click, never the shortcut's own chord or one of
-//! Hex's synthetic events.
+//! Appa's synthetic events.
 
 use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
-use super::{CALLBACK_STATE, HEX_INJECTED};
+use super::{APPA_INJECTED, CALLBACK_STATE};
 
 /// The foreground window now, for comparing one reading with the next: a
 /// switch between windows ends a paste continuation.
@@ -14,12 +14,12 @@ pub(crate) fn foreground_window() -> isize {
 
 /// Whether an event is the user's own input between dictations, which ends
 /// a paste continuation: a press that is not a modifier (the shortcuts' own
-/// chords include one) and not one of Hex's own synthetic events. Input
+/// chords include one) and not one of Appa's own synthetic events. Input
 /// another program injects is the user's too: a remapper, keyboard sharing,
 /// or the touch keyboard typed what is in front of them, so it ends the
 /// continuation as macOS's tap does.
 pub(super) fn ends_continuation(is_down: bool, modifier: bool, extra_info: usize) -> bool {
-    is_down && !modifier && extra_info != HEX_INJECTED
+    is_down && !modifier && extra_info != APPA_INJECTED
 }
 
 /// The user typed or clicked: the next paste no longer continues the last
@@ -40,7 +40,7 @@ mod tests {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_LCONTROL;
 
     #[test]
-    fn real_input_ends_a_paste_continuation_but_hexs_own_events_do_not() {
+    fn real_input_ends_a_paste_continuation_but_appas_own_events_do_not() {
         // A real press ends it, whatever key or mouse button sent it: macOS
         // counts any mouse-down, auxiliary buttons included.
         assert!(ends_continuation(true, false, 0));
@@ -53,8 +53,8 @@ mod tests {
             ModifierState::is_modifier(control),
             0
         ));
-        // Hex's own synthetic paste or chord. Another program's injected key
+        // Appa's own synthetic paste or chord. Another program's injected key
         // carries no marker, so it ends the continuation above.
-        assert!(!ends_continuation(true, false, HEX_INJECTED));
+        assert!(!ends_continuation(true, false, APPA_INJECTED));
     }
 }

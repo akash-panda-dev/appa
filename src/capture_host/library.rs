@@ -1,18 +1,14 @@
-//! The captures folder as `hex capture list|show|send|route` read it. Reads
-//! and explanations run on the control thread, off the listener; a send goes
-//! through the `capture-route` thread so it orders with the capsule's.
+//! The captures folder as `appa capture list|show` read it. Reads run on the
+//! control thread, off the listener.
 
 use std::path::{Path, PathBuf};
 
 use scrawl_capture::bundle::{MANIFEST, manifest_name, read_manifest, resolve_bundle_dir_in};
-use scrawl_capture::delivery;
 use scrawl_capture::model::{CaptureMode, ScrawlBundle};
 
-use crate::control::{
-    ControlError, ControlReply, ScrawlCaptureDetail, ScrawlCaptureSession, ScrawlCaptureSummary,
-};
+use crate::control::{ControlError, ControlReply, ScrawlCaptureDetail, ScrawlCaptureSummary};
 
-/// How many captures `hex capture list` shows unless told.
+/// How many captures `appa capture list` shows unless told.
 const LIST: usize = 20;
 
 pub fn list(limit: Option<usize>) -> Result<ControlReply, ControlError> {
@@ -82,30 +78,6 @@ pub fn show(capture: &str) -> Result<ControlReply, ControlError> {
     )))
 }
 
-pub fn send(capture: &str, to: Option<String>, always: bool) -> Result<ControlReply, ControlError> {
-    let dir = resolve(capture)?;
-    if manifest_name(&dir) != Some(MANIFEST) {
-        return Err(ControlError::new(
-            "unsupported",
-            "Legacy annotations open read-only; sending would change the original",
-        ));
-    }
-    if load(&dir).is_none() {
-        return Err(unreadable(&dir));
-    }
-    let message = super::routing::send_bundle(dir, to, always)
-        .map_err(|message| ControlError::new("failed", message))?;
-    Ok(ControlReply::done(message))
-}
-
-pub fn explain(capture: &str, ask_jev: bool) -> Result<ControlReply, ControlError> {
-    let dir = resolve(capture)?;
-    super::routing::router()
-        .run(|| scrawl_capture::routing::explain_bundle(&dir, None, ask_jev))
-        .map(|explanation| ControlReply::ScrawlCaptureRoute { explanation })
-        .map_err(|error| ControlError::new("failed", format!("{error:#}")))
-}
-
 /// A bundle name, path, or `latest`, inside the captures folder or not.
 pub(super) fn resolve(capture: &str) -> Result<PathBuf, ControlError> {
     let roots = crate::app_settings::capture_settings().annotation_roots();
@@ -164,14 +136,6 @@ fn summary(dir: &Path, bundle: &ScrawlBundle) -> ScrawlCaptureSummary {
         mode: mode.into(),
         app: bundle.target.app.clone(),
         words: scrawl_capture::transcribe::word_count(&bundle.transcript),
-        sent_to: bundle
-            .destination
-            .as_ref()
-            .map(|dest| ScrawlCaptureSession {
-                session: dest.session.clone(),
-                title: dest.title.clone(),
-            }),
-        queued: dir.join(delivery::PENDING).exists(),
     }
 }
 
@@ -180,21 +144,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hex_annotation_cli_resolves_both_packages_but_lists_a_copied_identity_once() {
-        let root = std::env::temp_dir().join(format!("hex-library-{}", std::process::id()));
+    fn appa_annotation_cli_resolves_both_packages_but_lists_a_copied_identity_once() {
+        let root = std::env::temp_dir().join(format!("appa-library-{}", std::process::id()));
         let legacy = root.join("leftover.scrawl");
-        let hex = root.join("chosen.hexannotation");
-        for dir in [&legacy, &hex] {
+        let appa = root.join("chosen.appaannotation");
+        for dir in [&legacy, &appa] {
             std::fs::create_dir_all(dir).unwrap();
         }
         let bytes = include_bytes!("../../tests/fixtures/annotations/marked-v1.json");
         std::fs::write(legacy.join("scrawl.json"), bytes).unwrap();
         let b = read_manifest(&legacy).unwrap();
-        scrawl_capture::bundle::publish(&hex, &b).unwrap();
+        scrawl_capture::bundle::publish(&appa, &b).unwrap();
         let found = listed(std::slice::from_ref(&root)).unwrap();
         assert_eq!(found.len(), 1);
-        assert_eq!(found[0].bundle, hex);
-        for dir in [&legacy, &hex] {
+        assert_eq!(found[0].bundle, appa);
+        for dir in [&legacy, &appa] {
             let ControlReply::ScrawlCaptureDetail(detail) = show(dir.to_str().unwrap()).unwrap()
             else {
                 panic!("wrong projection")
@@ -209,9 +173,9 @@ mod tests {
     }
 
     #[test]
-    fn a_capture_on_disk_summarizes_its_mode_words_and_send() {
+    fn a_capture_on_disk_summarizes_its_mode_and_words() {
         let root = std::env::temp_dir().join(format!(
-            "hex-capture-library-{}",
+            "appa-capture-library-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
@@ -228,10 +192,9 @@ mod tests {
               "words":[{{"text":"make","t0":0,"t1":1}},{{"text":"it","t0":1,"t1":2}},
                        {{"text":"blue","t0":2,"t1":3}}]}},
             "strokes":[],"marks":[],"events":[],"keyframes":[],"contactSheet":"sheet.jpg",
-            "destination":{{"session":"ses_1","title":"Hex","via":"chosen"}}}}"#
+            "destination":{{"session":"ses_1","title":"Appa","via":"chosen"}}}}"#
         );
         std::fs::write(dir.join("scrawl.json"), manifest).unwrap();
-        std::fs::write(dir.join(delivery::PENDING), "{}").unwrap();
 
         let resolved = resolve(dir.to_str().unwrap()).unwrap();
         let bundle = load(&resolved).expect("the manifest reads");
@@ -240,14 +203,6 @@ mod tests {
         assert_eq!(summary.mode, "window");
         assert_eq!(summary.app.as_deref(), Some("Brave"));
         assert_eq!(summary.words, 3);
-        assert_eq!(
-            summary.sent_to,
-            Some(ScrawlCaptureSession {
-                session: "ses_1".into(),
-                title: "Hex".into()
-            })
-        );
-        assert!(summary.queued);
         assert_eq!(
             resolve(root.join("missing.scrawl").to_str().unwrap())
                 .unwrap_err()
@@ -262,7 +217,7 @@ mod tests {
     #[test]
     fn a_capture_without_word_times_counts_the_words_it_says() {
         let root = std::env::temp_dir().join(format!(
-            "hex-capture-untimed-{}",
+            "appa-capture-untimed-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
@@ -275,7 +230,7 @@ mod tests {
             let manifest = format!(
                 r#"{{"version":1,"id":"a","createdAtMs":1792933491953,"durationMs":4000,
                 "target":{{"mode":"display","displayId":1,"frame":{frame}}},
-                "transcript":{{"source":"hex","text":"{text}","segments":[],"words":[]}},
+                "transcript":{{"source":"appa","text":"{text}","segments":[],"words":[]}},
                 "strokes":[],"marks":[],"events":[],"keyframes":[],"contactSheet":"sheet.jpg"}}"#
             );
             std::fs::write(dir.join("scrawl.json"), manifest).unwrap();

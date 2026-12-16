@@ -167,7 +167,6 @@ impl Editor {
         let mark = build_image_mark(id, rect, decoded)?;
         let before = self.snapshot();
         self.finish_typing();
-        self.send = None;
         self.marks.push(Mark::Image(mark));
         self.selected_image = Some(id);
         self.push_undo(before);
@@ -357,7 +356,7 @@ impl Editor {
             if let Some(overlay) = self.overlay.clone() {
                 let generation = self.generation;
                 let spawned = std::thread::Builder::new()
-                    .name("hex-editor-paste".into())
+                    .name("appa-editor-paste".into())
                     .spawn(move || {
                         let decoded = read_macos_clipboard_image();
                         overlay.update(move |s, tx| {
@@ -429,7 +428,7 @@ impl Editor {
         let generation = self.generation;
         let scale = self.scale();
         let spawned = std::thread::Builder::new()
-            .name("hex-editor-drop".into())
+            .name("appa-editor-drop".into())
             .spawn(move || {
                 let decoded: Vec<anyhow::Result<DecodedImage>> =
                     files.iter().map(|p| decode_image_file(p)).collect();
@@ -495,7 +494,7 @@ impl Editor {
         let generation = self.generation;
         let scale = self.scale();
         let spawned = std::thread::Builder::new()
-            .name("hex-editor-image-decode".into())
+            .name("appa-editor-image-decode".into())
             .spawn(move || {
                 let decoded: Vec<anyhow::Result<DecodedImage>> =
                     payloads.iter().map(|b| decode_image_bytes(b)).collect();
@@ -533,7 +532,6 @@ impl Editor {
     /// the current composited edits to a temp PNG and opens it.
     pub(super) fn open_in_preview(&mut self, tx: &mut Tx) {
         self.finish_typing();
-        self.send = None;
         if !self.on || self.clip.is_some() {
             return;
         }
@@ -636,7 +634,6 @@ pub(super) fn attach_canvas_input(image: El, is_shot: bool, cursor: rune::Cursor
         .cursor(cursor)
         .on_drag(move |s: &mut Editor, d: &mut rune::Drag, tx: &mut Tx| {
             if d.phase == Phase::Down {
-                s.send = None;
                 s.keys();
             }
             s.handle_canvas_drag(d.phase, [d.x / fit, d.y / fit], fit);

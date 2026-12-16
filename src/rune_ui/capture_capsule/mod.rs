@@ -1,10 +1,10 @@
 //! The capture capsule on Rune: Scrawl's capsule (its picker, recording,
-//! processing, and finished states, and the router's list) in a
+//! processing, and finished states) in a
 //! click-through overlay at the top of the screen. Only its shell and
 //! controls take clicks; it never takes focus.
 //!
-//! [`flow`] decides what it shows from the capture's stages, the router's
-//! answer, and the capture input's keys; [`surface`] decides where every
+//! [`flow`] decides what it shows from the capture's stages and the
+//! capture input's keys; [`surface`] decides where every
 //! piece rests and which spring moves it; the view below only draws that,
 //! and Rune's springs animate between commits. The red dot, the spinner,
 //! the shimmer on "Processing…", and the edge glow animate through `Live`
@@ -14,13 +14,11 @@
 //! Ported from Scrawl's Rune capsule (`scrawl-pill-lab`, `rune_pill`); its
 //! colours are the OpenCode theme's, so it follows the system appearance.
 
-mod always_view;
 mod badge;
 mod dock;
 pub(crate) mod feed;
 pub(crate) mod flow;
 pub(crate) mod ink;
-mod list_view;
 pub(crate) mod picker;
 #[cfg(target_os = "macos")]
 pub(crate) mod recording_dim;
@@ -28,7 +26,6 @@ pub(crate) mod surface;
 #[cfg(target_os = "macos")]
 pub(crate) mod toolbar;
 pub(crate) mod tuning;
-mod undo_ring;
 mod view;
 
 // The macOS fixture is also rendered on the Linux golden runner.
@@ -42,45 +39,25 @@ use std::time::Duration;
 
 use rune::{
     Color, Compositor, Cx, El, Frame, LineCap, Live, LiveText, OverlayHandle, Path, Runtime, Shape,
-    SpringPair, Transition, Tx, canvas, col, el, row, text,
+    SpringPair, Transition, Tx, canvas, el, row, text,
 };
 
-use self::flow::{Action, Cue, Done, Flow, Footer, Input, Lead, List, Mode, Pres};
-use self::list_view::*;
+use self::flow::{Action, Cue, Done, Flow, Input, Lead, Mode, Pres};
 use self::surface::{
-    CHIP_H, HEADER_H, HINT_GAP, Id, LEAD_TEXT_X, LEVEL_GAP, LEVEL_W, LIST_PAD, LIST_Y, PANEL_H,
-    PANEL_W, PROCESSING_TEXT_X, ROW_H, SEG_ICON, SEG_ICON_GAP, Shown, Surface, THUMB_H,
-    THUMB_RADIUS, THUMB_W, THUMB_X, chord, clock_width, corner, done_style, done_text_x, ellipsize,
-    measure, medium, processing, small,
+    CHIP_H, HINT_GAP, Id, LEAD_TEXT_X, LEVEL_GAP, LEVEL_W, PANEL_H, PANEL_W, PROCESSING_TEXT_X,
+    SEG_ICON, SEG_ICON_GAP, Shown, Surface, THUMB_H, THUMB_RADIUS, THUMB_W, THUMB_X, chord,
+    clock_width, corner, done_style, done_text_x, measure, medium, processing, small,
 };
 use self::view::*;
-use super::controls::{CAPSULE, Paint};
+use super::controls::Paint;
 use super::glass;
-use crate::desktop::i18n::{tr, tr_fill};
+use crate::desktop::i18n::tr;
 
-/// Peak blur (pt) of the picker's badge and the list's rows softening in
-/// place.
+/// Peak blur (pt) of the picker's badge softening in place.
 const PRESENCE_BLUR: f32 = 1.5;
 /// How long the capsule's exit gets before its overlay hides, in animation
 /// seconds.
 const HIDE_AFTER_S: f64 = 0.5;
-/// The list's corners, and its rows'.
-const LIST_RADIUS: f32 = surface::SHELL_RADIUS;
-const ROW_RADIUS: f32 = CAPSULE.inner(CAPSULE.row_inset);
-const ROW_PX: f32 = CAPSULE.row_px;
-/// Under the list header's words.
-const HEADER_PB: f32 = 4.0;
-/// Between one hint and the next.
-const HINTS_GAP: f32 = 16.0;
-/// The list footer's band.
-const BAND_H: f32 = 32.0;
-/// The list slides down this far as it fades in.
-const LIST_DROP: f32 = 6.0;
-/// Half-period of the search field's caret blink, and when an idle caret rests
-/// solid so an untouched search schedules no wakeups.
-const CARET_BLINK_S: f64 = 0.53;
-const CARET_REST_S: f64 = 60.0;
-
 // ─── Live values ─────────────────────────────────────────────────────────────
 
 /// Room for "Processing…" in the longest language.
@@ -248,7 +225,7 @@ impl Meter {
     fn spawn(self) {
         let meter = self.clone();
         let handle = std::thread::Builder::new()
-            .name("hex-capsule-meter".into())
+            .name("appa-capsule-meter".into())
             .spawn(move || {
                 let mut t = 0.0_f64;
                 let mut last = std::time::Instant::now();
@@ -328,8 +305,6 @@ pub(crate) struct Animated {
     morphs: u32,
     /// The shown capture's first frame, decoded, for [`Lead::Thumbnail`].
     thumb: Option<rune::Image>,
-    /// The Undo chip's countdown, while it has one.
-    ring: Option<undo_ring::Ring>,
 }
 
 impl Animated {
@@ -343,7 +318,6 @@ impl Animated {
             clock: LiveText::new(surface.clock.clone()),
             morphs: surface.morphs,
             thumb: None,
-            ring: None,
         }
     }
 
@@ -355,10 +329,8 @@ impl Animated {
     }
 
     /// Tells the meter what the surface shows: which loops run, at what
-    /// speed, and when a morph lights the edge, and keeps the Undo ring on
-    /// the window it counts. True when the ring changed: the view must
-    /// re-run to bind its new tweens, or it keeps drawing the old ones.
-    fn sync(&mut self, surface: &Surface, now: f64) -> bool {
+    /// speed, and when a morph lights the edge.
+    fn sync(&mut self, surface: &Surface) {
         let activity = match surface.pres {
             Pres::Recording { .. } => 1,
             Pres::Processing => 2,
@@ -377,19 +349,10 @@ impl Animated {
         if wake {
             self.meter.wake();
         }
-        undo_ring::sync(&mut self.ring, &surface.pres, now, surface.reduced)
     }
 }
 
 // ─── State ───────────────────────────────────────────────────────────────────
-
-/// The pieces the pointer can be on: the pill, and the list hanging under
-/// it, which sits outside the pill's clip.
-#[derive(Clone, Copy)]
-enum Part {
-    Pill,
-    List,
-}
 
 /// The overlay's visibility and pointer-follow lifecycle on screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -460,23 +423,14 @@ pub(crate) struct CapsuleState {
     presence: Presence,
     /// Its place beside the meeting capsules (`desktop::overlay_dock`).
     dock: dock::Docked,
-    /// The keys Hex's tap hands the capsule ([`Flow::keys`]): the overlay
+    /// The keys Appa's tap hands the capsule ([`Flow::keys`]): the overlay
     /// never takes focus.
     keys: Option<(
         crate::capture_host::CapsuleKeys,
         crate::capture_host::CapsuleKeyGrab,
     )>,
-    /// Whether the pointer is on each [`Part`].
-    hovering: [bool; 2],
-    /// Clock second the open search caret's current blink run started at.
-    caret_since: Option<f64>,
-    /// Last seen `(len, anchor, focus)` of the open search field, so typing or
-    /// moving the caret resets its blink phase to solid.
-    caret_last: Option<(usize, usize, usize)>,
-    /// Whether the search caret is in the lit half of its blink cycle.
-    caret_on: bool,
-    /// Fallback editor while an exiting list unmounts.
-    scratch_edit: rune::TextEdit,
+    /// Whether the pointer is on the capsule.
+    hovering: bool,
     /// The attached on-screen picker, if any.
     picker: Option<AttachedPicker>,
     /// A still for goldens: it rests, nothing plays.
@@ -493,7 +447,7 @@ impl CapsuleState {
         let surface = Surface::new();
         let live = Animated::new(&surface, spawn);
         Self {
-            flow: Flow::new().suggesting_on_route(!cfg!(target_os = "linux")),
+            flow: Flow::new(),
             surface,
             live,
             inbox: Vec::new(),
@@ -505,11 +459,7 @@ impl CapsuleState {
             presence: Presence::Down,
             dock: dock::Docked::default(),
             keys: None,
-            hovering: [false; 2],
-            caret_since: None,
-            caret_last: None,
-            caret_on: true,
-            scratch_edit: rune::TextEdit::default(),
+            hovering: false,
             picker: None,
             still: false,
             backdrop: false,
@@ -539,16 +489,6 @@ impl CapsuleState {
         state.live.thumb = thumb;
         let pres = state.with_thumb(pres);
         state.surface = std::mem::take(&mut state.surface).settled(pres);
-        // An Undo ring two seconds in, so a still shows it draining.
-        if let Pres::Done(Done {
-            countdown: Some(end),
-            window,
-            ..
-        }) = &state.surface.pres
-        {
-            let now = end - window + 2.0;
-            undo_ring::sync(&mut state.live.ring, &state.surface.pres, now, false);
-        }
         state.live.meter.publish(0.4);
         // The shimmer's band would leave most of a still's label dim.
         for glyph in &state.live.meter.shimmer {
@@ -595,71 +535,21 @@ impl CapsuleState {
         let actions = self.flow.click(id, now);
         self.dispatch(actions);
         self.present(now);
-        self.live.sync(&self.surface, now);
+        self.live.sync(&self.surface);
         tx.wake_after(Duration::ZERO);
     }
 
-    /// The pointer came onto `part` of the capsule or left it: chips never
-    /// fold under it, and a press there is never a click away.
-    fn hover(&mut self, part: Part, on: bool, tx: &mut Tx) {
-        if self.still {
+    /// The pointer came onto the capsule or left it: chips never fold
+    /// under it.
+    fn hover(&mut self, on: bool, tx: &mut Tx) {
+        if self.still || self.hovering == on {
             return;
         }
-        let was = self.hovering != [false; 2];
-        self.hovering[part as usize] = on;
-        let on = self.hovering != [false; 2];
-        if on == was {
-            return;
-        }
+        self.hovering = on;
         let now = self.now;
-        let keys = self.flow.keys();
-        let actions = self.flow.hover(on, now);
-        self.dispatch(actions);
-        // The pointer on the suggestions lets a key that types search with
-        // it: the tap's keys change before the next frame's sync.
-        if self.flow.keys() != keys {
-            take_keys(self);
-        }
+        self.flow.hover(on, now);
         self.present(now);
-        self.live.sync(&self.surface, now);
-        tx.wake_after(Duration::ZERO);
-    }
-
-    /// The pointer moved on the capsule: typing over its suggestions may
-    /// search now, so the tap's keys change at once, and a countdown under
-    /// it holds.
-    fn pointer_moved(&mut self, tx: &mut Tx) {
-        if self.still {
-            tx.live_only();
-            return;
-        }
-        let now = self.now;
-        let moved = self.flow.pointer_moved(now);
-        if moved.keys {
-            take_keys(self);
-        }
-        if moved.held {
-            self.dispatch(moved.actions);
-            self.present(now);
-            self.live.sync(&self.surface, now);
-        }
-        if moved.keys || moved.held {
-            tx.wake_after(Duration::ZERO);
-        } else {
-            tx.live_only();
-        }
-    }
-
-    /// The pointer moved on the list's `row` (`on`) or left it: a Shift
-    /// pick goes there.
-    fn point(&mut self, row: usize, on: bool, tx: &mut Tx) {
-        if !self.flow.point(row, on) {
-            tx.live_only();
-            return;
-        }
-        let now = self.now;
-        self.present(now);
-        self.live.sync(&self.surface, now);
+        self.live.sync(&self.surface);
         tx.wake_after(Duration::ZERO);
     }
 
@@ -674,40 +564,6 @@ impl CapsuleState {
         }
         self.surface.set(pres, now);
         true
-    }
-
-    pub(super) fn caret_visible(&self) -> bool {
-        self.still || self.surface.reduced || self.reduced.get() || self.caret_on
-    }
-
-    pub(super) fn search_edit<'a>(&'a self, fallback: &'a rune::TextEdit) -> &'a rune::TextEdit {
-        if !self.still
-            && let Some(edit) = self.flow.search_edit()
-        {
-            return edit;
-        }
-        fallback
-    }
-
-    pub(super) fn search_edit_mut(&mut self) -> &mut rune::TextEdit {
-        if !self.still
-            && let Some(edit) = self.flow.search_edit_mut()
-        {
-            return edit;
-        }
-        if let Pres::Done(Done {
-            open: Some((typed, list)),
-            ..
-        }) = &mut self.surface.pres
-            && !list.suggesting()
-        {
-            typed.set_single_line(true);
-            typed.focused = true;
-            return typed;
-        }
-        self.scratch_edit.set_single_line(true);
-        self.scratch_edit.focused = true;
-        &mut self.scratch_edit
     }
 
     /// The capture's first frame takes the check's place once decoded; a
@@ -738,23 +594,14 @@ fn poll(s: &mut CapsuleState, now: f64, tx: &mut Tx) -> bool {
     s.surface.reduced = s.reduced.get();
     s.flow
         .set_shortcut_pastes(crate::labs::annotate_shortcut_pastes());
-    s.flow
-        .set_arrow_suggestions(crate::labs::annotate_arrow_suggestions());
     let mut changed = false;
     let mut replaced = false;
-    let mut caret_activity = false;
     for input in std::mem::take(&mut s.inbox) {
         if matches!(
             input,
             Input::Stage(scrawl_capture::capture::Stage::Recording)
         ) {
             replaced = true;
-        }
-        if matches!(
-            input,
-            Input::OpenList | Input::Record | Input::Type(_) | Input::Edit(_) | Input::Move(_)
-        ) {
-            caret_activity = true;
         }
         s.apply(input, now);
         changed = true;
@@ -770,44 +617,8 @@ fn poll(s: &mut CapsuleState, now: f64, tx: &mut Tx) -> bool {
     }
     changed |= s.flow.tick(now);
     s.sound();
-    let caret_state = s
-        .flow
-        .search_edit()
-        .map(|edit| (edit.text.len(), edit.anchor, edit.focus));
-    if caret_state != s.caret_last {
-        s.caret_last = caret_state;
-        caret_activity = true;
-    }
     changed |= s.present(now);
     changed |= s.surface.tick(now);
-    let search_open = matches!(
-        &s.surface.pres,
-        Pres::Done(Done {
-            open: Some((_, list)),
-            ..
-        }) if !list.suggesting()
-    );
-    let caret_wake = if search_open {
-        let since = match s.caret_since {
-            Some(since) if !caret_activity => since,
-            _ => {
-                s.caret_since = Some(now);
-                now
-            }
-        };
-        let (on, next_wake) = caret_blink_at(now, since, s.surface.reduced);
-        if s.caret_on != on {
-            s.caret_on = on;
-            changed = true;
-        }
-        next_wake
-    } else {
-        if s.caret_since.take().is_some() || !s.caret_on {
-            s.caret_on = true;
-            changed = true;
-        }
-        None
-    };
     // Whether the overlay is up this poll: the capsule stays up while it
     // leaves, then hides. Worked out before the place block so a capsule
     // coming back from hidden is placed on the pointer's display before
@@ -857,7 +668,6 @@ fn poll(s: &mut CapsuleState, now: f64, tx: &mut Tx) -> bool {
     };
     let mut wake = s.surface.next_due().map(|due| due - now);
     wake = earliest(wake, s.flow.next_due(now).map(|due| due - now));
-    wake = earliest(wake, caret_wake);
     if let Some(since) = s.recording_since {
         let secs = (now - since).max(0.0);
         let whole = secs as u64;
@@ -865,7 +675,7 @@ fn poll(s: &mut CapsuleState, now: f64, tx: &mut Tx) -> bool {
         changed |= s.live.set_clock(&mut s.surface, &clock, now);
         wake = earliest(wake, Some(whole as f64 + 1.0 - secs));
     }
-    changed |= s.live.sync(&s.surface, now);
+    s.live.sync(&s.surface);
 
     // The overlay stays up while the capsule leaves, then hides; placed
     // above, before Rune is asked to show it.
@@ -887,20 +697,8 @@ fn poll(s: &mut CapsuleState, now: f64, tx: &mut Tx) -> bool {
     }
     crate::capture_host::set_capsule_pill(shown.then_some(s.surface.shell));
     // Under the menu bar it clears the meeting capsules, and moves again as
-    // they move, show, or go; an open routing list or Always… popover extends
-    // the claimed height so the capture bar and HUD step below it.
-    let drop_bottom = match &s.surface.pres {
-        Pres::Done(Done {
-            open: Some((_, list)),
-            ..
-        }) => Some(LIST_Y + list_height(list)),
-        Pres::Done(Done {
-            always_popover: Some(config),
-            ..
-        }) => Some(LIST_Y + always_view::always_height(config)),
-        _ => None,
-    };
-    if s.dock.sync(shown, s.surface.shell, drop_bottom)
+    // they move, show, or go.
+    if s.dock.sync(shown, s.surface.shell, None)
         && let Some(overlay) = &s.overlay
     {
         place(overlay, s.dock.margin());
@@ -946,7 +744,7 @@ fn place(overlay: &OverlayHandle<CapsuleState>, margin: f32) {
     }));
 }
 
-/// Takes, changes, or lets go of the keys the capsule wants from Hex's tap.
+/// Takes, changes, or lets go of the keys the capsule wants from Appa's tap.
 fn take_keys(s: &mut CapsuleState) {
     let wanted = s.flow.keys();
     match (wanted, &mut s.keys) {
@@ -981,33 +779,11 @@ fn float_on_xwayland(overlay: &OverlayHandle<CapsuleState>) {
     let _ = overlay;
 }
 
-fn caret_blink_at(now: f64, since: f64, reduced: bool) -> (bool, Option<f64>) {
-    if reduced {
-        return (true, None);
-    }
-    let elapsed = (now - since).max(0.0);
-    if elapsed >= CARET_REST_S {
-        return (true, None);
-    }
-    let phase = (elapsed / CARET_BLINK_S).floor() as u64;
-    let on = phase.is_multiple_of(2);
-    let next = ((phase + 1) as f64 * CARET_BLINK_S - elapsed).max(0.001);
-    (on, Some(next))
-}
-
 fn key_input(key: crate::capture_host::CapsuleKey) -> Input {
     use crate::capture_host::CapsuleKey;
     match key {
         CapsuleKey::Shortcut => Input::Record,
         CapsuleKey::Escape => Input::Escape,
-        CapsuleKey::Text(typed) => Input::Type(typed),
-        CapsuleKey::Edit(edit) => Input::Edit(edit),
-        CapsuleKey::Up => Input::Move(-1),
-        CapsuleKey::Down => Input::Move(1),
-        CapsuleKey::Return { shift } => Input::Send { always: shift },
-        CapsuleKey::Tab { shift } => Input::Cycle(if shift { -1 } else { 1 }),
-        CapsuleKey::Press => Input::ClickAway,
-        CapsuleKey::Shift(down) => Input::Shift(down),
     }
 }
 
@@ -1036,7 +812,7 @@ impl CaptureCapsule {
             Align, DisplayTarget, OverlayInput, OverlayLevel, OverlayOptions, OverlayPlacement,
             OverlaySpec, ScreenEdge,
         };
-        let spec = OverlaySpec::new("Hex capture", (PANEL_W, PANEL_H), view)
+        let spec = OverlaySpec::new("Appa capture", (PANEL_W, PANEL_H), view)
             .options(OverlayOptions {
                 placement: Some(OverlayPlacement::Edge {
                     edge: ScreenEdge::Top,
@@ -1255,7 +1031,7 @@ pub(crate) fn trace_channels(rt: &mut Runtime<CapsuleState>) {
     }
 }
 
-/// Draws Rune's frame and, with `HEX_CAPSULE_TRACE=<file>` set when the
+/// Draws Rune's frame and, with `APPA_CAPSULE_TRACE=<file>` set when the
 /// overlay starts, writes the motion-lint trace.
 #[derive(Default)]
 struct TraceFrames {
@@ -1266,11 +1042,11 @@ impl Compositor<CapsuleState> for TraceFrames {
     fn render(&mut self, f: &mut Frame<'_, CapsuleState>) {
         f.draw_ui();
         if !std::mem::replace(&mut self.started, true)
-            && let Some(path) = std::env::var_os("HEX_CAPSULE_TRACE")
+            && let Some(path) = std::env::var_os("APPA_CAPSULE_TRACE")
             && let Ok(file) = std::fs::File::create(path)
         {
             let header = rune_motion::TraceHeader {
-                launch: "hex-capture-capsule".into(),
+                launch: "appa-capture-capsule".into(),
                 width: PANEL_W,
                 height: PANEL_H,
                 hz: 120.0,

@@ -89,7 +89,6 @@ impl PendingContext {
             window_title: None,
             input_revision: None,
             screen_terms: Vec::new(),
-            caret_text: None,
             bundle_name: None,
             mode: None,
         }
@@ -572,7 +571,7 @@ mod tests {
             Some("x.com")
         );
         assert_eq!(
-            canonical_host("github.com/hex/pull/1").as_deref(),
+            canonical_host("github.com/appa/pull/1").as_deref(),
             Some("github.com")
         );
         assert_eq!(
@@ -589,7 +588,7 @@ mod tests {
     #[test]
     fn urls_reduce_to_their_normalized_host() {
         assert_eq!(
-            host_of("https://GitHub.com./hex/pull/1").as_deref(),
+            host_of("https://GitHub.com./appa/pull/1").as_deref(),
             Some("github.com")
         );
         assert_eq!(host_of("about:blank"), None);

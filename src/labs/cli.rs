@@ -1,4 +1,4 @@
-//! `hex labs`: list the features, turn one on or off, and open its row.
+//! `appa labs`: list the features, turn one on or off, and open its row.
 
 use clap::Subcommand;
 use color_eyre::Result;
@@ -26,12 +26,12 @@ pub enum LabsCommand {
     On { feature: String },
     /// Turn a Labs feature off.
     Off { feature: String },
-    /// Print the link that opens Hex's Labs page at a feature's row (macOS).
+    /// Print the link that opens Appa's Labs page at a feature's row (macOS).
     #[cfg(target_os = "macos")]
     Link { feature: String },
 }
 
-/// `hex labs`: edits `settings.json`; a running Hex applies most changes
+/// `appa labs`: edits `settings.json`; a running Appa applies most changes
 /// when it next starts.
 pub fn run(command: Option<&LabsCommand>) -> Result<()> {
     #[cfg(target_os = "macos")]
@@ -45,7 +45,7 @@ pub fn run(command: Option<&LabsCommand>) -> Result<()> {
         );
         return Ok(());
     }
-    // Listing, or handing the change to a running Hex, never writes the file.
+    // Listing, or handing the change to a running Appa, never writes the file.
     let settings = AppSettings::read()?;
     let (name, on) = match command {
         None | Some(LabsCommand::List) => {
@@ -67,18 +67,18 @@ pub fn run(command: Option<&LabsCommand>) -> Result<()> {
     }
     if feature == Feature::VoiceFilter
         && !on
-        && crate::audio::hex_microphone::driver_bundle_installed()
+        && crate::audio::appa_microphone::driver_bundle_installed()
     {
         return Err(eyre!(
-            "voice-filter stays on while the Hex Microphone driver is installed; uninstall the driver in its pane to turn it off"
+            "voice-filter stays on while the Appa Microphone driver is installed; uninstall the driver in its pane to turn it off"
         ));
     }
     if !on && let Some(why) = feature.off_refusal(&settings) {
         return Err(eyre!(why));
     }
     let state = if on { "on" } else { "off" };
-    // A running Hex saves and applies it at once, as its Labs row would.
-    if let Some(reply) = crate::control::cli::set_in_running_hex(
+    // A running Appa saves and applies it at once, as its Labs row would.
+    if let Some(reply) = crate::control::cli::set_in_running_appa(
         feature.settings_key(),
         if on { "true" } else { "false" },
     ) {
@@ -118,7 +118,7 @@ fn announce_note(feature: Feature, on: bool) {
 }
 
 /// Why Labs › Live typing can't work here, on this Wayland compositor: it
-/// offers no input method Hex can use (GNOME). `None` when it can work, off
+/// offers no input method Appa can use (GNOME). `None` when it can work, off
 /// Wayland, and on every other OS.
 #[cfg(target_os = "linux")]
 fn live_typing_note() -> Option<&'static str> {
@@ -136,11 +136,11 @@ fn live_typing_note() -> Option<&'static str> {
 }
 
 /// The feature `name` names, if this OS has it and `reaches` admits it.
-/// Features that left Labs: `hex labs` still knows their names.
-const GRADUATED: [(&str, &str); 40] = [
+/// Features that left Labs: `appa labs` still knows their names.
+const GRADUATED: [(&str, &str); 43] = [
     (
         "meetings",
-        "meetings graduated: turn on Meetings in the Meetings pane, or hex settings set meetings.enabled true",
+        "meetings graduated: turn on Meetings in the Meetings pane, or appa settings set meetings.enabled true",
     ),
     (
         "custom-models",
@@ -152,7 +152,7 @@ const GRADUATED: [(&str, &str); 40] = [
     ),
     (
         "transcribe-files",
-        "transcribe-files graduated: hex transcribe <file> is always available now",
+        "transcribe-files graduated: appa transcribe <file> is always available now",
     ),
     (
         "restore-shortcut-default",
@@ -164,7 +164,7 @@ const GRADUATED: [(&str, &str); 40] = [
     ),
     (
         "more-call-apps",
-        "more-call-apps graduated: Hex always offers to record calls in every call app and website it knows now",
+        "more-call-apps graduated: Appa always offers to record calls in every call app and website it knows now",
     ),
     (
         "meeting-notes-vocabulary",
@@ -176,7 +176,7 @@ const GRADUATED: [(&str, &str); 40] = [
     ),
     (
         "subtitle-export",
-        "subtitle-export graduated: hex meetings show --srt and --vtt are always available now",
+        "subtitle-export graduated: appa meetings show --srt and --vtt are always available now",
     ),
     (
         "movable-meeting-capsules",
@@ -184,31 +184,31 @@ const GRADUATED: [(&str, &str); 40] = [
     ),
     (
         "expire-meeting-audio",
-        "expire-meeting-audio moved: set Keep audio in Meetings › Settings › After a meeting, or hex settings set meetings.audio_retention",
+        "expire-meeting-audio moved: set Keep audio in Meetings › Settings › After a meeting, or appa settings set meetings.audio_retention",
     ),
     (
         "stop-when-call-ends",
-        "stop-when-call-ends moved: turn on Stop when the call ends in Meetings › Settings › Calls, or hex settings set meetings.stop_when_call_ends true",
+        "stop-when-call-ends moved: turn on Stop when the call ends in Meetings › Settings › Calls, or appa settings set meetings.stop_when_call_ends true",
     ),
     (
         "meeting-descriptive-filenames",
-        "meeting-descriptive-filenames moved: turn on Descriptive meeting file names in Meetings › Settings › Export, or hex settings set meetings.export.descriptive_filenames true",
+        "meeting-descriptive-filenames moved: turn on Descriptive meeting file names in Meetings › Settings › Export, or appa settings set meetings.export.descriptive_filenames true",
     ),
     (
         "meeting-notes-file",
-        "meeting-notes-file moved: turn on Separate notes file in Meetings › Settings › Export, or hex settings set meetings.export.notes_file true",
+        "meeting-notes-file moved: turn on Separate notes file in Meetings › Settings › Export, or appa settings set meetings.export.notes_file true",
     ),
     (
         "yearly-stats",
-        "yearly-stats moved: turn on Dictation stats in Settings › Labs, or hex labs on history-stats (it includes the year heatmap and all-time totals now)",
+        "yearly-stats moved: turn on Dictation stats in Settings › Labs, or appa labs on history-stats (it includes the year heatmap and all-time totals now)",
     ),
     (
         "shell-completions",
-        "shell-completions graduated: hex completions <shell> always prints a completion script",
+        "shell-completions graduated: appa completions <shell> always prints a completion script",
     ),
     (
         "print-start",
-        "print-start graduated: hex dictation start --print works on macOS without a switch",
+        "print-start graduated: appa dictation start --print works on macOS without a switch",
     ),
     (
         "vocabulary-biasing",
@@ -232,7 +232,7 @@ const GRADUATED: [(&str, &str); 40] = [
     ),
     (
         "quit-closes-window",
-        "quit-closes-window was removed: ⌘Q quits Hex",
+        "quit-closes-window was removed: ⌘Q quits Appa",
     ),
     (
         "api-browser-access",
@@ -244,31 +244,43 @@ const GRADUATED: [(&str, &str); 40] = [
     ),
     (
         "playground",
-        "playground was removed: use `hex app -- --list-scenes` and `--snap` for headless scene renders",
+        "playground was removed: use `appa app -- --list-scenes` and `--snap` for headless scene renders",
+    ),
+    (
+        "clean-up-apple-intelligence",
+        "clean-up-apple-intelligence was removed: Appa no longer uses Apple Intelligence, a closed model; Clean up what I say runs Appa's open cleanup model",
+    ),
+    (
+        "neutral-voice",
+        "neutral-voice was removed: Appa no longer uses Apple Intelligence, a closed model",
+    ),
+    (
+        "prompt-rewrite",
+        "prompt-rewrite was removed: Appa no longer uses Apple Intelligence, a closed model",
     ),
     (
         "clean-up-what-i-say",
-        "clean-up-what-i-say graduated: Clean up what I say is on by default in Output, or hex settings set clean_up_what_i_say false",
+        "clean-up-what-i-say graduated: Clean up what I say is on by default in Output, or appa settings set clean_up_what_i_say false",
     ),
     (
         "clean-up-what-i-say-v2",
-        "clean-up-what-i-say-v2 graduated: Clean up what I say is on by default in Output, or hex settings set clean_up_what_i_say false",
+        "clean-up-what-i-say-v2 graduated: Clean up what I say is on by default in Output, or appa settings set clean_up_what_i_say false",
     ),
     (
         "screen-vocabulary",
-        "screen-vocabulary graduated: Words on screen is on by default in General › Advanced › Dictation on macOS, or hex settings set screen_vocabulary false",
+        "screen-vocabulary graduated: Words on screen is on by default in General › Advanced › Dictation on macOS, or appa settings set screen_vocabulary false",
     ),
     (
         "learn-from-corrections",
-        "learn-from-corrections graduated: Learn from corrections is on by default in General › Advanced › Dictation on macOS, or hex settings set learn_from_corrections false",
+        "learn-from-corrections graduated: Learn from corrections is on by default in General › Advanced › Dictation on macOS, or appa settings set learn_from_corrections false",
     ),
     (
         "speaker-names",
-        "speaker-names graduated: Speaker names is on by default in Meetings › Settings on macOS and Windows, or hex settings set meetings.speaker_names false",
+        "speaker-names graduated: Speaker names is on by default in Meetings › Settings on macOS and Windows, or appa settings set meetings.speaker_names false",
     ),
     (
         "live-chapters",
-        "live-chapters graduated: Live chapters is on by default in Meetings › Settings, or hex settings set meetings.live_chapters false",
+        "live-chapters was removed: Appa no longer writes meeting chapters; both writers (Apple Intelligence and OpenCode) are gone",
     ),
     (
         "transcript-edits",
@@ -308,7 +320,7 @@ pub(super) fn resolve(name: &str, reaches: impl Fn(Feature) -> bool + Copy) -> R
         .filter(|feature| feature.on_this_os() && reaches(*feature))
         .ok_or_else(|| {
             eyre!(
-                "unknown Labs feature {name:?}; this Hex has: {}",
+                "unknown Labs feature {name:?}; this Appa has: {}",
                 Feature::available_where(reaches)
                     .map(Feature::name)
                     .collect::<Vec<_>>()
@@ -326,14 +338,14 @@ fn list(settings: &AppSettings) -> String {
     for feature in Feature::available() {
         let on = feature.on(settings)
             || (feature == Feature::VoiceFilter
-                && crate::audio::hex_microphone::driver_bundle_installed());
+                && crate::audio::appa_microphone::driver_bundle_installed());
         let note = (feature == Feature::LiveTyping && feature.managed().is_none())
             .then(live_typing_note)
             .flatten()
             .map(|note| format!(" ({note})"))
             .unwrap_or_default();
         out.push_str(&format!(
-            "{:<width$}  {:<7}  {:<8}  {}{note} (hex settings {})\n",
+            "{:<width$}  {:<7}  {:<8}  {}{note} (appa settings {})\n",
             feature.name(),
             if feature.managed().is_some() {
                 "managed"
@@ -350,8 +362,8 @@ fn list(settings: &AppSettings) -> String {
     out
 }
 
-/// `hex experiments …`, from before Labs.
+/// `appa experiments …`, from before Labs.
 pub fn run_retired_experiments() -> Result<()> {
-    println!("Experiments are now Labs: hex labs, hex labs on|off <feature>");
+    println!("Experiments are now Labs: appa labs, appa labs on|off <feature>");
     Ok(())
 }

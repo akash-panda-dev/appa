@@ -20,7 +20,6 @@ use super::controls::{
 };
 use super::list_detail::{self as ld, Item};
 use super::lists::{Tone, dismissible_error_panel, error_panel, status_pill};
-use super::notes_writer::NotesWriter;
 use super::platform::MeetingRequest;
 use super::{Menu, Ui};
 use crate::desktop::file_dialog::{Dialog, Filter, Pending, Target};
@@ -30,7 +29,6 @@ mod again;
 pub(in crate::rune_ui) mod audio_source;
 mod detail;
 mod fixture;
-pub(in crate::rune_ui) mod radar_terms;
 mod selection;
 mod setup;
 mod tags;
@@ -38,7 +36,7 @@ mod tags;
 use detail::*;
 
 pub(super) static MORE_ICON: rune::Icon = rune::Icon {
-    name: "hex-more",
+    name: "appa-more",
     view: 16.0,
     body: r#"<circle cx="3.5" cy="8" r="1.25" fill="currentColor"/><circle cx="8" cy="8" r="1.25" fill="currentColor"/><circle cx="12.5" cy="8" r="1.25" fill="currentColor"/>"#,
 };
@@ -88,7 +86,7 @@ pub(super) struct Chapter {
     pub(super) summary: String,
     pub(super) start_ms: u64,
     /// What Copy section copies, from the same transcript lines as the menu
-    /// bar and `hex meetings show --chapter`.
+    /// bar and `appa meetings show --chapter`.
     pub(super) markdown: String,
 }
 
@@ -238,23 +236,10 @@ pub(super) fn setup_shown(ui: &Ui) -> bool {
     !available(ui) && !crate::policy::Policy::current().locks(crate::policy::Lock::Meetings)
 }
 
-/// Whether something can write a meeting's notes when asked: OpenCode once
-/// Summaries chooses it, otherwise Apple Intelligence on a Mac that has it.
-fn notes_available(ui: &Ui) -> bool {
-    ui.settings.meetings.summaries == crate::app_settings::MeetingSummaries::OpenCode
-        || apple_intelligence_here(ui)
-}
-
-/// Whether this Mac has Apple Intelligence: the other half of the writer
-/// choice, which [`NotesWriter`] makes with the Summaries setting.
-fn apple_intelligence_here(ui: &Ui) -> bool {
-    ui.platform.caps.os == super::platform::Os::Macos && ui.platform.notes.is_available()
-}
-
-/// What writes the notes now, as the generator picks it.
-fn notes_running_label(ui: &Ui) -> &'static str {
-    NotesWriter::for_choice(ui.settings.meetings.summaries, apple_intelligence_here(ui))
-        .running_label()
+/// What the Meetings pane and the finished-meeting capsule say while a
+/// meeting's notes are written (#2062, #1151).
+pub(super) fn notes_running_label() -> &'static str {
+    tr("Summarizing…")
 }
 
 /// Which stage of a meeting failed, so the pane never tells the user their
@@ -307,7 +292,6 @@ pub(super) struct MeetingsPane {
     copied: Option<(String, String)>,
     pub(super) start_pending: bool,
     pub(super) stop_pending: bool,
-    pub(in crate::rune_ui) radar_terms: radar_terms::RadarTermsDraft,
     /// Where Linux and Windows perform meeting requests.
     #[cfg(not(target_os = "macos"))]
     pub(super) local: super::meetings_host::LocalMeetings,
@@ -762,11 +746,11 @@ fn row_meta(pane: &MeetingsPane, meeting: &Meeting, p: Paint) -> (String, Option
 }
 
 /// The title shown in the list and detail header: drops the trailing
-/// ` — <clock>` from Hex's default title (`"Zoom call — 14:05"` or
+/// ` — <clock>` from Appa's default title (`"Zoom call — 14:05"` or
 /// `"Meeting — 09:58"`) when `meeting.title_source` is `TitleSource::Default`
 /// and the suffix matches any of the meeting's current, 12-hour, or 24-hour
 /// clock strings, since both the row and the detail meta already show the
-/// time. User-authored titles stay untouched. Hex saves its default and
+/// time. User-authored titles stay untouched. Appa saves its default and
 /// untitled-event titles in English, so a bare `"Meeting"` is shown in the
 /// interface language.
 fn shown_title(meeting: &Meeting) -> &str {
@@ -798,7 +782,7 @@ fn shown_title(meeting: &Meeting) -> &str {
     }
 }
 
-/// Whether `prefix` is Hex's default `"<app> call"` title for `app`.
+/// Whether `prefix` is Appa's default `"<app> call"` title for `app`.
 fn is_default_call(prefix: &str, app: &str) -> bool {
     prefix
         .strip_suffix(" call")
@@ -911,7 +895,7 @@ fn recordings(ui: &Ui, p: Paint, layer: &mut Vec<El>, action: El) -> (Vec<El>, E
             |ui: &mut Ui| ui.meetings.edit_error = None,
         ));
     }
-    // Prototype: Hex can't hear the other side until System Audio
+    // Prototype: Appa can't hear the other side until System Audio
     // Recording is allowed.
     if ui.platform.caps.permissions && !ui.platform.system_audio {
         notices.push(system_audio_notice(p));
@@ -1001,8 +985,8 @@ fn empty_state(ui: &Ui, p: Paint) -> El {
     use crate::app_settings::MeetingPolicy;
     // Says what happens next, from the answer setup chose.
     let hint = match ui.settings.meetings.default_policy {
-        MeetingPolicy::Ask => tr("Hex offers to record when a call starts."),
-        MeetingPolicy::AlwaysRecord => tr("Hex starts recording when a call starts."),
+        MeetingPolicy::Ask => tr("Appa offers to record when a call starts."),
+        MeetingPolicy::AlwaysRecord => tr("Appa starts recording when a call starts."),
         MeetingPolicy::NeverOffer => tr("Record a call to get its transcript and notes here."),
     };
     col()
@@ -1073,14 +1057,14 @@ fn system_audio_notice(p: Paint) -> El {
                 .shrink()
                 .gap(2.0)
                 .child(
-                    text(tr("Hex can't hear the other participants"))
+                    text(tr("Appa can't hear the other participants"))
                         .key("title")
                         .font(p.k.ty.ui_medium)
                         .color(c.fg),
                 )
                 .child(
                     text(tr(
-                        "Only your microphone is recorded until Hex is allowed in Screen & System Audio Recording.",
+                        "Only your microphone is recorded until Appa is allowed in Screen & System Audio Recording.",
                     ))
                     .key("detail")
                     .font(DESCRIPTION)
@@ -1245,12 +1229,12 @@ mod tests {
     fn platform_icons_fall_back_to_a_neutral_one() {
         let pane = MeetingsPane::platforms_fixture();
         let name = |id: &str| platform_icon(pane.meeting(id).unwrap()).name;
-        assert_eq!(name("preview-live"), "hex-provider-zoom");
-        assert_eq!(name("preview-meet"), "hex-provider-meet");
-        assert_eq!(name("preview-teams"), "hex-provider-teams");
-        assert_eq!(name("preview-huddle"), "hex-provider-slack");
-        assert_eq!(name("preview-design"), "hex-provider-call");
-        assert_eq!(name("preview-failed"), "hex-provider-call");
+        assert_eq!(name("preview-live"), "appa-provider-zoom");
+        assert_eq!(name("preview-meet"), "appa-provider-meet");
+        assert_eq!(name("preview-teams"), "appa-provider-teams");
+        assert_eq!(name("preview-huddle"), "appa-provider-slack");
+        assert_eq!(name("preview-design"), "appa-provider-call");
+        assert_eq!(name("preview-failed"), "appa-provider-call");
     }
 
     #[test]
@@ -1328,18 +1312,5 @@ mod tests {
         assert!(!follows_live_transcript(&ui, finished));
         ui.meetings.stop_pending = true;
         assert!(!follows_live_transcript(&ui, live));
-    }
-
-    /// Off a Mac the notes are written by OpenCode, so the progress line
-    /// names it, never Apple Intelligence (#1151).
-    #[test]
-    fn notes_progress_names_opencode_off_a_mac() {
-        let ui = Ui::with(
-            crate::app_settings::AppSettings::default(),
-            Service::Fixture(Vec::new()),
-        );
-        let label = notes_running_label(&ui);
-        assert!(label.contains("OpenCode"), "{label}");
-        assert!(!label.contains("Apple Intelligence"), "{label}");
     }
 }

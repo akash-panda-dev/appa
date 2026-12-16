@@ -1,8 +1,10 @@
-//! The microphone Hex captures from: the inputs Settings offers, the one
+//! The microphone Appa captures from: the inputs Settings offers, the one
 //! stream it keeps open and reopens, and the routes that say when the OS's
 //! devices changed.
 
 pub(crate) mod airpods_stereo;
+#[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
+pub(crate) mod appa_microphone;
 mod backup;
 #[cfg(target_os = "macos")]
 pub(crate) mod browser_media;
@@ -14,8 +16,6 @@ mod devices;
 pub(crate) mod direct_capture;
 pub(crate) mod effect_holds;
 mod fixture;
-#[cfg_attr(any(target_os = "linux", target_os = "windows"), allow(dead_code))]
-pub(crate) mod hex_microphone;
 pub(crate) mod idle_sleep;
 mod input_format;
 pub(crate) mod input_level;
@@ -131,9 +131,9 @@ fn env_disables_audio_output(value: Option<&std::ffi::OsStr>) -> bool {
             .is_some_and(|text| text == "0" || text.eq_ignore_ascii_case("false"))
 }
 
-/// Whether live speaker output is disabled (`#[cfg(test)]` or `HEX_NO_AUDIO`).
+/// Whether live speaker output is disabled (`#[cfg(test)]` or `APPA_NO_AUDIO`).
 pub(crate) fn audio_output_disabled() -> bool {
-    cfg!(test) || env_disables_audio_output(std::env::var_os("HEX_NO_AUDIO").as_deref())
+    cfg!(test) || env_disables_audio_output(std::env::var_os("APPA_NO_AUDIO").as_deref())
 }
 
 /// Opens the system default output as a rodio sink. Windows tries the
@@ -177,7 +177,7 @@ pub(crate) fn open_default_output_sink()
     }
 }
 
-/// Whether `HEX_AUDIO_FIXTURE` names a WAV file that stands in for every
+/// Whether `APPA_AUDIO_FIXTURE` names a WAV file that stands in for every
 /// microphone (benchmarks and tests; see `audio/fixture.rs`).
 pub fn uses_fixture() -> bool {
     fixture::path().is_some()
@@ -196,7 +196,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn audio_output_is_disabled_in_tests_and_honors_hex_no_audio_values() {
+    fn audio_output_is_disabled_in_tests_and_honors_appa_no_audio_values() {
         assert!(audio_output_disabled());
         assert!(matches!(
             open_default_output_sink(),

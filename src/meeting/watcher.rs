@@ -55,7 +55,7 @@ pub(crate) enum ControllerCommand {
     /// offered again once its app releases and retakes the microphone.
     OfferTimedOut(OfferId),
     Stop,
-    /// Stop only the recording of meeting `id` (`hex meetings stop --id`).
+    /// Stop only the recording of meeting `id` (`appa meetings stop --id`).
     StopMeeting(String),
     /// Labs › Meeting shortcut: start a manual meeting when idle, or stop the
     /// active recording.
@@ -71,13 +71,9 @@ pub(crate) enum ControllerCommand {
         id: String,
         entries: Vec<meeting::TranscriptEntryKey>,
     },
-    /// Leave Hex's microphone out of the recording under way, or put it
+    /// Leave Appa's microphone out of the recording under way, or put it
     /// back (Labs › Mute the microphone while recording, macOS).
     SetMicrophoneMuted(bool),
-    /// Silence call playback to ears while Hex keeps recording and
-    /// transcribing, or restore it (Labs › Meeting radar, macOS).
-    SetPlaybackMuted(bool),
-    Summarize(String),
     /// Record a calendar meeting from its reminder, first opening its call
     /// link when `join`.
     RecordMeeting {
@@ -167,7 +163,11 @@ pub(crate) enum ControllerEvent {
     TranscriptEditFailed {
         error: String,
     },
+    /// Nothing sends these since meeting summaries were removed; kept until
+    /// the notes UI that reads them goes.
+    #[allow(dead_code)]
     NotesProgress(String),
+    #[allow(dead_code)]
     NotesFinished(Box<meeting::MeetingManifest>),
 }
 
@@ -208,7 +208,6 @@ struct ActiveRecording {
 impl ActiveRecording {
     /// Request a stop and end the snooze; the worker confirms when capture ends.
     fn end(&self, detector: &mut MeetingDetector, events: &SyncSender<ControllerEvent>) {
-        crate::meeting::radar::set_playback_muted(false);
         if !self.stop.swap(true, Ordering::Relaxed) {
             detector.recording_stopped();
             let _ = events.send(ControllerEvent::Stopping);
@@ -234,7 +233,7 @@ pub enum MeetingMenuState {
     Recording {
         started: Instant,
         /// When it started, in Unix epoch milliseconds, read once so every
-        /// `hex status` names the same instant (Labs › Meeting status in
+        /// `appa status` names the same instant (Labs › Meeting status in
         /// the API).
         started_at_ms: u64,
         id: String,
@@ -338,7 +337,6 @@ pub(crate) fn controller_loop(
         // recording does not silently mute it again. The sink reads the same
         // gate with each packet, so audio is already back by then.
         crate::meeting::capture::reconcile_microphone_mute(crate::labs::meeting_microphone_mute());
-        crate::meeting::radar::reconcile_lab(crate::labs::meeting_radar());
         poll_import(&mut importing, &events);
         let requested_commands = meeting_requests
             .try_iter()
@@ -350,16 +348,12 @@ pub(crate) fn controller_loop(
                 MeetingRequest::Stop => ControllerCommand::Stop,
                 MeetingRequest::StopMeeting { id } => ControllerCommand::StopMeeting(id),
                 MeetingRequest::Toggle => ControllerCommand::Toggle,
-                MeetingRequest::Summarize(id) => ControllerCommand::Summarize(id),
                 MeetingRequest::Import(path) => ControllerCommand::Import(path),
                 MeetingRequest::DeleteTranscript { id, entries } => {
                     ControllerCommand::DeleteTranscript { id, entries }
                 }
                 MeetingRequest::SetMicrophoneMuted(muted) => {
                     ControllerCommand::SetMicrophoneMuted(muted)
-                }
-                MeetingRequest::SetPlaybackMuted(muted) => {
-                    ControllerCommand::SetPlaybackMuted(muted)
                 }
             });
         for command in commands.try_iter().take(8).chain(requested_commands) {
@@ -376,7 +370,7 @@ pub(crate) fn controller_loop(
 
         poll_recording(&mut recording, &mut detector, &mut browser, &events)?;
         reminders.poll(enabled, recording.is_some(), &events);
-        pending_finals.poll(enabled, recording.is_some(), &events);
+        pending_finals.poll(enabled, recording.is_some());
         expiry.poll();
 
         // Meetings off: detection never runs, so a remembered switch must not
@@ -485,7 +479,7 @@ pub(crate) fn controller_loop(
     Ok(())
 }
 
-/// How often meetings past their retention move to the Trash while Hex runs.
+/// How often meetings past their retention move to the Trash while Appa runs.
 const EXPIRY_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
 /// Moves meetings past their retention to the Trash: at launch, then
@@ -692,16 +686,6 @@ fn handle_command(
                 tracing::info!(muted, "meeting microphone mute set");
             }
         }
-        ControllerCommand::SetPlaybackMuted(muted) => {
-            if crate::meeting::radar::request_playback_mute(
-                recording.is_some(),
-                crate::labs::meeting_radar(),
-                muted,
-            ) {
-                tracing::info!(muted, "meeting playback mute set");
-            }
-        }
-        ControllerCommand::Summarize(id) => start_notes(id, events),
         ControllerCommand::OfferTimedOut(id) => detector.offer_timed_out(id),
         ControllerCommand::Dismiss => {
             detector.withdraw_offer();
@@ -831,7 +815,7 @@ impl Reminders {
         let reminders = settings.reminders_active();
         // A connected calendar titles and fills detected or manual calls
         // even with reminders off; nothing reads while it is not connected,
-        // so Hex never asks for access for this.
+        // so Appa never asks for access for this.
         let matching = settings.connected;
         let reads = ReadSources::new(reminders, menu, matching);
         if !enabled || !(reminders || menu || matching) {
@@ -917,7 +901,7 @@ impl Reminders {
     }
 
     /// The scheduler pass over the meetings last read. A reminder waits
-    /// while Hex records; it shows after, if still due.
+    /// while Appa records; it shows after, if still due.
     fn step(&mut self, recording: bool, now_ms: i64, lead_ms: i64) -> Option<ReminderUpdate> {
         if recording {
             return None;
@@ -949,7 +933,7 @@ impl Reminders {
             crate::calendar::match_active_meeting(&self.meetings, now_ms, provider)
         {
             start.meeting.calendar = Some(calendar_context(meeting));
-            // A title the user typed (`hex meetings record --title`, a
+            // A title the user typed (`appa meetings record --title`, a
             // rename) and a named call's own title both win; an unnamed
             // call's app label ("Zoom") and no title at all do not.
             let user_titled = start.meeting.title_source == meeting::TitleSource::User
@@ -999,7 +983,6 @@ fn start_recording(
     reminders.scheduler.clear();
     crate::meeting::capture::set_microphone_muted(false);
     crate::meeting::capture::reset_track_activity();
-    crate::meeting::radar::set_playback_muted(false);
     if automatic {
         tracing::info!(
             source = start.app_label,
@@ -1100,7 +1083,6 @@ fn poll_recording(
             .ok_or_else(|| eyre!("recording disappeared"))?;
         // Labs › Mute the microphone while recording ends with its recording.
         crate::meeting::capture::set_microphone_muted(false);
-        crate::meeting::radar::set_playback_muted(false);
         match active
             .worker
             .join()
@@ -1384,21 +1366,6 @@ fn detect_meeting(
         );
     }
     Ok(detection)
-}
-
-/// Writes notes on a background thread; the UI refreshes from the manifest
-/// whether generation succeeds or fails.
-pub(super) fn start_notes(id: String, events: &SyncSender<ControllerEvent>) {
-    let finished = events.clone();
-    let pending = id.clone();
-    if meeting::spawn_summary(id.clone(), move |result| {
-        let _ = finished.send(match result {
-            Ok(manifest) => ControllerEvent::NotesFinished(Box::new(manifest)),
-            Err(_) => ControllerEvent::NotesProgress(pending),
-        });
-    }) {
-        let _ = events.send(ControllerEvent::NotesProgress(id));
-    }
 }
 
 #[cfg(debug_assertions)]
@@ -2697,8 +2664,9 @@ mod tests {
     #[test]
     fn compiled_in_process_applescript_executes_and_caches_without_osascript() {
         let script = "with timeout of 1 second\nreturn \"https://meet.google.com/abc-defg-hij\" & linefeed & \"Meet - Standup\"\nend timeout";
-        let first = browser_probe::run_test_applescript_cached("hex.test.script", script).unwrap();
-        let second = browser_probe::run_test_applescript_cached("hex.test.script", script).unwrap();
+        let first = browser_probe::run_test_applescript_cached("appa.test.script", script).unwrap();
+        let second =
+            browser_probe::run_test_applescript_cached("appa.test.script", script).unwrap();
         assert_eq!(first, second);
         assert!(first.starts_with("https://meet.google.com/abc-defg-hij\nMeet - Standup"));
     }

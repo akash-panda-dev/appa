@@ -11,29 +11,28 @@ pub fn is_dev_build() -> bool {
     is_dev_build_for(
         cfg!(debug_assertions),
         cfg!(test),
-        option_env!("HEX_LOCAL_BUILD"),
-        option_env!("HEX_TEST_BUILD"),
-        option_env!("HEX_BUILD_CHANNEL"),
+        option_env!("APPA_LOCAL_BUILD"),
+        option_env!("APPA_TEST_BUILD"),
+        option_env!("APPA_BUILD_CHANNEL"),
         crate::VERSION,
     )
 }
 
 /// Whether this build was made on this machine rather than published: debug,
-/// test, `HEX_LOCAL_BUILD=1`, `HEX_TEST_BUILD=1`, or an unstamped
+/// test, `APPA_LOCAL_BUILD=1`, `APPA_TEST_BUILD=1`, or an unstamped
 /// `0.0.0-dev-local` checkout build (`build.rs`, as in Nix). A build stamped
 /// with a channel is a distributed release even when that channel is dev, and
-/// the dev channel's macOS builds are signed with Anomaly's Developer ID
+/// the dev channel's macOS builds are signed with the release Developer ID
 /// exactly like stable ones, so they are not local.
 ///
 /// Nor is a release build of the dev branch: `cargo build --release` and
 /// `scripts/build-app.sh` report the crate version (3.4.0), and a manually
-/// stamped `0.0.0-dev-<N>` from `scripts/release-app.sh` is signed and
-/// notarized, so both count as shipped unless `HEX_LOCAL_BUILD=1` marks them.
+/// stamped `0.0.0-dev-<N>` release build is signed and notarized, so both count as shipped unless `APPA_LOCAL_BUILD=1` marks them.
 /// They are still `is_dev_build` builds.
 ///
 /// Narrower than `is_dev_build` (the dev channel is a dev build but not a
 /// local one) and wider than `app_paths::is_local_build`, which only reads
-/// `HEX_LOCAL_BUILD`.
+/// `APPA_LOCAL_BUILD`.
 pub fn is_local_build() -> bool {
     #[cfg(test)]
     if STABLE.get() {
@@ -42,9 +41,9 @@ pub fn is_local_build() -> bool {
     is_local_build_for(
         cfg!(debug_assertions),
         cfg!(test),
-        option_env!("HEX_LOCAL_BUILD"),
-        option_env!("HEX_TEST_BUILD"),
-        option_env!("HEX_BUILD_CHANNEL"),
+        option_env!("APPA_LOCAL_BUILD"),
+        option_env!("APPA_TEST_BUILD"),
+        option_env!("APPA_BUILD_CHANNEL"),
         crate::VERSION,
     )
 }
@@ -55,7 +54,7 @@ thread_local! {
 }
 
 /// In a test, this thread acts as a stable build until the guard drops.
-/// The window's tests use it, and they run on Linux; `hex dev call-window`'s
+/// The window's tests use it, and they run on Linux; `appa dev call-window`'s
 /// use it on macOS.
 #[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
 pub(crate) fn pretend_stable() -> impl Drop {
@@ -79,7 +78,7 @@ pub(crate) fn is_dev_build_for(
 ) -> bool {
     is_local_build_for(debug, test, local_build, test_build, channel, version)
         || matches!(channel, Some("dev"))
-        // A dev version stamped by hand without HEX_BUILD_CHANNEL is still a
+        // A dev version stamped by hand without APPA_BUILD_CHANNEL is still a
         // dev build (it was before the split), though it may be a signed
         // release for the driver install.
         || (channel.is_none() && version.contains("-dev"))
@@ -108,7 +107,7 @@ mod tests {
 
     #[test]
     fn production_builds_are_not_dev_builds_and_dev_local_test_are() {
-        // Stamped stable release (release.yml with channel=stable, or packaged tag):
+        // Stamped stable release (APPA_BUILD_CHANNEL=stable, or packaged tag):
         assert!(!is_dev_build_for(
             false,
             false,
@@ -178,11 +177,11 @@ mod tests {
         ));
     }
 
-    /// The Hex Microphone driver install verifies signatures unless the build
+    /// The Appa Microphone driver install verifies signatures unless the build
     /// is local, and the dev channel publishes signed releases.
     #[test]
     fn only_unpublished_builds_are_local() {
-        // Dev-channel macOS builds are built with HEX_BUILD_CHANNEL=dev and
+        // Dev-channel macOS builds are built with APPA_BUILD_CHANNEL=dev and
         // signed with the release Developer ID, so they are not local.
         assert!(!is_local_build_for(
             false,
@@ -241,8 +240,8 @@ mod tests {
             None,
             "0.0.0-dev-local-abc1234"
         ));
-        // A dev version stamped by hand (scripts/release-app.sh with
-        // HEX_VERSION and no HEX_BUILD_CHANNEL) is signed and notarized, so it
+        // A dev version stamped by hand (a release build with
+        // APPA_VERSION and no APPA_BUILD_CHANNEL) is signed and notarized, so it
         // is not local, but it stays a dev build.
         assert!(!is_local_build_for(
             false,
@@ -261,7 +260,7 @@ mod tests {
             "0.0.0-dev-42"
         ));
         // A plain release build of the dev branch reports the crate version
-        // (3.4.0): shipped unless HEX_LOCAL_BUILD marks it.
+        // (3.4.0): shipped unless APPA_LOCAL_BUILD marks it.
         assert!(!is_local_build_for(false, false, None, None, None, "3.4.0"));
         // A dev-channel build stays a dev build; only "local" changed.
         assert!(is_dev_build_for(

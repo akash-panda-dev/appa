@@ -68,7 +68,6 @@ pub(super) fn schema_at(folder: &Path) -> Result<u64, String> {
 pub(super) fn asr(model: crate::transcription::models::TranscriptionModelId) -> v3::config::Asr {
     use crate::transcription::models::{ModelRuntime, definition};
     match &definition(model).runtime {
-        ModelRuntime::AppleSpeech => v3::config::Asr::Apple,
         ModelRuntime::Gguf(artifact) if artifact.architecture == "parakeet" => {
             v3::config::Asr::Parakeet
         }
@@ -165,14 +164,12 @@ mod tests {
         use crate::transcription::models::TranscriptionModelId::*;
         for (model, family) in [
             (Qwen3Asr17B, "qwen3"),
-            (ParakeetUnifiedEnglish, "parakeet"),
             (ParakeetV3, "parakeet"),
             (Orukeet, "parakeet"),
             (FluidSpeechPro, "parakeet"),
             (UnderdogBark3Pro, "parakeet"),
             (UnderdogBark3Clean, "parakeet"),
             (Nemotron35Asr, "parakeet"),
-            (AppleSpeech, "apple"),
         ] {
             assert_eq!(asr(model).name(), family);
         }

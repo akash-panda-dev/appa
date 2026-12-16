@@ -5,8 +5,8 @@
 /// Columns: Polish, Chinese (Simplified), Japanese, German, Spanish, Ukrainian.
 #[rustfmt::skip]
 pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
-    ("Pause Hex", ["Wstrzymaj Hex", "暂停 Hex", "Hex を一時停止", "Hex pausieren", "Pausar Hex", "Призупинити Hex"]),
-    ("Resume Hex", ["Wznów Hex", "恢复 Hex", "Hex を再開", "Hex fortsetzen", "Reanudar Hex", "Відновити Hex"]),
+    ("Pause Appa", ["Wstrzymaj Appa", "暂停 Appa", "Appa を一時停止", "Appa pausieren", "Pausar Appa", "Призупинити Appa"]),
+    ("Resume Appa", ["Wznów Appa", "恢复 Appa", "Appa を再開", "Appa fortsetzen", "Reanudar Appa", "Відновити Appa"]),
     ("Restore last capture", ["Przywróć ostatnie przechwycenie", "恢复上次捕获", "前回のキャプチャを復元", "Letzte Aufnahme wiederherstellen", "Restaurar la última captura", "Відновити останнє захоплення"]),
     ("Quit {}", ["Zakończ {}", "退出 {}", "{} を終了", "{} beenden", "Salir de {}", "Вийти з {}"]),
     ("No downloaded models", ["Brak pobranych modeli", "没有已下载的模型", "ダウンロード済みのモデルはありません", "Keine geladenen Modelle", "No hay modelos descargados", "Немає завантажених моделей"]),
@@ -16,7 +16,6 @@ pub(super) const TRANSLATIONS: &[(&str, [&str; 6])] = &[
     ("Manage models", ["Zarządzaj modelami", "管理模型", "モデルを管理", "Modelle verwalten", "Gestionar modelos", "Керувати моделями"]),
     ("Starting meeting recording…", ["Rozpoczynanie nagrywania spotkania…", "正在开始录制会议…", "会議の録音を開始中…", "Besprechungsaufnahme wird gestartet…", "Iniciando la grabación de la reunión…", "Початок запису зустрічі…"]),
     ("Transcribing meeting…", ["Transkrypcja spotkania…", "正在转写会议…", "会議を文字起こし中…", "Besprechung wird transkribiert…", "Transcribiendo la reunión…", "Розпізнавання зустрічі…"]),
-    ("Updates managed by your organization", ["Aktualizacje zarządzane przez Twoją organizację", "更新由你的组织管理", "アップデートは組織によって管理されています", "Updates werden von deiner Organisation verwaltet", "Actualizaciones gestionadas por tu organización", "Оновленнями керує ваша організація"]),
     ("Upcoming", ["Nadchodzące", "即将开始", "今後の予定", "Kommende", "Próximas", "Найближчі"]),
     ("No upcoming meetings", ["Brak nadchodzących spotkań", "没有即将开始的会议", "今後の予定はありません", "Keine kommenden Termine", "No hay reuniones próximas", "Немає найближчих зустрічей"]),
     ("Now · {}", ["Teraz · {}", "现在 · {}", "進行中 · {}", "Jetzt · {}", "Ahora · {}", "Зараз · {}"]),

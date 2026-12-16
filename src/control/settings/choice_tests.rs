@@ -10,8 +10,8 @@ use crate::app_settings::{
     AppSettings, AppearanceTheme, CALENDAR_LEAD_MINUTES, CapsLockLight, ChineseScript,
     DictationStyle, ExportSize, HotkeyKey, HotkeySlot, IndicatorPosition,
     KEEP_MICROPHONE_OPEN_SECONDS, MaxResolution, MeetingIndicatorCorner, MeetingPolicy,
-    MeetingRetention, MeetingSummaries, RecordingAudioBehavior, RecordingCodec, RecordingQuality,
-    SCREENSHOT_FRAME_RATES, TranscriptionDevice, UNLOAD_IDLE_MINUTES, UpdateChannel,
+    MeetingRetention, RecordingAudioBehavior, RecordingCodec, RecordingQuality,
+    SCREENSHOT_FRAME_RATES, TranscriptionDevice, UNLOAD_IDLE_MINUTES,
 };
 
 fn test_rules() -> ShortcutRules {
@@ -120,19 +120,12 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "labs.caps_lock_light" => serde_names(&CapsLockLight::ALL),
             "labs.appearance_theme" => serde_names(&AppearanceTheme::ALL),
             "labs.dictation_style_choice" => serde_names(&DictationStyle::ALL),
-            "meetings.summaries" => {
-                let all: Vec<_> = MeetingSummaries::ALL
-                    .into_iter()
-                    .filter(|s| cfg!(target_os = "macos") || *s != MeetingSummaries::Mac)
-                    .collect();
-                serde_names(&all)
-            }
             "meetings.recording_indicator_corner" => serde_names(&MeetingIndicatorCorner::ALL),
             "meetings.retention" | "meetings.audio_retention" => {
                 serde_names(&MeetingRetention::ALL)
             }
             "meetings.default_policy" => serde_names(&MeetingPolicy::ALL),
-            "experimental.hex_microphone_mode" => {
+            "experimental.appa_microphone_mode" => {
                 serde_names(&crate::audio::voice_filter::VoiceFilterMode::ALL)
             }
             "ui_language" => crate::desktop::i18n::LANGUAGE_CHOICES
@@ -142,9 +135,7 @@ fn every_choice_key_matches_its_enum_serde_names() {
             "chinese_script" => serde_names(&ChineseScript::ALL),
             "transcription_device" => serde_names(&TranscriptionDevice::ALL),
             "indicator_position" => serde_names(&IndicatorPosition::ALL),
-            "updates.channel" => serde_names(&UpdateChannel::ALL),
-            #[cfg(hex_capture)]
-            "capture.transcriber" => serde_names(&crate::app_settings::CaptureTranscriber::ALL),
+            #[cfg(appa_capture)]
             other => panic!(
                 "Kind::Choice key `{other}` is missing from every_choice_key_matches_its_enum_serde_names"
             ),

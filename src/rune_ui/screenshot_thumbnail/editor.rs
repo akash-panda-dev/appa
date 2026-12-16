@@ -34,11 +34,11 @@ use rune::tok::space;
 use rune::{Key, KeyEvent, OverlayHandle, Phase, Tx};
 
 use self::clip::Clip;
-use self::export::{Export, deliver, load_sessions};
+use self::export::{Export, deliver};
 use self::marks::{Mark, Rect, Tool};
 use crate::app_settings::ExportSize;
 use crate::desktop::file_dialog;
-use crate::desktop::i18n::{tr, tr_fill};
+use crate::desktop::i18n::tr;
 use crate::rune_ui::capture_capsule::surface::CHIP_H;
 pub(crate) use narration::Narration;
 use narration::{GENERATION, OPEN};
@@ -54,8 +54,6 @@ const GAP: f32 = space::S2;
 const MIN_W: f32 = 560.0;
 /// Kept clear around the panel on the display.
 const MARGIN: f32 = 48.0;
-/// The most sessions the Send to… list shows.
-const LIST_ROWS: usize = 8;
 /// How long a note such as "Copied" stays.
 const NOTE_S: f64 = 2.0;
 /// How long a close takes, before the overlay hides.
@@ -73,36 +71,12 @@ pub(crate) struct Shot {
     pub(crate) scale: f32,
 }
 
-/// An OpenCode session the shot can go to.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Dest {
-    pub(crate) session: String,
-    pub(crate) name: String,
-    pub(crate) folder: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-enum Sessions {
-    Loading,
-    Ready(Vec<Dest>),
-    Failed,
-}
-
-/// The open Send to… list.
-#[derive(Clone, Debug, PartialEq)]
-struct SendList {
-    query: String,
-    sessions: Sessions,
-    selected: usize,
-}
-
 /// Where an edited shot goes.
 #[derive(Clone, Debug)]
 enum Out {
     Copy,
     /// To the file the save panel chose.
     Save(PathBuf),
-    Send(Dest),
     /// Open in Preview (macOS) or the system's default viewer.
     Preview,
 }
@@ -112,7 +86,6 @@ enum Out {
 enum Pressed {
     Copy,
     Save,
-    Send,
 }
 
 impl Out {
@@ -120,7 +93,6 @@ impl Out {
         match self {
             Self::Copy => Pressed::Copy,
             Self::Save(_) | Self::Preview => Pressed::Save,
-            Self::Send(_) => Pressed::Send,
         }
     }
 }
@@ -182,15 +154,11 @@ pub(crate) struct Editor {
     /// Undo and redo snapshots for marks, crop, and image layers.
     undo_stack: Vec<image_layer::Snapshot>,
     redo_stack: Vec<image_layer::Snapshot>,
-    send: Option<SendList>,
     /// What was said over the shot, every dictation's words joined.
     words: String,
     listen: Listen,
     generation: u64,
     narration: Option<Arc<Narration>>,
-    /// A send picked while a dictation was still going: it goes once the
-    /// words land, and never if Escape cancels them.
-    waiting: Option<Dest>,
     /// A short note and the animation seconds it appeared.
     note: Option<(String, f64)>,
     /// An export that failed: its note stays beside Retry until the next
@@ -374,8 +342,6 @@ impl Editor {
                 clip.pause();
             }
             self.on = false;
-            self.send = None;
-            self.waiting = None;
             self.pending_shot = None;
             tx.animated();
             if self.zoom_out() {
@@ -395,7 +361,6 @@ impl Editor {
 
     fn pick(&mut self, tool: Tool) {
         self.finish_typing();
-        self.send = None;
         self.selected_image = None;
         self.image_drag = None;
         self.tool = tool;
@@ -494,11 +459,10 @@ impl Editor {
         }
     }
 
-    /// Starts a live Hex Annotate capture scoped to the screenshot canvas so
+    /// Starts a live Appa Annotate capture scoped to the screenshot canvas so
     /// the user can draw and narrate over the image as a separate annotation.
     fn annotate(&mut self, tx: &mut Tx) {
         self.finish_typing();
-        self.send = None;
         if !self.on || self.clip.is_some() || self.picture().is_none() {
             return;
         }
@@ -531,19 +495,6 @@ impl Editor {
         let _ = tx;
     }
 
-    fn open_send(&mut self) {
-        self.finish_typing();
-        if self.send.take().is_some() {
-            return;
-        }
-        self.send = Some(SendList {
-            query: String::new(),
-            sessions: Sessions::Loading,
-            selected: 0,
-        });
-        load_sessions(self.overlay.clone());
-    }
-
     /// A dictation over the shot is now `listen`. Leaving it idle keeps the
     /// words already heard.
     fn listen(&mut self, listen: Listen, tx: &mut Tx) {
@@ -551,11 +502,7 @@ impl Editor {
             return;
         }
         self.listen = listen;
-        if listen == Listen::Idle
-            && let Some(dest) = self.waiting.take()
-        {
-            self.deliver(Out::Send(dest), tx);
-        }
+        tx.animated();
     }
 
     /// A dictation's words, or none when it had none; only while one is
@@ -573,8 +520,7 @@ impl Editor {
         self.listen(Listen::Idle, tx);
     }
 
-    /// Escape while a dictation talks over the shot: its words never land,
-    /// and a send waiting for them never goes.
+    /// Escape while a dictation talks over the shot: its words never land.
     fn cancel_listening(&mut self) -> bool {
         if self.listen == Listen::Idle {
             return false;
@@ -583,7 +529,6 @@ impl Editor {
         if let Some(request) = self.narration.take() {
             request.cancelled.store(true, Ordering::Release);
         }
-        self.waiting = None;
         true
     }
 
@@ -630,7 +575,6 @@ impl Editor {
     /// is chosen; a panel already open stays the one.
     fn choose_save(&mut self, tx: &mut Tx) {
         self.finish_typing();
-        self.send = None;
         tx.animated();
         if !self.on || self.saving.is_some() || self.exporting.is_some() {
             return;
@@ -676,23 +620,11 @@ impl Editor {
         }
     }
 
-    /// The edited shot, to `out`, on its own thread. A send waits for a
-    /// dictation still going.
+    /// The edited shot, to `out`, on its own thread.
     fn deliver(&mut self, out: Out, tx: &mut Tx) {
         self.finish_typing();
-        self.send = None;
         if self.failed.take().is_some() {
             self.note = None;
-        }
-        if let Out::Send(dest) = &out
-            && self.listen != Listen::Idle
-        {
-            self.note(
-                tr_fill("Sending to {} once your words are in…", &dest.name),
-                tx,
-            );
-            self.waiting = Some(dest.clone());
-            return;
         }
         if self.clip.is_some() {
             self.deliver_clip(out, tx);
@@ -710,13 +642,9 @@ impl Editor {
             crop: self.crop,
         };
         let source_file = self.file.clone();
-        if let Out::Send(dest) = &out {
-            self.note(tr_fill("Sending to {}…", &dest.name), tx);
-        }
-        let words = self.words.trim().to_owned();
         let overlay = self.overlay.clone();
         let spawned = std::thread::Builder::new()
-            .name("hex-screenshot-export".into())
+            .name("appa-screenshot-export".into())
             .spawn(move || {
                 let result = (|| {
                     let mut job = job;
@@ -730,7 +658,7 @@ impl Editor {
                         job.scale = decoded.scale;
                     }
                     let png = job.png()?;
-                    deliver(&out, &png, &words)
+                    deliver(&out, &png)
                 })();
                 let Some(overlay) = overlay else {
                     return;
@@ -740,7 +668,6 @@ impl Editor {
                         let note = match &out {
                             Out::Copy => tr("Copied").to_owned(),
                             Out::Save(path) => return saved(&overlay, path, None),
-                            Out::Send(dest) => tr_fill("Sent to {}", &dest.name),
                             Out::Preview => return,
                         };
                         overlay.update(move |s, tx| s.note(note, tx));
@@ -761,8 +688,8 @@ impl Editor {
 impl Editor {
     /// The recording's span kept, to `out`, on its own thread, at the
     /// export size: the movie file on the clipboard, saved in the
-    /// screenshots folder, or sent as a contact sheet with its words and
-    /// the movie's path. A shrink shows its progress on the button pressed.
+    /// screenshots folder. A shrink shows its progress on the button
+    /// pressed.
     fn deliver_clip(&mut self, out: Out, tx: &mut Tx) {
         let Some(clip) = &self.clip else {
             return;
@@ -776,21 +703,16 @@ impl Editor {
             movie: clip.movie.clone(),
             trim: clip.trimmed().then_some(clip.trim),
             shrink,
-            length_ms: clip.trim[1] - clip.trim[0],
-            sheet: clip::sheet(&clip.sheet_frames()),
-            words: clip.words_in_trim(),
         };
         let pressed = out.pressed();
         if shrink.is_some() {
             self.exporting = Some((pressed, 0.0));
             tx.animated();
-        } else if let Out::Send(dest) = &out {
-            self.note(tr_fill("Sending to {}…", &dest.name), tx);
         }
         let overlay = self.overlay.clone();
         let generation = self.generation;
         let spawned = std::thread::Builder::new()
-            .name("hex-recording-export".into())
+            .name("appa-recording-export".into())
             .spawn(move || {
                 let mut shown = 0u8;
                 let mut progress = |share: f64| {
@@ -822,7 +744,6 @@ impl Editor {
                             Out::Save(path) => {
                                 return saved(&overlay, path, Some(generation));
                             }
-                            Out::Send(dest) => tr_fill("Sent to {}", &dest.name),
                             Out::Preview => String::new(),
                         };
                         overlay.update(move |s, tx| {
@@ -904,7 +825,7 @@ fn unsaved_name(folder: &std::path::Path) -> String {
     #[cfg(target_os = "macos")]
     let path = crate::screenshots::save::free_path(folder, crate::screenshots::save::Stamp::now());
     #[cfg(not(target_os = "macos"))]
-    let path = folder.join("Hex Screenshot.png");
+    let path = folder.join("Appa Screenshot.png");
     path.file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned())
 }
@@ -917,7 +838,6 @@ fn export_failure(error: &anyhow::Error, out: &Out) -> String {
     match out {
         Out::Copy => tr("Couldn't copy").to_owned(),
         Out::Save(_) => tr("Couldn't save").to_owned(),
-        Out::Send(_) => tr("Couldn't send").to_owned(),
         Out::Preview => tr("Couldn't open").to_owned(),
     }
 }
@@ -928,30 +848,6 @@ fn clamp_panel(pos: [f32; 2], size: [f32; 2], screen: [f32; 2]) -> [f32; 2] {
         pos[0].clamp(0.0, (screen[0] - size[0]).max(0.0)).round(),
         pos[1].clamp(0.0, (screen[1] - size[1]).max(0.0)).round(),
     ]
-}
-
-/// The first [`LIST_ROWS`] sessions matching every word of `query` in their
-/// title, folder, or id, title matches first, as the capsule's search.
-fn matching<'a>(dests: &'a [Dest], query: &str) -> Vec<&'a Dest> {
-    let query = query.to_lowercase();
-    let words: Vec<&str> = query.split_whitespace().collect();
-    let mut found: Vec<(bool, &Dest)> = dests
-        .iter()
-        .filter_map(|dest| {
-            let title = dest.name.to_lowercase();
-            let folder = dest.folder.as_deref().unwrap_or_default().to_lowercase();
-            let id = dest.session.to_lowercase();
-            let in_title = words.iter().all(|word| title.contains(word));
-            let found = in_title
-                || words
-                    .iter()
-                    .all(|word| [&title, &folder, &id].iter().any(|t| t.contains(word)));
-            found.then_some((in_title, dest))
-        })
-        .collect();
-    found.sort_by_key(|(in_title, _)| !in_title);
-    found.truncate(LIST_ROWS);
-    found.into_iter().map(|(_, dest)| dest).collect()
 }
 
 // ─── Keys and timers ─────────────────────────────────────────────────────────
@@ -969,7 +865,7 @@ fn on_key(s: &mut Editor, key: &KeyEvent, tx: &mut Tx) -> bool {
         }
         return true;
     }
-    if key.is_command('v') && s.typing.is_none() && s.send.is_none() && s.clip.is_none() {
+    if key.is_command('v') && s.typing.is_none() && s.clip.is_none() {
         s.request_paste(tx);
         return true;
     }
@@ -988,32 +884,6 @@ fn on_key(s: &mut Editor, key: &KeyEvent, tx: &mut Tx) -> bool {
                 typed.pop();
             }
             Key::Enter | Key::Escape => s.finish_typing(),
-            _ => return false,
-        }
-        return true;
-    }
-    if let Some(list) = &mut s.send {
-        let shown = match &list.sessions {
-            Sessions::Ready(dests) => matching(dests, &list.query).into_iter().cloned().collect(),
-            _ => Vec::new(),
-        };
-        match &key.key {
-            Key::Text(t) if !key.mods.cmd => {
-                list.query.extend(t.chars().filter(|c| !c.is_control()));
-                list.selected = 0;
-            }
-            Key::Backspace => {
-                list.query.pop();
-                list.selected = 0;
-            }
-            Key::Down => list.selected = (list.selected + 1).min(shown.len().saturating_sub(1)),
-            Key::Up => list.selected = list.selected.saturating_sub(1),
-            Key::Enter => {
-                if let Some(dest) = shown.get(list.selected).cloned() {
-                    s.deliver(Out::Send(dest), tx);
-                }
-            }
-            Key::Escape => s.send = None,
             _ => return false,
         }
         return true;
@@ -1137,7 +1007,7 @@ pub(crate) fn install<S: 'static>(app: &mut rune::App<S>) {
     use rune::{
         DisplayTarget, KeyPolicy, OverlayInput, OverlayOptions, OverlayPlacement, OverlaySpec,
     };
-    let spec = OverlaySpec::new("Hex screenshot editor", (1440.0, 900.0), view::view)
+    let spec = OverlaySpec::new("Appa screenshot editor", (1440.0, 900.0), view::view)
         .options(OverlayOptions {
             placement: Some(OverlayPlacement::FullScreen),
             display: DisplayTarget::UnderPointer,
@@ -1206,7 +1076,7 @@ fn open_recording_from(movie: PathBuf, words: Vec<clip::Word>, from: Option<From
         return;
     };
     let spawned = std::thread::Builder::new()
-        .name("hex-recording-editor".into())
+        .name("appa-recording-editor".into())
         .spawn(move || {
             let clip = match clip::load(movie.clone(), words) {
                 Ok(clip) => clip,
@@ -1302,7 +1172,7 @@ pub(crate) fn open_recording_from_card(
     });
     let bg_overlay = overlay.clone();
     let spawned = std::thread::Builder::new()
-        .name("hex-recording-editor".into())
+        .name("appa-recording-editor".into())
         .spawn(move || {
             let loaded = match clip::load(movie.clone(), words) {
                 Ok(clip) => clip,
@@ -1358,7 +1228,6 @@ pub(crate) fn open_from_card(path: PathBuf, preview: CardPreview, from: From) {
         s.file = Some(file_for_ui.clone());
         s.words.clear();
         s.listen = Listen::Idle;
-        s.waiting = None;
         s.generation = generation;
         *OPEN.lock().unwrap_or_else(|e| e.into_inner()) = Some((generation, file_for_ui));
         pin_display(&handle, preview.display_id);
@@ -1369,7 +1238,7 @@ pub(crate) fn open_from_card(path: PathBuf, preview: CardPreview, from: From) {
     });
     let bg_overlay = overlay.clone();
     let spawned = std::thread::Builder::new()
-        .name("hex-screenshot-editor".into())
+        .name("appa-screenshot-editor".into())
         .spawn(move || {
             let shot = match export::decode(&path) {
                 Ok(shot) => shot,
@@ -1398,7 +1267,7 @@ fn open_from(path: PathBuf, words: String, from: Option<From>) {
         return;
     };
     let spawned = std::thread::Builder::new()
-        .name("hex-screenshot-editor".into())
+        .name("appa-screenshot-editor".into())
         .spawn(move || {
             let shot = match export::decode(&path) {
                 Ok(shot) => shot,
@@ -1416,7 +1285,6 @@ fn open_from(path: PathBuf, words: String, from: Option<From>) {
                 s.file = Some(path);
                 s.words = words;
                 s.listen = Listen::Idle;
-                s.waiting = None;
                 s.generation = GENERATION.fetch_add(1, Ordering::Relaxed);
                 *OPEN.lock().unwrap_or_else(|e| e.into_inner()) =
                     Some((s.generation, s.file.clone().unwrap()));

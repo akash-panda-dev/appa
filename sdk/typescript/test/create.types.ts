@@ -1,31 +1,31 @@
 import type { Effect, Scope } from "effect"
-import * as Hex from "../src/index.js"
-import * as EffectHex from "../src/effect.js"
+import * as Appa from "../src/index.js"
+import * as EffectAppa from "../src/effect.js"
 
 // Compile-only consumer checks: never start a helper from a type assertion.
 export function createTypes(
-  low: Hex.CreateOptions,
-  ready: Hex.TranscriberOptions,
-  ambiguous: Omit<Hex.CreateOptions, "model"> & { model?: Hex.ModelId },
+  low: Appa.CreateOptions,
+  ready: Appa.TranscriberOptions,
+  ambiguous: Omit<Appa.CreateOptions, "model"> & { model?: Appa.ModelId },
 ) {
-  const host: Promise<Hex.HexHost> = Hex.create(low)
-  const transcriber: Promise<Hex.Transcriber> = Hex.create(ready)
-  const effectHost: Effect.Effect<EffectHex.Host, EffectHex.HexError, Scope.Scope> = EffectHex.create(low)
-  const effectTranscriber: Effect.Effect<EffectHex.Transcriber, EffectHex.HexError, Scope.Scope> = EffectHex.create(ready)
+  const host: Promise<Appa.AppaHost> = Appa.create(low)
+  const transcriber: Promise<Appa.Transcriber> = Appa.create(ready)
+  const effectHost: Effect.Effect<EffectAppa.Host, EffectAppa.AppaError, Scope.Scope> = EffectAppa.create(low)
+  const effectTranscriber: Effect.Effect<EffectAppa.Transcriber, EffectAppa.AppaError, Scope.Scope> = EffectAppa.create(ready)
   const invalid = { model: "fictional-model" }
 
   // @ts-expect-error A model-bound transcriber cannot masquerade as a low-level host.
-  const widened: Hex.CreateOptions = ready
+  const widened: Appa.CreateOptions = ready
   // @ts-expect-error Optional models cannot determine which resource is returned.
-  Hex.create(ambiguous)
+  Appa.create(ambiguous)
   // @ts-expect-error Optional models cannot determine which resource is returned.
-  EffectHex.create(ambiguous)
+  EffectAppa.create(ambiguous)
   // @ts-expect-error Invalid model variables must not fall back to the low-level overload.
-  Hex.create(invalid)
+  Appa.create(invalid)
   // @ts-expect-error Invalid model variables must not fall back to the low-level overload.
-  EffectHex.create(invalid)
+  EffectAppa.create(invalid)
   // @ts-expect-error The existing service layer deliberately provides only the low-level client.
-  EffectHex.layer(ready)
+  EffectAppa.layer(ready)
 
   return { host, transcriber, effectHost, effectTranscriber, widened }
 }

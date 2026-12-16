@@ -84,7 +84,6 @@ fn settings_rows_follow_each_os() {
     for key in [
         "launch-at-login",
         "dock-icon",
-        "update-check",
         "screen-vocabulary",
         "learn-from-corrections",
     ] {
@@ -103,7 +102,7 @@ fn settings_rows_follow_each_os() {
         "enable-on-launch",
         "meetings-enabled",
         "calls",
-        "hex-mic-driver",
+        "appa-mic-driver",
         "command-model-notice",
     ] {
         assert!(!present(&mac, key), "macOS General has no {key}");
@@ -572,10 +571,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
         "lab-return-to-app",
         "lab-spoken-formatting",
         "lab-filler-words",
-        "lab-clean-up",
-        "lab-neutral-voice",
-        "lab-prompt-rewrite",
-        "lab-skip-short-rewrites",
         "lab-spoken-symbols",
         "lab-caps-lock-dictation",
         "lab-copy-dictation-audio",
@@ -591,18 +586,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(!rt.state.settings.labs.filler_words);
     tap_lab(&mut rt, "lab-filler-words");
     assert!(rt.state.settings.labs.filler_words);
-    assert!(!rt.state.settings.labs.clean_up_with_apple_intelligence);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(rt.state.settings.labs.clean_up_with_apple_intelligence);
-    assert!(!rt.state.settings.labs.neutral_voice);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(rt.state.settings.labs.neutral_voice);
-    assert!(!rt.state.settings.labs.prompt_rewrite);
-    tap_lab(&mut rt, "lab-prompt-rewrite");
-    assert!(rt.state.settings.labs.prompt_rewrite);
-    assert!(!rt.state.settings.labs.skip_short_rewrites);
-    tap_lab(&mut rt, "lab-skip-short-rewrites");
-    assert!(rt.state.settings.labs.skip_short_rewrites);
     assert!(rt.find("lab-share-shortcut").is_none(), "Windows only");
     assert!(!rt.state.settings.labs.mouse_shortcuts);
     tap_lab(&mut rt, "lab-mouse-shortcuts");
@@ -638,10 +621,6 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(rt.find("lab-copy-only").is_some(), "macOS and Windows");
     assert!(rt.find("lab-spoken-formatting").is_some(), "every OS");
     assert!(rt.find("lab-filler-words").is_some(), "every OS");
-    assert!(rt.find("lab-clean-up").is_none(), "macOS only");
-    assert!(rt.find("lab-neutral-voice").is_none(), "macOS only");
-    assert!(rt.find("lab-prompt-rewrite").is_none(), "macOS only");
-    assert!(rt.find("lab-skip-short-rewrites").is_some(), "every OS");
     assert!(rt.find("lab-spoken-symbols").is_some(), "every OS");
     assert!(!rt.state.settings.labs.keep_on_clipboard);
     tap_lab(&mut rt, "lab-keep-on-clipboard");
@@ -664,55 +643,12 @@ fn contributed_options_are_labs_toggles_off_by_default() {
     assert!(rt.state.settings.labs.keep_on_clipboard);
 }
 
-/// Summaries is one choice in Meetings › Settings › After a meeting: Off,
-/// On this Mac, or OpenCode on a Mac, with OpenCode's model nested under it
-/// only while OpenCode writes them.
+/// Meetings › Settings has no Summaries row: nothing writes meeting titles
+/// or summaries in this build.
 #[test]
-fn summaries_are_one_choice_with_opencode_s_model_under_it() {
-    use crate::app_settings::MeetingSummaries;
-    let size = (980.0, 2400.0);
-    let mut rt = runtime("meetings-settings", true, size);
-    assert!(rt.find("after-meeting").is_some());
-    assert!(rt.find("meeting-summaries").is_some());
-    assert!(
-        rt.find("meeting-summary-model").is_none(),
-        "On this Mac has no model"
-    );
-    tap(&mut rt, "meeting-summaries-control-trigger");
-    tap(&mut rt, "meeting-summaries-menu-item3");
-    assert_eq!(
-        rt.state.settings.meetings.summaries,
-        MeetingSummaries::OpenCode
-    );
-    settle(&mut rt);
-    assert!(rt.find("meeting-summary-model").is_some());
-    assert!(
-        rt.find("refresh-models").is_none(),
-        "opening the picker reads the list"
-    );
-    tap(&mut rt, "meeting-summaries-control-trigger");
-    tap(&mut rt, "meeting-summaries-menu-item0");
-    assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Off);
-    settle(&mut rt);
-    assert!(rt.find("meeting-summary-model").is_none());
-}
-
-/// Without Apple Intelligence, On this Mac stays chosen and disabled, and
-/// the row says how to turn it on; nothing switches to OpenCode.
-#[test]
-fn on_this_mac_without_apple_intelligence_stays_chosen_with_the_fix() {
-    use crate::app_settings::MeetingSummaries;
-    let mut rt = runtime("meetings-summaries-unavailable", true, (980.0, 2400.0));
-    assert!(texts(&rt).iter().any(|text| {
-        text == "Turn on Apple Intelligence in System Settings to write them on this Mac"
-    }));
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Turn on Apple Intelligence in System Settings")
-    );
-    tap(&mut rt, "meeting-summaries-menu-item2");
-    assert_eq!(rt.state.settings.meetings.summaries, MeetingSummaries::Mac);
+fn meetings_settings_have_no_summaries_row() {
+    let rt = runtime("meetings-settings", true, (980.0, 2400.0));
+    assert!(rt.find("meeting-summaries").is_none());
     assert!(rt.find("meeting-summary-model").is_none());
 }
 
@@ -814,70 +750,18 @@ fn the_stop_every_call_recording_lab_shows_on_every_os() {
     }
 }
 
-/// Off a Mac, Summaries is a switch that turns OpenCode on.
+/// Off a Mac nothing writes summaries, so Meetings › Settings has no
+/// Summaries row.
 #[test]
-fn summaries_are_a_switch_off_a_mac() {
-    use crate::app_settings::MeetingSummaries;
+fn summaries_show_only_on_a_mac() {
     for scene in ["portal", "windows-settings"] {
         let mut rt = runtime(scene, true, (980.0, 2400.0));
         rt.state.settings.meetings.enabled = true;
         rt.state.pane = Pane::Meetings;
         rt.state.meetings.view = super::super::meetings::View::Settings;
         refresh(&mut rt);
-        assert_eq!(
-            rt.state.settings.meetings.summaries,
-            MeetingSummaries::Off,
-            "{scene}"
-        );
-        tap(&mut rt, "meeting-summaries");
-        assert_eq!(
-            rt.state.settings.meetings.summaries,
-            MeetingSummaries::OpenCode,
-            "{scene}"
-        );
+        assert!(rt.find("meeting-summaries").is_none(), "{scene}");
     }
-}
-
-/// The meeting summary model picks from OpenCode's models, with OpenCode's
-/// own default model first; without OpenCode it offers a retry and keeps the
-/// saved model (#1301).
-#[test]
-fn the_meeting_summary_model_is_picked_from_opencode_s_models() {
-    let size = (980.0, 2400.0);
-    let mut rt = runtime("meetings-summary-model", true, size);
-    assert!(rt.find("meeting-summary-model").is_some());
-    assert!(rt.find("opencode-unavailable").is_none());
-    assert!(super::super::platform_settings::summary_model_shown(
-        &rt.state
-    ));
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    // Hex's automatic choice, then the catalog in order.
-    tap(&mut rt, "model-picker-option-3");
-    assert_eq!(
-        rt.state.settings.meetings.opencode_model.as_deref(),
-        Some("openai/gpt-5")
-    );
-    assert!(rt.find("thinking").is_none(), "summaries have no thinking");
-    tap(&mut rt, "model-value");
-    assert!(rt.state.models.picker.is_open());
-    tap(&mut rt, "model-picker-option-0");
-    assert_eq!(rt.state.settings.meetings.opencode_model, None);
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "OpenCode's default model")
-    );
-
-    let rt = runtime("meetings-summary-model-not-running", true, size);
-    assert!(rt.find("opencode-unavailable").is_some());
-    assert!(rt.find("retry-opencode").is_some());
-    assert_eq!(
-        rt.state.settings.meetings.opencode_model.as_deref(),
-        Some("anthropic/claude-sonnet-4-5")
-    );
-    assert!(texts(&rt).iter().any(|text| text == "claude-sonnet-4-5"));
 }
 
 /// The cancel shortcut's row shows only in Toggle; its default, Escape,
@@ -904,7 +788,7 @@ fn the_cancel_shortcut_shows_in_toggle_and_restores_escape() {
     );
 
     // On Wayland the portal would hold the key for good: the row points
-    // to `hex dictation cancel` instead of recording one.
+    // to `appa dictation cancel` instead of recording one.
     let portal = runtime("portal-toggle-cancel", true, PANE_SIZE);
     assert!(portal.find("cancel-shortcut").is_some());
     assert!(portal.find("cancel-hotkey").is_none());
@@ -1254,7 +1138,7 @@ fn esc_stays_on_the_recorder_however_many_keys_are_held() {
 }
 
 #[test]
-fn the_practice_game_follows_hex_s_own_dictation_on_every_os() {
+fn the_practice_game_follows_appa_s_own_dictation_on_every_os() {
     for scene in ["mac-onboarding-try", "onboarding-try"] {
         let mut rt = runtime(scene, true, PANE_SIZE);
         let holding = |rt: &Runtime<Ui>| {
@@ -1267,18 +1151,18 @@ fn the_practice_game_follows_hex_s_own_dictation_on_every_os() {
         assert!(!holding(&rt));
         onboarding::input(&mut rt.state, Input::Dictation(Observation::Started));
         refresh(&mut rt);
-        assert!(holding(&rt), "{scene}: the shortcut held, as Hex records");
+        assert!(holding(&rt), "{scene}: the shortcut held, as Appa records");
         onboarding::input(&mut rt.state, Input::Dictation(Observation::Transcribing));
         refresh(&mut rt);
         assert!(!holding(&rt), "{scene}: released");
     }
 }
 
-/// The practice waits for the listener: while it warms up, the page says Hex
+/// The practice waits for the listener: while it warms up, the page says Appa
 /// is getting ready instead of inviting a hold that does nothing.
 #[test]
 fn the_practice_page_waits_for_the_listener() {
-    let warming = "Getting Hex ready to listen…";
+    let warming = "Getting Appa ready to listen…";
     let warming_state = |rt: &mut Runtime<Ui>, warming: bool| {
         if let Some(view) = &mut rt.state.view {
             view.listener.warming = warming;
@@ -1602,71 +1486,6 @@ fn the_meetings_switch_stays_put_and_a_swap_drops_pending_edits() {
 }
 
 #[test]
-fn an_update_is_a_secondary_button_with_a_dot_and_its_own_label() {
-    let mut rt = runtime("mac-update-ready", true, PANE_SIZE);
-    assert!(rt.find("sidebar-update-control/dot").is_some());
-    assert!(texts(&rt).iter().any(|text| text == "Restart to update"));
-    tap(&mut rt, "sidebar-update");
-    assert!(matches!(
-        sent(&rt),
-        [Request::Desktop(DesktopAction::RestartIntoUpdate)]
-    ));
-    if let Some(view) = &mut rt.state.view {
-        view.update_status = DesktopUpdateStatus::Available;
-    }
-    refresh(&mut rt);
-    assert!(texts(&rt).iter().any(|text| text == "Download update"));
-}
-
-#[test]
-fn release_notes_link_shows_only_for_a_published_build() {
-    let mut rt = runtime("portal", true, PANE_SIZE);
-    rt.state.build_preview = Some(BuildKind::Release);
-    refresh(&mut rt);
-    assert!(rt.find("release-notes").is_some());
-    assert!(rt.find("nav-whats-new").is_some());
-
-    for (kind, name) in [
-        (
-            BuildKind::Local {
-                version: "3.4.0",
-                commit: None,
-            },
-            "local",
-        ),
-        (BuildKind::Test, "test"),
-    ] {
-        rt.state.build_preview = Some(kind);
-        refresh(&mut rt);
-        assert!(
-            rt.find("release-notes").is_none(),
-            "a {name} build has no published notes"
-        );
-    }
-}
-
-#[test]
-fn a_staged_dev_build_lists_its_first_changes_under_the_update() {
-    let mut rt = runtime("mac-update-ready", true, PANE_SIZE);
-    assert!(
-        rt.find("sidebar-update-notes").is_none(),
-        "no notes, no list"
-    );
-    if let Some(view) = &mut rt.state.view {
-        view.update_notes = Some(crate::desktop::host::UpdateNotes {
-            items: ["One", "Two", "Three", "Four"].map(String::from).to_vec(),
-            url: "https://anoma.ly/hex/dev#0.0.0-dev-2".into(),
-        });
-    }
-    refresh(&mut rt);
-    let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Release notes"));
-    assert!(shown.iter().any(|text| text == "· Three"));
-    assert!(!shown.iter().any(|text| text == "· Four"), "three at most");
-    assert!(rt.find("sidebar-update-control/dot").is_some());
-}
-
-#[test]
 fn meetings_off_offers_the_opt_in_and_keeps_the_pane() {
     let mut rt = runtime("meetings-off", true, PANE_SIZE);
     assert!(rt.find("meetings-view").is_none());
@@ -1800,7 +1619,7 @@ fn the_calls_sheet_saves_the_default_and_each_answer() {
     tap(&mut rt, "calls");
     assert!(rt.state.is_modal(Modal::Calls));
     // Seen calls newest first (Slack, Zoom, Google Meet, a website), then
-    // the saved answer Hex hasn't seen a call in.
+    // the saved answer Appa hasn't seen a call in.
     pick(&mut rt, "call1-policy", 1);
     assert_eq!(policy(&rt, "us.zoom.xos"), MeetingPolicy::AlwaysRecord);
     pick(&mut rt, "call4-policy", 0);
@@ -1817,7 +1636,7 @@ fn the_calls_sheet_saves_the_default_and_each_answer() {
     assert!(!rt.state.is_modal(Modal::Calls));
 }
 
-/// Before Hex has seen a call, the sheet says where they'll come from.
+/// Before Appa has seen a call, the sheet says where they'll come from.
 #[test]
 fn an_empty_calls_sheet_says_what_fills_it() {
     let rt = runtime("meetings-calls-empty", true, (980.0, 2400.0));
@@ -2254,17 +2073,14 @@ fn graduated_meeting_settings_and_import_follow_each_os() {
             "{scene}: speaker-names"
         );
         assert!(
-            rt.find("meeting-live-chapters").is_some(),
-            "{scene}: live-chapters"
+            rt.find("meeting-live-chapters").is_none(),
+            "{scene}: live chapters were removed with meeting summaries"
         );
         assert!(rt.state.settings.meetings.speaker_names);
-        assert!(rt.state.settings.meetings.live_chapters);
         if speaker_names {
             tap(&mut rt, "meeting-speaker-names");
             assert!(!rt.state.settings.meetings.speaker_names);
         }
-        tap(&mut rt, "meeting-live-chapters");
-        assert!(!rt.state.settings.meetings.live_chapters);
 
         // Without an active recording, macOS offers Import audio… beside Start recording.
         rt.state.meetings = super::super::meetings::MeetingsPane::fixture();
@@ -2279,8 +2095,10 @@ fn graduated_meeting_settings_and_import_follow_each_os() {
     }
 }
 
+/// The overflow menu copies a saved summary; nothing writes new notes, so
+/// it offers no Regenerate summary.
 #[test]
-fn the_overflow_menu_copies_the_summary_and_asks_for_new_notes() {
+fn the_overflow_menu_copies_the_summary() {
     let mut rt = runtime("meetings-actions", true, PANE_SIZE);
     let copy = menu_item(&rt, "meeting-actions", "Copy summary");
     tap(&mut rt, &copy);
@@ -2290,58 +2108,7 @@ fn the_overflow_menu_copies_the_summary_and_asks_for_new_notes() {
             .is_some_and(|summary| summary.starts_with("One login"))
     );
     assert_eq!(rt.state.open, Some(Menu::MeetingActions), "stays open");
-    let regenerate = menu_item(&rt, "meeting-actions", "Regenerate summary");
-    tap(&mut rt, &regenerate);
-    assert_eq!(
-        asked(&rt),
-        [PlatformRequest::Meeting(MeetingRequest::Summarize(
-            "preview-notes".into()
-        ))]
-    );
-}
-
-/// Regenerating a summary keeps the old one visible under a spinner and the
-/// writer's line, while the row and the menu say "Summarizing…" (#2556).
-#[test]
-fn regenerating_a_summary_shows_progress_above_the_old_summary() {
-    let mut rt = runtime("meetings-actions", true, PANE_SIZE);
-    let meeting = rt
-        .state
-        .meetings
-        .meetings
-        .iter_mut()
-        .find(|meeting| meeting.id == "preview-notes")
-        .unwrap();
-    meeting.notes_running = true;
-    refresh(&mut rt);
-    assert!(rt.find("notes-running").is_some(), "the spinner row");
-    let shown = texts(&rt);
-    assert!(
-        shown
-            .iter()
-            .any(|text| text.starts_with("Writing a title and summary with")),
-        "{shown:?}"
-    );
-    assert!(
-        shown
-            .iter()
-            .any(|text| text.starts_with("One login for every Anomaly Arcade game")),
-        "the old summary stays visible: {shown:?}"
-    );
-    assert!(
-        texts_under(&rt, "meeting-preview-notes")
-            .iter()
-            .any(|text| text.starts_with("Summarizing…")),
-        "the list row says so"
-    );
-    assert!(
-        shown.iter().any(|text| text == "Summarizing…"),
-        "the menu's disabled item: {shown:?}"
-    );
-    assert!(
-        !shown.iter().any(|text| text == "Regenerate summary"),
-        "nothing to ask for twice: {shown:?}"
-    );
+    assert!(!texts(&rt).iter().any(|text| text == "Regenerate summary"));
 }
 
 #[test]
@@ -2362,7 +2129,7 @@ fn reveal_markdown_asks_for_the_exported_file_and_reveal_files_for_the_recording
         asked(&rt),
         [PlatformRequest::Meeting(MeetingRequest::Reveal(
             crate::meeting::RevealTarget::Markdown(
-                "~/Documents/Hex Meetings/Arcade launch plan.md".into()
+                "~/Documents/Appa Meetings/Arcade launch plan.md".into()
             )
         ))]
     );
@@ -2375,7 +2142,7 @@ fn reveal_markdown_asks_for_the_exported_file_and_reveal_files_for_the_recording
         asked(&rt),
         [PlatformRequest::Meeting(MeetingRequest::Reveal(
             crate::meeting::RevealTarget::Folder(
-                "~/Library/Application Support/hex/meetings/preview-notes".into()
+                "~/Library/Application Support/appa/meetings/preview-notes".into()
             )
         ))]
     );
@@ -2397,7 +2164,7 @@ fn reveal_markdown_asks_for_the_exported_file_and_reveal_files_for_the_recording
         asked(&rt),
         [PlatformRequest::Meeting(MeetingRequest::Reveal(
             crate::meeting::RevealTarget::Folder(
-                "~/Library/Application Support/hex/meetings/preview-design".into()
+                "~/Library/Application Support/appa/meetings/preview-design".into()
             )
         ))]
     );
@@ -2467,9 +2234,9 @@ fn the_mac_first_run_asks_each_permission_then_practices() {
         rt.state.tour.as_ref().unwrap().flow.view().practice,
         Practice::Landed
     );
-    // Done leaves the game at any point; Start using Hex closes onboarding.
+    // Done leaves the game at any point; Start using Appa closes onboarding.
     tap(&mut rt, "done");
-    tap(&mut rt, "start-using-hex");
+    tap(&mut rt, "start-using-appa");
     assert!(rt.state.tour.is_none());
     assert!(rt.state.first_run.is_none());
 }
@@ -2485,12 +2252,12 @@ fn a_listener_that_will_not_start_relaunches_once_then_asks_to_reopen() {
     );
     assert_eq!(asked(&rt), [PlatformRequest::Relaunch]);
     let mut rt = runtime("mac-onboarding-reopen", true, PANE_SIZE);
-    tap(&mut rt, "reopen-hex");
+    tap(&mut rt, "reopen-appa");
     assert_eq!(asked(&rt), [PlatformRequest::Relaunch]);
 }
 
 #[test]
-fn a_grant_waiting_for_a_restart_makes_setup_restart_hex() {
+fn a_grant_waiting_for_a_restart_makes_setup_restart_appa() {
     let mut rt = runtime("mac-onboarding-restart", true, PANE_SIZE);
     assert_eq!(rt.state.tour.as_ref().unwrap().flow.step(), Step::Setup);
     tap(&mut rt, "restart");
@@ -2504,7 +2271,7 @@ fn a_refused_microphone_points_to_system_settings() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "Switch on Hex in System Settings")
+            .any(|text| text == "Switch on Appa in System Settings")
     );
     tap(&mut rt, "mic-pill-allow");
     assert_eq!(
@@ -2520,7 +2287,7 @@ fn windows_onboarding_asks_only_for_the_microphone_switch() {
     let mut rt = runtime("windows-onboarding-microphone", true, PANE_SIZE);
     let shown = texts(&rt);
     assert!(
-        shown.iter().any(|text| text == "Let Hex hear you"),
+        shown.iter().any(|text| text == "Let Appa hear you"),
         "{shown:?}"
     );
     assert!(rt.find("ax-row").is_none(), "no Accessibility on Windows");
@@ -2549,7 +2316,7 @@ fn stale_permissions_offer_fix_it_and_reset_entries_across_panes() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "An older Hex entry can keep this off")
+            .any(|text| text == "An older Appa entry can keep this off")
     );
     tap(&mut rt, "ax-pill-allow");
     assert_eq!(
@@ -2567,7 +2334,7 @@ fn stale_permissions_offer_fix_it_and_reset_entries_across_panes() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "An older Hex entry can keep this off")
+            .any(|text| text == "An older Appa entry can keep this off")
     );
     tap(&mut rt, "permission-accessibility-allow");
     assert_eq!(
@@ -2588,7 +2355,7 @@ fn stale_permissions_offer_fix_it_and_reset_entries_across_panes() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "An older Hex entry can keep this off")
+            .any(|text| text == "An older Appa entry can keep this off")
     );
     tap(&mut rt, "meeting-system-audio-allow");
     assert_eq!(
@@ -2609,11 +2376,11 @@ fn macos_27_3_stale_accessibility_restarts_once_then_resets() {
     rt.state.platform.accessibility_split = true;
     refresh(&mut rt);
     let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Restart Hex"));
+    assert!(shown.iter().any(|text| text == "Restart Appa"));
     assert!(
         shown
             .iter()
-            .any(|text| text == "Turns on when Hex restarts")
+            .any(|text| text == "Turns on when Appa restarts")
     );
     assert!(!shown.iter().any(|text| text == "Still grey? Fix it"));
     tap(&mut rt, "permission-accessibility-allow");
@@ -2630,7 +2397,7 @@ fn macos_27_3_stale_accessibility_restarts_once_then_resets() {
     refresh(&mut rt);
     let shown = texts(&rt);
     assert!(shown.iter().any(|text| text == "Still grey? Fix it"));
-    assert!(!shown.iter().any(|text| text == "Restart Hex"));
+    assert!(!shown.iter().any(|text| text == "Restart Appa"));
     tap(&mut rt, "permission-accessibility-allow");
     assert_eq!(
         asked(&rt),
@@ -2640,11 +2407,11 @@ fn macos_27_3_stale_accessibility_restarts_once_then_resets() {
     );
 
     // The reset clears the one-restart marker (host) and the person tries
-    // again, still untrusted: Restart Hex is offered once more.
+    // again, still untrusted: Restart Appa is offered once more.
     rt.state.platform.accessibility_restart_done = false;
     rt.state.platform.note_stale(PermissionKind::Accessibility);
     refresh(&mut rt);
-    assert!(texts(&rt).iter().any(|text| text == "Restart Hex"));
+    assert!(texts(&rt).iter().any(|text| text == "Restart Appa"));
     assert!(!texts(&rt).iter().any(|text| text == "Still grey? Fix it"));
 }
 
@@ -2672,7 +2439,7 @@ fn visible_untrusted_permission_rows_are_reported_for_legacy_cleanup() {
         [PermissionKind::SystemAudio]
     );
 
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     {
         let mut rt = runtime("mac-scrawl-permission", true, PANE_SIZE);
         refresh(&mut rt);
@@ -2689,8 +2456,6 @@ fn platform_goldens() {
     let _goldens = Goldens::collect();
     for dark in [true, false] {
         check_golden("meetings-calendar", dark, (980.0, 1800.0));
-        check_golden("meetings-summary-model", dark, (980.0, 1800.0));
-        check_golden("meetings-summary-model-not-running", dark, (980.0, 1800.0));
         for scene in [
             "mac-settings",
             "mac-input-source-models",
@@ -2733,7 +2498,7 @@ fn voice_filter_saves_the_mode_and_applies_the_tuning_live() {
     open_advanced(&mut rt, Pane::VoiceFilter);
     tap(&mut rt, "muted/apply");
     assert_eq!(
-        rt.state.settings.experimental.hex_microphone_mode,
+        rt.state.settings.experimental.appa_microphone_mode,
         VoiceFilterMode::Muted
     );
     assert!(matches!(
@@ -2753,7 +2518,7 @@ fn voice_filter_saves_the_mode_and_applies_the_tuning_live() {
 
 #[test]
 fn preview_each_effect_before_install_without_applying_it() {
-    use crate::audio::{hex_microphone::DemoPlaybackTrack, voice_filter::VoiceFilterMode};
+    use crate::audio::{appa_microphone::DemoPlaybackTrack, voice_filter::VoiceFilterMode};
     let mut rt = runtime("mac-voice-filter-driver-missing", false, PANE_SIZE);
     let tuning = rt.state.platform.tuning.clone();
     let saves = saved(&rt);
@@ -2764,7 +2529,7 @@ fn preview_each_effect_before_install_without_applying_it() {
     let expected: Vec<_> = VoiceFilterMode::ALL
         .into_iter()
         .map(|mode| {
-            PlatformRequest::HexMicrophoneDemo(platform::DemoRequest::Play(
+            PlatformRequest::AppaMicrophoneDemo(platform::DemoRequest::Play(
                 DemoPlaybackTrack::Effect(mode),
             ))
         })
@@ -2779,7 +2544,7 @@ fn voice_filter_setup_distinguishes_an_available_input_from_a_call() {
     let mut rt = runtime("mac-voice-filter", true, PANE_SIZE);
     rt.state
         .platform
-        .hex_microphone
+        .appa_microphone
         .as_mut()
         .unwrap()
         .mic_in_use = false;
@@ -2787,7 +2552,7 @@ fn voice_filter_setup_distinguishes_an_available_input_from_a_call() {
     assert!(
         texts(&rt)
             .iter()
-            .any(|s| s.contains("Select Hex Microphone"))
+            .any(|s| s.contains("Select Appa Microphone"))
     );
     assert!(!texts(&rt).iter().any(|s| s.contains("Slack")));
     let linux = runtime("voice-filter-unavailable", true, PANE_SIZE);
@@ -2856,14 +2621,14 @@ fn try_it_records_and_plays_through_the_host() {
     assert_eq!(
         asked(&rt),
         [
-            PlatformRequest::HexMicrophoneDemo(DemoRequest::Record),
-            PlatformRequest::HexMicrophoneDemo(DemoRequest::Play(
-                crate::audio::hex_microphone::DemoPlaybackTrack::Effect(
+            PlatformRequest::AppaMicrophoneDemo(DemoRequest::Record),
+            PlatformRequest::AppaMicrophoneDemo(DemoRequest::Play(
+                crate::audio::appa_microphone::DemoPlaybackTrack::Effect(
                     crate::audio::voice_filter::VoiceFilterMode::Robot
                 )
             )),
-            PlatformRequest::HexMicrophoneDemo(DemoRequest::SelectSource(
-                crate::audio::hex_microphone::DemoSourceKind::Recording
+            PlatformRequest::AppaMicrophoneDemo(DemoRequest::SelectSource(
+                crate::audio::appa_microphone::DemoSourceKind::Recording
             )),
         ]
     );
@@ -2871,7 +2636,7 @@ fn try_it_records_and_plays_through_the_host() {
     tap(&mut rt, "robot/play");
     assert_eq!(
         asked(&rt),
-        [PlatformRequest::HexMicrophoneDemo(
+        [PlatformRequest::AppaMicrophoneDemo(
             DemoRequest::StopPlayback
         )]
     );
@@ -2887,7 +2652,7 @@ fn hud_lab_and_activity_stay_out_of_the_window_sidebar() {
     assert!(rt.find("nav-activity").is_none());
     assert!(
         rt.find("nav-voice-filter").is_some(),
-        "Hex Microphone is on"
+        "Appa Microphone is on"
     );
     let rt = runtime("mac-hud-lab", true, PANE_SIZE);
     assert!(rt.find("nav-hud-lab").is_none());
@@ -2897,13 +2662,13 @@ fn hud_lab_and_activity_stay_out_of_the_window_sidebar() {
 #[test]
 fn voice_filter_shows_only_while_its_labs_toggle_is_on() {
     let mut rt = runtime("mac-settings", true, PANE_SIZE);
-    rt.state.settings.experimental.hex_microphone = false;
-    rt.state.platform.hex_microphone = None;
+    rt.state.settings.experimental.appa_microphone = false;
+    rt.state.platform.appa_microphone = None;
     refresh(&mut rt);
     assert!(rt.find("nav-voice-filter").is_none());
     open_labs(&mut rt);
     tap_lab(&mut rt, "lab-voice-filter");
-    assert!(rt.state.settings.experimental.hex_microphone);
+    assert!(rt.state.settings.experimental.appa_microphone);
     assert!(
         rt.find("nav-voice-filter").is_some(),
         "a top-level sidebar item"
@@ -2967,8 +2732,8 @@ fn hud_lab_picks_dot_scope_processing_placement_and_level() {
 #[test]
 fn labs_lists_every_toggle_off_by_default() {
     let mut rt = runtime("mac-production", true, (980.0, 2600.0));
-    rt.state.settings.experimental.hex_microphone = false;
-    rt.state.platform.hex_microphone = None;
+    rt.state.settings.experimental.appa_microphone = false;
+    rt.state.platform.appa_microphone = None;
     refresh(&mut rt);
     // Meetings stays in the sidebar while off on every OS, to offer itself.
     assert!(
@@ -3001,11 +2766,10 @@ fn labs_lists_every_toggle_off_by_default() {
     }
     let settings = &rt.state.settings;
     for (row, on) in [
-        ("lab-voice-filter", settings.experimental.hex_microphone),
+        ("lab-voice-filter", settings.experimental.appa_microphone),
         ("lab-live-text", settings.labs.live_text),
         ("lab-meeting-shortcut", settings.labs.meeting_shortcut),
         ("lab-vocabulary-files", settings.labs.vocabulary_files),
-        ("lab-cursor-context", settings.labs.cursor_context),
         ("lab-return-to-app", settings.labs.return_to_app),
         ("lab-speakers-only", settings.labs.speakers_only),
         (
@@ -3022,8 +2786,6 @@ fn labs_lists_every_toggle_off_by_default() {
     assert!(rt.state.settings.labs.live_text);
     tap_lab(&mut rt, "lab-vocabulary-files");
     assert!(rt.state.settings.labs.vocabulary_files);
-    tap_lab(&mut rt, "lab-cursor-context");
-    assert!(rt.state.settings.labs.cursor_context);
 
     // Windows lists Terminal paste in Labs, not General. Labs is tall enough
     // that its last row needs the macOS half's height to be on screen.
@@ -3137,74 +2899,6 @@ fn a_labs_link_sets_the_stores_tab_chip_and_search() {
 }
 
 #[test]
-fn voice_prompt_shows_its_phrase_on_its_card_while_on() {
-    use crate::labs::Feature;
-    let mut rt = runtime("mac-labs", true, (980.0, 4000.0));
-    rt.update(|ui, _| ui.lab_store.group = Some(Feature::VoicePrompt.group()));
-    settle(&mut rt);
-    assert!(rt.find("voice-prompt-phrase").is_none(), "hidden while off");
-    tap_lab(&mut rt, "lab-voice-prompt");
-    assert!(rt.state.settings.labs.voice_prompt);
-    assert!(rt.find("voice-prompt-phrase").is_some());
-    assert_eq!(
-        rt.state.lab_store.phrase.text,
-        crate::dictation::voice_prompt::DEFAULT_PHRASE,
-        "the field starts at the saved phrase"
-    );
-    let (field, _) = rt
-        .presented("voice-prompt-phrase")
-        .expect("the phrase field");
-    let (card, _) = rt.presented("lab-card-voice-prompt").expect("its card");
-    assert!(
-        field[0] + field[2] <= card[0] + card[2],
-        "the phrase field stays inside its card"
-    );
-
-    // A draft that fails validation stays in the field, says why, and leaves
-    // the saved phrase working.
-    let saved = rt.state.settings.labs.voice_prompt_phrase.clone();
-    rt.update(|ui, _| ui.lab_store.phrase = rune::TextEdit::new("rewrite".to_string()));
-    rt.state.flush_drafts();
-    assert_eq!(rt.state.settings.labs.voice_prompt_phrase, saved);
-    refresh(&mut rt);
-    assert!(rt.find("voice-prompt-phrase-error").is_some());
-
-    // A valid draft saves.
-    rt.update(|ui, _| {
-        ui.lab_store.phrase = rune::TextEdit::new("say it better".to_string());
-    });
-    rt.state.flush_drafts();
-    assert_eq!(rt.state.settings.labs.voice_prompt_phrase, "say it better");
-    refresh(&mut rt);
-    assert!(rt.find("voice-prompt-phrase-error").is_none());
-
-    // A phrase saved elsewhere updates the field.
-    let mut external = rt.state.settings.clone();
-    external.labs.voice_prompt_phrase = "say it clearer".to_string();
-    assert!(rt.state.adopt(external));
-    refresh(&mut rt);
-    assert_eq!(rt.state.lab_store.phrase.text, "say it clearer");
-
-    // An invalid draft is dropped when another writer turns the lab off and
-    // back on, so it can't survive the toggle.
-    rt.update(|ui, _| ui.lab_store.phrase = rune::TextEdit::new("rewrite".to_string()));
-    let mut off = rt.state.settings.clone();
-    off.labs.voice_prompt = false;
-    assert!(rt.state.adopt(off.clone()));
-    let mut on = off;
-    on.labs.voice_prompt = true;
-    assert!(rt.state.adopt(on));
-    refresh(&mut rt);
-    assert_eq!(rt.state.lab_store.phrase.text, "say it clearer");
-    assert!(rt.find("voice-prompt-phrase-error").is_none());
-
-    // The field leaves with its lab.
-    tap_lab(&mut rt, "lab-voice-prompt");
-    assert!(!rt.state.settings.labs.voice_prompt);
-    assert!(rt.find("voice-prompt-phrase").is_none());
-}
-
-#[test]
 fn stop_phrase_shows_its_phrase_on_its_card_while_on() {
     use crate::labs::Feature;
     let mut rt = runtime("mac-labs", true, (980.0, 4000.0));
@@ -3221,17 +2915,12 @@ fn stop_phrase_shows_its_phrase_on_its_card_while_on() {
     );
 
     // A draft that fails validation stays in the field, says why, and leaves
-    // both saved phrases alone.
-    let voice_prompt = rt.state.settings.labs.voice_prompt_phrase.clone();
+    // the saved phrase alone.
     rt.update(|ui, _| ui.lab_store.stop_phrase = rune::TextEdit::new("stop".to_string()));
     rt.state.flush_drafts();
     assert_eq!(
         rt.state.settings.labs.stop_phrase_text,
         crate::dictation::stop_phrase::DEFAULT_PHRASE
-    );
-    assert_eq!(
-        rt.state.settings.labs.voice_prompt_phrase, voice_prompt,
-        "Rewrite by voice's phrase is its own"
     );
     refresh(&mut rt);
     assert!(rt.find("stop-phrase-text-error").is_some());
@@ -3343,10 +3032,10 @@ fn signature_shows_its_line_on_its_card_while_on() {
 
     // A valid draft saves, and an empty one saves too (it appends nothing).
     rt.update(|ui, _| {
-        ui.lab_store.signature = rune::TextEdit::new("Dax, from Hex".to_string());
+        ui.lab_store.signature = rune::TextEdit::new("Dax, from Appa".to_string());
     });
     rt.state.flush_drafts();
-    assert_eq!(rt.state.settings.labs.signature_text, "Dax, from Hex");
+    assert_eq!(rt.state.settings.labs.signature_text, "Dax, from Appa");
     refresh(&mut rt);
     assert!(rt.find("signature-text-error").is_none());
     rt.update(|ui, _| ui.lab_store.signature = rune::TextEdit::new(String::new()));
@@ -3846,8 +3535,8 @@ fn a_chosen_screenshots_folder_is_saved_and_says_why_a_chooser_failed() {
         .label
         .unwrap_or_default();
     assert_eq!(
-        shown, "~/Pictures/Hex",
-        "the default folder is ~/Pictures/Hex, never Desktop"
+        shown, "~/Pictures/Appa",
+        "the default folder is ~/Pictures/Appa, never Desktop"
     );
     let open_node = crate::rune_ui::accessibility_tests::node(&rt, "open-screenshot-folder");
     assert_eq!(open_node["role"], "button");
@@ -3863,7 +3552,7 @@ fn a_chosen_screenshots_folder_is_saved_and_says_why_a_chooser_failed() {
     assert!(open_rect[0] + open_rect[2] <= card[0] + card[2]);
 
     let home = crate::app_paths::home_dir().expect("a home folder");
-    let picked = home.join("Pictures/Hex Shots");
+    let picked = home.join("Pictures/Appa Shots");
     rt.update(|ui, _| {
         assert!(apply_chosen_folder(ui, Ok(Some(picked.clone()))));
     });
@@ -3871,7 +3560,7 @@ fn a_chosen_screenshots_folder_is_saved_and_says_why_a_chooser_failed() {
     assert_eq!(rt.state.settings.screenshots.folder, Some(picked.clone()));
     assert_eq!(
         element(&rt, "choose-screenshot-folder").label.as_deref(),
-        Some("~/Pictures/Hex Shots"),
+        Some("~/Pictures/Appa Shots"),
         "the card shows the folder it saves to, home-shortened"
     );
     assert!(rt.find("screenshot-folder-error").is_none());
@@ -3895,12 +3584,12 @@ fn a_chosen_screenshots_folder_is_saved_and_says_why_a_chooser_failed() {
     assert!(rt.find("screenshot-save-error").is_some(), "{shown}");
     assert!(shown.contains("~/Old Shots"), "{shown}");
     assert!(
-        !shown.contains("~/Pictures/Hex Shots: "),
+        !shown.contains("~/Pictures/Appa Shots: "),
         "the note names the folder that failed: {shown}"
     );
 
     // A pick that saves clears the note, and its own poll reports that.
-    let other = home.join("Pictures/Hex Shots 2");
+    let other = home.join("Pictures/Appa Shots 2");
     rt.update(|ui, _| {
         assert!(apply_chosen_folder(ui, Ok(Some(other.clone()))));
     });
@@ -3934,11 +3623,11 @@ fn open_screenshots_folder_creates_missing_folder_and_reports_errors() {
     use crate::rune_ui::labs::screenshots::apply_chosen_folder;
 
     let root = std::env::temp_dir().join(format!(
-        "hex-open-screenshots-folder-{}",
+        "appa-open-screenshots-folder-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&root);
-    let target = root.join("Pictures").join("Hex");
+    let target = root.join("Pictures").join("Appa");
 
     let mut rt = runtime("mac-labs-screenshots", true, (860.0, 4000.0));
     let card = element(&rt, "lab-card-screenshots").rect;
@@ -3965,7 +3654,7 @@ fn open_screenshots_folder_creates_missing_folder_and_reports_errors() {
     // A file blocking the path surfaces the error note on the card.
     let blocked = root.join("blocked");
     std::fs::write(&blocked, b"file").unwrap();
-    let impossible = blocked.join("Hex");
+    let impossible = blocked.join("Appa");
     rt.update(|ui, _| {
         assert!(apply_chosen_folder(ui, Ok(Some(impossible))));
     });
@@ -4273,114 +3962,6 @@ fn live_typing_says_when_the_desktop_cannot_use_it() {
     assert!(rt.state.settings.labs.live_typing);
 }
 
-/// Labs › Clean up with Apple Intelligence says why Apple Intelligence can't
-/// run here, locks its switch while it is off, and still turns off once on.
-#[test]
-fn clean_up_says_why_apple_intelligence_cannot_run() {
-    use crate::rune_ui::platform::NotesAvailability;
-    // Tall enough that the Output group's cards sit inside the window, where
-    // a tap reaches their switches.
-    let mut rt = runtime("mac-labs", true, (980.0, 2400.0));
-    rt.state.platform.notes = NotesAvailability::NotEnabled;
-    refresh(&mut rt);
-    open_labs(&mut rt);
-    assert!(rt.find("lab-clean-up").is_some());
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(
-        !rt.state.settings.labs.clean_up_with_apple_intelligence,
-        "the switch stays off where it can't work"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "its card says why"
-    );
-
-    // Already on, it can still be turned off.
-    rt.state.settings.labs.clean_up_with_apple_intelligence = true;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(!rt.state.settings.labs.clean_up_with_apple_intelligence);
-
-    // This Mac has Apple Intelligence: the switch turns on.
-    rt.state.platform.notes = NotesAvailability::Available;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(rt.state.settings.labs.clean_up_with_apple_intelligence);
-    assert!(
-        !texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "no note while it can run"
-    );
-}
-
-/// Labs › Neutral voice says why Apple Intelligence can't run here, locks its
-/// switch while it is off, and still turns off once on.
-#[test]
-fn neutral_voice_says_why_apple_intelligence_cannot_run() {
-    use crate::rune_ui::platform::NotesAvailability;
-    // Tall enough that the Output group's cards sit inside the window, where
-    // a tap reaches their switches.
-    let mut rt = runtime("mac-labs", true, (980.0, 2800.0));
-    rt.state.platform.notes = NotesAvailability::NotEnabled;
-    refresh(&mut rt);
-    open_labs(&mut rt);
-    assert!(rt.find("lab-neutral-voice").is_some());
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(
-        !rt.state.settings.labs.neutral_voice,
-        "the switch stays off where it can't work"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence in System Settings")),
-        "its card says why"
-    );
-
-    // Already on, it can still be turned off.
-    rt.state.settings.labs.neutral_voice = true;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(!rt.state.settings.labs.neutral_voice);
-
-    // This Mac has Apple Intelligence: the switch turns on.
-    rt.state.platform.notes = NotesAvailability::Available;
-    refresh(&mut rt);
-    tap_lab(&mut rt, "lab-neutral-voice");
-    assert!(rt.state.settings.labs.neutral_voice);
-}
-
-/// An organization's lock keeps the cleanup card off, disabled, and saying
-/// so, instead of its Apple Intelligence note, whatever this Mac can run.
-#[test]
-fn a_managed_lock_holds_the_cleanup_lab_off() {
-    use crate::policy::{Lock, Policy};
-    let _locked = Policy::forced_for_test(Policy::default().with(Lock::Labs));
-    let mut rt = runtime("mac-labs", true, (980.0, 2400.0));
-    open_labs(&mut rt);
-    assert!(rt.find("lab-clean-up").is_some(), "the card still lists");
-    tap_lab(&mut rt, "lab-clean-up");
-    assert!(
-        !rt.state.settings.labs.clean_up_with_apple_intelligence,
-        "a locked switch never turns on"
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Managed by your organization"),
-        "its row says why"
-    );
-    assert!(
-        !texts(&rt)
-            .iter()
-            .any(|text| text.starts_with("Turn on Apple Intelligence")),
-        "the Apple Intelligence note would replace the lock's words"
-    );
-}
-
 /// An organization's lock keeps the drop card off and saying so; the formats
 /// line its copy is built from must not replace the lock's words.
 #[test]
@@ -4415,33 +3996,33 @@ fn a_managed_lock_holds_the_drop_transcribe_lab_off() {
 fn an_installed_driver_keeps_the_voice_filter_on() {
     let mut rt = runtime("mac-voice-filter", true, (980.0, 1400.0));
     assert!(fun_driver_installed(&rt));
-    rt.state.settings.experimental.hex_microphone = false;
+    rt.state.settings.experimental.appa_microphone = false;
     refresh(&mut rt);
     assert!(
         rt.find("nav-voice-filter").is_some(),
         "the driver keeps it in the sidebar"
     );
-    assert!(rt.find("fun-hex-microphone").is_some());
+    assert!(rt.find("fun-appa-microphone").is_some());
     tap(&mut rt, "uninstall");
     assert!(matches!(
         asked(&rt).last(),
-        Some(PlatformRequest::UninstallHexMicrophone)
+        Some(PlatformRequest::UninstallAppaMicrophone)
     ));
     open_labs(&mut rt);
     tap_lab(&mut rt, "lab-voice-filter");
     assert!(
-        !rt.state.settings.experimental.hex_microphone,
+        !rt.state.settings.experimental.appa_microphone,
         "the toggle is locked"
     );
     assert!(
         texts(&rt)
             .iter()
-            .any(|t| t.starts_with("On while the Hex Microphone driver is installed")),
+            .any(|t| t.starts_with("On while the Appa Microphone driver is installed")),
         "its card says why"
     );
     assert!(rt.find("nav-voice-filter").is_some());
 
-    if let Some(driver) = &mut rt.state.platform.hex_microphone {
+    if let Some(driver) = &mut rt.state.platform.appa_microphone {
         driver.driver_bundle_installed = false;
     }
     refresh(&mut rt);
@@ -4451,7 +4032,7 @@ fn an_installed_driver_keeps_the_voice_filter_on() {
     );
     tap_lab(&mut rt, "lab-voice-filter");
     assert!(
-        rt.state.settings.experimental.hex_microphone,
+        rt.state.settings.experimental.appa_microphone,
         "without the driver the toggle works"
     );
 }
@@ -4466,15 +4047,15 @@ fn a_stable_build_offers_only_uninstall_for_an_installed_driver() {
         rt.find("nav-voice-filter").is_some(),
         "the driver keeps its pane"
     );
-    assert!(rt.find("hex-mic-driver").is_some());
+    assert!(rt.find("appa-mic-driver").is_some());
     assert!(rt.find("fun-mode").is_none(), "but no filter to tune");
     assert!(rt.find("fun-try-it").is_none());
     tap(&mut rt, "uninstall");
     assert!(matches!(
         asked(&rt).last(),
-        Some(PlatformRequest::UninstallHexMicrophone)
+        Some(PlatformRequest::UninstallAppaMicrophone)
     ));
-    if let Some(driver) = &mut rt.state.platform.hex_microphone {
+    if let Some(driver) = &mut rt.state.platform.appa_microphone {
         driver.driver_bundle_installed = false;
     }
     refresh(&mut rt);
@@ -4488,20 +4069,18 @@ fn a_stable_build_offers_only_uninstall_for_an_installed_driver() {
 fn a_stable_build_has_no_dev_only_labs() {
     let _stable = crate::dev_build::pretend_stable();
     let mut rt = runtime("mac-settings", true, (980.0, 4000.0));
-    rt.state.settings.labs.voice_remote = true;
-    rt.state.settings.experimental.hex_microphone = true;
+    rt.state.settings.experimental.appa_microphone = true;
     refresh(&mut rt);
     open_labs(&mut rt);
     unfold_labs(&mut rt);
     assert!(rt.find("lab-live-text").is_some());
-    assert!(rt.find("lab-voice-remote").is_none());
     assert!(rt.find("lab-voice-filter").is_none());
 }
 
 fn fun_driver_installed(rt: &rune::Runtime<Ui>) -> bool {
     rt.state
         .platform
-        .hex_microphone
+        .appa_microphone
         .as_ref()
         .is_some_and(|status| status.driver_bundle_installed)
 }
@@ -4629,45 +4208,4 @@ fn a_finger_pans_the_transcript_and_taps_the_sidebar() {
     rt.touch(2, Ended, x, y, 1.05);
     settle(&mut rt);
     assert!(rt.find("lede").is_some(), "the tap opened Labs");
-}
-
-#[cfg(hex_capture)]
-#[test]
-fn routing_rules_modal_fits_and_scrolls_in_short_window() {
-    let win_h = 620.0;
-    let mut rt = runtime("mac-routing-rules", true, (980.0, win_h));
-    rt.state.settings.capture.routing.update(|config| {
-        config.sites.clear();
-        config.terminals.clear();
-        config.apps.clear();
-        for i in 0..20 {
-            config
-                .sites
-                .insert(format!("site-{i:02}.example.com"), "ses_acme".into());
-        }
-    });
-    refresh(&mut rt);
-
-    let (dialog, _) = rt.presented("routing-sheet").expect("the dialog");
-    assert!(
-        dialog[1] >= 0.0 && dialog[1] + dialog[3] <= win_h,
-        "dialog fits inside the window: {dialog:?}"
-    );
-    let title = element(&rt, "routing-sheet/title").rect;
-    let done = element(&rt, "close-routing").rect;
-    assert!(
-        title[1] >= 0.0 && title[1] + title[3] <= win_h,
-        "title stays visible: {title:?}"
-    );
-    assert!(
-        done[1] >= 0.0 && done[1] + done[3] <= dialog[1] + dialog[3],
-        "Done footer stays inside dialog: {done:?} in {dialog:?}"
-    );
-    scroll_into_view(&mut rt, "rule19", "routing-rules-body");
-    let vp = element(&rt, "routing-rules-body").rect;
-    let last = element(&rt, "rule19").rect;
-    assert!(
-        last[1] >= vp[1] && last[1] + last[3] <= vp[1] + vp[3],
-        "rule19 scrolled into view: {last:?} in {vp:?}"
-    );
 }

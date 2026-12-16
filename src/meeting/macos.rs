@@ -53,7 +53,7 @@ pub(crate) fn screen_recording_permitted() -> bool {
     unsafe { CGPreflightScreenCaptureAccess() }
 }
 
-/// Asks macOS to list Hex under Screen & System Audio Recording. The system
+/// Asks macOS to list Appa under Screen & System Audio Recording. The system
 /// prompts at most once; later requests return the current state.
 pub(crate) fn request_screen_recording() -> bool {
     // SAFETY: A CoreGraphics request without arguments.
@@ -75,7 +75,7 @@ pub(crate) fn system_audio_ready() -> bool {
     )
 }
 
-/// Fails, after asking macOS, until Hex may hear the other participants. A
+/// Fails, after asking macOS, until Appa may hear the other participants. A
 /// chosen app or output records through a process tap alone, so it needs
 /// System Audio Recording consent even when Screen Recording is on.
 pub(super) fn ensure_system_audio() -> Result<()> {
@@ -95,7 +95,7 @@ pub(super) fn ensure_system_audio() -> Result<()> {
         request_screen_recording();
     }
     Err(eyre!(
-        "Allow Hex in System Settings › Privacy & Security › Screen & System Audio Recording, then try again"
+        "Allow Appa in System Settings › Privacy & Security › Screen & System Audio Recording, then try again"
     ))
 }
 
@@ -213,7 +213,7 @@ impl SystemAudioOpener {
         }
         if !screen_permitted {
             return Err(eyre!(
-                "Allow Hex under System Settings › Privacy & Security › Screen & System Audio Recording"
+                "Allow Appa under System Settings › Privacy & Security › Screen & System Audio Recording"
             ));
         }
         let source = ScreenCaptureSource::start(&self.sink)
@@ -223,7 +223,7 @@ impl SystemAudioOpener {
     }
 }
 
-/// Fails until Hex may tap a chosen app's or output's audio, without asking:
+/// Fails until Appa may tap a chosen app's or output's audio, without asking:
 /// only a process tap records just that source, and Screen Recording consent
 /// cannot replace it. The recording asked for System Audio Recording once
 /// when it started ([ensure_system_audio]), so a retry that finds the prompt
@@ -232,10 +232,10 @@ fn tap_consent() -> Result<()> {
     match system_audio_authorization() {
         SystemAudioAuthorization::Granted | SystemAudioAuthorization::Unknown => Ok(()),
         SystemAudioAuthorization::NotDetermined => Err(eyre!(
-            "Allow Hex in System Settings › Privacy & Security › Screen & System Audio Recording, then try again"
+            "Allow Appa in System Settings › Privacy & Security › Screen & System Audio Recording, then try again"
         )),
         SystemAudioAuthorization::Denied => Err(eyre!(
-            "Allow Hex under System Settings › Privacy & Security › Screen & System Audio Recording"
+            "Allow Appa under System Settings › Privacy & Security › Screen & System Audio Recording"
         )),
     }
 }
@@ -343,8 +343,6 @@ pub(super) fn create_tap_aggregate_at(
 struct ScreenCaptureSource {
     stream: SCStream,
     error: Arc<Mutex<Option<String>>>,
-    mute_controller: Option<crate::audio::recording_environment::RecordingEnvironmentController>,
-    mute_session: Option<crate::audio::recording_environment::RecordingEnvironmentSession>,
 }
 
 impl ScreenCaptureSource {
@@ -417,40 +415,13 @@ impl ScreenCaptureSource {
         stream
             .start_capture()
             .wrap_err("could not start meeting capture")?;
-        let mut source = Self {
-            stream,
-            error,
-            mute_controller: None,
-            mute_session: None,
-        };
-        source.sync_playback_mute();
-        Ok(source)
-    }
-
-    fn sync_playback_mute(&mut self) {
-        if crate::meeting::playback_muted() {
-            if self.mute_session.is_none() {
-                let controller = self
-                    .mute_controller
-                    .get_or_insert_with(
-                        crate::audio::recording_environment::RecordingEnvironmentController::start,
-                    )
-                    .clone();
-                self.mute_session = Some(
-                    controller.begin_capture(crate::app_settings::RecordingAudioBehavior::Mute),
-                );
-            }
-        } else {
-            self.mute_session = None;
-        }
+        Ok(Self { stream, error })
     }
 }
 
 impl LiveSource for ScreenCaptureSource {
     fn poll(&mut self, _sink: &PacketSink) -> std::result::Result<(), String> {
-        self.sync_playback_mute();
         thread::sleep(POLL_INTERVAL);
-        self.sync_playback_mute();
         // Only every-output capture falls back to this; another choice
         // reopens the source into it, even mid-recording.
         if !effective().is_all() {
@@ -474,7 +445,6 @@ impl LiveSource for ScreenCaptureSource {
 
 impl Drop for ScreenCaptureSource {
     fn drop(&mut self) {
-        self.mute_session = None;
         let _ = self.stream.stop_capture();
     }
 }

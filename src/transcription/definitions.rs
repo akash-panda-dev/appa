@@ -15,10 +15,10 @@ use super::artifacts::{
     FLUID_SPEECH_PRO_ARTIFACT, GIGAAM_V3_E2E_RNNT_ARTIFACT, GRANITE_SPEECH_5_ARTIFACT,
     GRANITE_SPEECH_5_LANGUAGES, IVRIT_WHISPER_ARTIFACT, KB_WHISPER_MEDIUM_ARTIFACT,
     NB_WHISPER_MEDIUM_ARTIFACT, NEMOTRON_3_5_ASR_ARTIFACT, NEMOTRON_3_5_LANGUAGES,
-    NEMOTRON_3_5_LOCALES, ORUKEET_ARTIFACT, PARAKEET_ULTRA_ARTIFACT,
-    PARAKEET_UNIFIED_ENGLISH_ARTIFACT, PARAKEET_V2_ARTIFACT, PARAKEET_V3_ARTIFACT,
-    PARAKEET_V3_LANGUAGES, QWEN_1_7B_ARTIFACT, QWEN_ARTIFACT, QWEN_LANGUAGES, QWENCLEO_ARTIFACT,
-    UNDERDOG_BARK_3_CLEAN_ARTIFACT, UNDERDOG_BARK_3_PRO_ARTIFACT, WHISPER_ARTIFACT,
+    NEMOTRON_3_5_LOCALES, ORUKEET_ARTIFACT, PARAKEET_ULTRA_ARTIFACT, PARAKEET_V2_ARTIFACT,
+    PARAKEET_V3_ARTIFACT, PARAKEET_V3_LANGUAGES, QWEN_1_7B_ARTIFACT, QWEN_ARTIFACT, QWEN_LANGUAGES,
+    QWENCLEO_ARTIFACT, UNDERDOG_BARK_3_CLEAN_ARTIFACT, UNDERDOG_BARK_3_PRO_ARTIFACT,
+    WHISPER_ARTIFACT,
 };
 use super::languages::LANGUAGES;
 use super::models::TranscriptionModelId;
@@ -99,7 +99,6 @@ pub enum VocabularyUse {
 pub enum ModelRuntime {
     /// A GGUF file: the catalog's pinned artifact, or an import's own.
     Gguf(Cow<'static, GgufArtifact>),
-    AppleSpeech,
 }
 
 impl From<transcribe_cpp::AllowedLanguages> for AutoLanguages {
@@ -112,17 +111,13 @@ impl From<transcribe_cpp::AllowedLanguages> for AutoLanguages {
     }
 }
 
-impl ModelRuntime {
-    pub fn is_gguf(&self) -> bool {
-        matches!(self, Self::Gguf(_))
-    }
-}
+impl ModelRuntime {}
 
 #[derive(Clone)]
 pub struct GgufArtifact {
     /// The file name in its repository, which every download URL uses.
     pub filename: Cow<'static, str>,
-    /// The name Hex stores it under in its one flat models folder, when that
+    /// The name Appa stores it under in its one flat models folder, when that
     /// must differ from `filename`. `None` keeps `filename`. Only a collision
     /// needs one: KBLab's and NbAiLab's Whisper medium files are both called
     /// `ggml-model-q5_0.bin` and are both 539,212,484 bytes, and the folder's
@@ -152,7 +147,7 @@ impl GgufArtifact {
         )
     }
 
-    /// The name Hex's models folder holds this artifact under.
+    /// The name Appa's models folder holds this artifact under.
     pub fn local_name(&self) -> &str {
         self.stored_as.unwrap_or(&self.filename)
     }
@@ -166,10 +161,9 @@ impl ModelDefinition {
 
     /// [`available`] against `k_quants` and `parakeet_ultra` rather than this
     /// process's Labs switches (Smaller model files, Parakeet Ultra), so a
-    /// test or `hex settings apply` can decide them from settings.
+    /// test or `appa settings apply` can decide them from settings.
     pub(crate) fn available_where(&self, k_quants: bool, parakeet_ultra: bool) -> bool {
         match (&self.runtime, self.id) {
-            (ModelRuntime::AppleSpeech, _) => false,
             (ModelRuntime::Gguf(_), TranscriptionModelId::Custom(id)) => {
                 super::custom_models::usable(id)
                     && (!super::custom_models::uses_k_quants(id) || k_quants)
@@ -297,7 +291,6 @@ impl ModelDefinition {
 
     pub fn size_label(&self) -> String {
         match &self.runtime {
-            ModelRuntime::AppleSpeech => "Managed".into(),
             ModelRuntime::Gguf(artifact) if artifact.bytes >= 1_000_000_000 => {
                 format!("{:.1} GB", artifact.bytes as f64 / 1_000_000_000.0)
             }
@@ -313,7 +306,6 @@ impl ModelDefinition {
             ModelRuntime::Gguf(artifact) => {
                 super::readiness::vocabulary_use_for_architecture(artifact.architecture)
             }
-            ModelRuntime::AppleSpeech => VocabularyUse::None,
         }
     }
 
@@ -327,7 +319,6 @@ impl ModelDefinition {
             ModelRuntime::Gguf(artifact) => {
                 crate::dictation::vocabulary::terms_read(entries, artifact.architecture)
             }
-            _ => 0,
         }
     }
 
@@ -336,7 +327,7 @@ impl ModelDefinition {
     }
 
     /// The `realtime` figure as a factor (`~33x` → 33): how many seconds of
-    /// speech one second of transcription covers. `None` where Hex has no
+    /// speech one second of transcription covers. `None` where Appa has no
     /// figure (an import, or a model the system manages).
     pub fn realtime_factor(&self) -> Option<f32> {
         let factor: f32 = self
@@ -350,7 +341,7 @@ impl ModelDefinition {
 
     /// The GGUF file's architecture (`parakeet`, `whisper`, `qwen3_asr`, …);
     /// `None` for a model the system manages, or an import whose manifest
-    /// names no architecture Hex knows.
+    /// names no architecture Appa knows.
     pub fn architecture(&self) -> Option<&'static str> {
         match &self.runtime {
             ModelRuntime::Gguf(artifact) if artifact.architecture != "unknown" => {
@@ -364,7 +355,7 @@ impl ModelDefinition {
     /// model heard, so Clean up what I say can run on its Auto dictations
     /// heard as English. Whisper, Qwen3-ASR, Cohere Transcribe 2, and
     /// SenseVoice do; Parakeet (with the models built on it), Cohere
-    /// Transcribe 1, GigaAM, Granite, and Apple Speech detect the language
+    /// Transcribe 1, GigaAM, and Granite detect the language
     /// without saying which.
     pub fn reports_language(&self) -> bool {
         self.architecture()
@@ -374,7 +365,6 @@ impl ModelDefinition {
     pub fn download_bytes(&self) -> Option<u64> {
         match &self.runtime {
             ModelRuntime::Gguf(artifact) => Some(artifact.bytes),
-            ModelRuntime::AppleSpeech => None,
         }
     }
 }
@@ -396,17 +386,6 @@ const fn gguf(artifact: &'static GgufArtifact) -> ModelRuntime {
 }
 
 pub const MODELS: &[ModelDefinition] = &[
-    ModelDefinition {
-        id: TranscriptionModelId::ParakeetUnifiedEnglish,
-        name: text("Parakeet Unified English"),
-        realtime: "~163x",
-        word_error_rate: Some(1.60),
-        streams: true,
-        runtime: gguf(&PARAKEET_UNIFIED_ENGLISH_ARTIFACT),
-        languages: languages(&["en"]),
-        accepts_language_hint: true,
-        supports_language_detection: false,
-    },
     ModelDefinition {
         id: TranscriptionModelId::ParakeetV2,
         name: text("Parakeet v2"),
@@ -439,7 +418,7 @@ pub const MODELS: &[ModelDefinition] = &[
         // keeps v3's figure.
         realtime: "~33x",
         // LibriSpeech test-clean, transcribe.cpp's published conversion
-        // benchmark (`catalog/orukeet.json`); not measured in Hex.
+        // benchmark (`catalog/orukeet.json`); not measured in Appa.
         word_error_rate: Some(1.86),
         streams: false,
         runtime: gguf(&ORUKEET_ARTIFACT),
@@ -602,7 +581,7 @@ pub const MODELS: &[ModelDefinition] = &[
         // on a FLEURS English clip), so it keeps v3's figure.
         realtime: "~33x",
         // LibriSpeech test-clean, transcribe.cpp's published conversion
-        // benchmark (`model_benchmarks`); not measured in Hex.
+        // benchmark (`model_benchmarks`); not measured in Appa.
         word_error_rate: Some(1.80),
         streams: false,
         runtime: gguf(&PARAKEET_ULTRA_ARTIFACT),
@@ -618,7 +597,7 @@ pub const MODELS: &[ModelDefinition] = &[
         // On apollo's Vulkan GPU it ran 0.55 to 0.97 times as fast as
         // Parakeet v3 (17.9 s and 54.6 s German clips), against v3's ~33x.
         realtime: "~25x",
-        // LibriSpeech test-clean, Hex's run (`model_benchmarks`). On the same
+        // LibriSpeech test-clean, Appa's run (`model_benchmarks`). On the same
         // runs Parakeet v3 made fewer errors: 1.95% here, and on FLEURS 4.88%
         // English and 5.17% German against 7.91% and 10.39% (8.77% and
         // 10.46% with Auto). It is here to stream with the language set.
@@ -637,7 +616,7 @@ pub const MODELS: &[ModelDefinition] = &[
         // On apollo's Vulkan GPU it ran 1.2 to 1.4 times as fast as Parakeet
         // v3 (the FLEURS Russian test split, and a 10 s clip of it).
         realtime: "~40x",
-        // FLEURS Russian test, Hex's run (`model_benchmarks`): Parakeet v3
+        // FLEURS Russian test, Appa's run (`model_benchmarks`): Parakeet v3
         // scored 6.52% on the same run and Whisper large-v3-turbo 5.36%.
         word_error_rate: Some(5.37),
         streams: false,
@@ -653,7 +632,7 @@ pub const MODELS: &[ModelDefinition] = &[
         // On apollo's Vulkan GPU it ran FLEURS Norwegian at 0.89 times
         // Whisper large-v3-turbo's speed (37x and 41x real time).
         realtime: "~17x",
-        // FLEURS Norwegian test, Hex's run (`model_benchmarks`): Whisper
+        // FLEURS Norwegian test, Appa's run (`model_benchmarks`): Whisper
         // large-v3-turbo scored 8.94% on the same run.
         word_error_rate: Some(6.68),
         streams: false,
@@ -666,12 +645,12 @@ pub const MODELS: &[ModelDefinition] = &[
     ModelDefinition {
         id: TranscriptionModelId::KbWhisperMedium,
         name: text("KB-Whisper Medium"),
-        // Not timed in Hex. It is the same whisper-medium graph at the same
+        // Not timed in Appa. It is the same whisper-medium graph at the same
         // Q5_0 quantization as NB-Whisper Medium, which ran FLEURS Norwegian
         // at ~17x on apollo's Vulkan GPU.
         realtime: "~17x",
         // KBLab's model card for its default (standard) checkpoint on the
-        // FLEURS Swedish test (`model_benchmarks`); Hex has not measured it.
+        // FLEURS Swedish test (`model_benchmarks`); Appa has not measured it.
         word_error_rate: Some(6.6),
         streams: false,
         runtime: gguf(&KB_WHISPER_MEDIUM_ARTIFACT),
@@ -687,7 +666,7 @@ pub const MODELS: &[ModelDefinition] = &[
         // large-v3-turbo and 0.4 to 0.64 times Parakeet v3's speed (an 11 s
         // clip, and the FLEURS English and Japanese test splits).
         realtime: "~25x",
-        // FLEURS English test, Hex's run (`model_benchmarks`).
+        // FLEURS English test, Appa's run (`model_benchmarks`).
         word_error_rate: Some(4.77),
         streams: false,
         runtime: gguf(&GRANITE_SPEECH_5_ARTIFACT),
@@ -697,16 +676,5 @@ pub const MODELS: &[ModelDefinition] = &[
         // though its pinned file leaves stt.capability.lang_detect off.
         accepts_language_hint: false,
         supports_language_detection: true,
-    },
-    ModelDefinition {
-        id: TranscriptionModelId::AppleSpeech,
-        name: text("Apple Speech"),
-        realtime: "On device",
-        word_error_rate: None,
-        streams: false,
-        runtime: ModelRuntime::AppleSpeech,
-        languages: languages(&["*"]),
-        accepts_language_hint: true,
-        supports_language_detection: false,
     },
 ];

@@ -1,6 +1,5 @@
 //! The Modes pane: the Global mode and custom modes chosen by the frontmost
-//! application, each with corrections, optional OpenCode rewriting, and
-//! transformations, built in or from the user's config. Text fields are drafts saved when
+//! application, each with corrections and transformations, built in or from the user's config. Text fields are drafts saved when
 //! typing pauses; every other edit saves at once and asks the service to
 //! reload.
 
@@ -14,27 +13,22 @@ use std::time::{Duration, Instant};
 use rune::{
     Align, Drag, El, Phase, ScrollSpec, Side, TextEdit, Tx, Waker, col, edit_access, el, row, text,
 };
-use rune_kit::{ControlSize, IconButton, IconButtonVariant, Switch, TextArea, TextInput};
+use rune_kit::{ControlSize, IconButton, IconButtonVariant, TextInput};
 
 use super::controls::{
     ButtonKind, DESCRIPTION, Highlight, METRICS, Paint, button, card, note, page, section,
     section_with, setting_row,
 };
 use super::lists::{list_row, remove_button, source_list};
-use super::models::{self, Target};
 use super::{Menu, Ui};
 use crate::app_settings::{AppSettings, DictationMode};
 use crate::application_catalog::InstalledApplication;
 use crate::desktop::file_dialog::{Choice, Dialog, Filter, Pending, Target as DialogTarget};
 use crate::desktop::i18n::{tr, tr_fill, tr_named};
-use crate::desktop::opencode_catalog::OpenCodeFeature;
 use crate::dictation::text_replacements::TextReplacement;
 use crate::personal_commands::{HostState, StatusSnapshot, StatusTransformation};
 use transformations::transformations;
 
-mod neutral_voice;
-mod prompt_rewrite;
-mod short_rewrite;
 mod transformations;
 
 const LIST_WIDTH: f32 = 240.0;
@@ -44,7 +38,7 @@ const STATUS_INTERVAL: Duration = Duration::from_secs(1);
 
 static PLUS: &rune::Icon = &rune_theme_opencode::icons::PLUS;
 static GRIP: rune::Icon = rune::Icon {
-    name: "hex-grip",
+    name: "appa-grip",
     view: 16.0,
     body: r#"<path d="M4 5.5H12M4 8H12M4 10.5H12" stroke="currentColor"/>"#,
 };
@@ -85,8 +79,6 @@ pub(super) fn mode_mut(
 struct Editor {
     base: DictationMode,
     name: TextEdit,
-    prompt: TextEdit,
-    deadline: TextEdit,
     replacements: Vec<(TextEdit, TextEdit)>,
 }
 
@@ -94,16 +86,12 @@ impl Editor {
     fn rebase(&mut self, current: &DictationMode, keep_drafts: bool) {
         let old = Self::of(&self.base);
         let next = Self::of(current);
-        for (field, before, after) in [
-            (&mut self.name, old.name, next.name),
-            (&mut self.prompt, old.prompt, next.prompt),
-            (&mut self.deadline, old.deadline, next.deadline),
-        ] {
-            // Saves trim, so a trailing space just typed isn't a change; a
-            // real one keeps the field's focus.
-            if (!keep_drafts || field.text == before.text) && field.text.trim() != after.text {
-                field.replace_text(after.text.clone());
-            }
+        // Saves trim, so a trailing space just typed isn't a change; a real
+        // one keeps the field's focus.
+        if (!keep_drafts || self.name.text == old.name.text)
+            && self.name.text.trim() != next.name.text
+        {
+            self.name.replace_text(next.name.text.clone());
         }
         let values = |rows: &[(TextEdit, TextEdit)]| {
             rows.iter()
@@ -122,8 +110,6 @@ impl Editor {
         Self {
             base: mode.clone(),
             name: TextEdit::new(mode.name.clone()),
-            prompt: TextEdit::new(mode.post_processing.prompt.clone()),
-            deadline: TextEdit::new(mode.post_processing.deadline_seconds.to_string()),
             replacements: mode
                 .replacements
                 .iter()
@@ -230,7 +216,7 @@ impl ModesPane {
     pub(super) fn load_personal_commands(&mut self) {
         self.focused_app_known = super::host::focused_application_known();
         self.workspace = crate::app_paths::personal_commands_workspace()
-            .unwrap_or_else(|_| PathBuf::from("~/.config/hex"));
+            .unwrap_or_else(|_| PathBuf::from("~/.config/appa"));
         self.read_status();
     }
 
@@ -276,14 +262,6 @@ impl ModesPane {
                 output: output.text.clone(),
             })
             .collect();
-        mode.post_processing.prompt = editor.prompt.text.trim().to_string();
-        mode.post_processing.deadline_seconds = editor
-            .deadline
-            .text
-            .trim()
-            .parse::<u64>()
-            .unwrap_or(mode.post_processing.deadline_seconds)
-            .max(1);
     }
 
     /// Saved names identify modes across external reordering. A removed,
@@ -410,28 +388,6 @@ impl ModesPane {
             return None;
         };
         self.icon(&crate::application_catalog::find(applications, id)?.path)
-    }
-
-    /// The display name for an application by its bundle ID or executable.
-    #[cfg(hex_capture)]
-    pub(super) fn app_name(&self, id: &str) -> Option<&str> {
-        let Applications::Loaded(applications) = &self.applications else {
-            return None;
-        };
-        Some(
-            crate::application_catalog::find(applications, id)?
-                .name
-                .as_str(),
-        )
-    }
-
-    /// Installed applications once loaded, or empty while loading.
-    #[cfg(hex_capture)]
-    pub(super) fn loaded_applications(&self) -> &[InstalledApplication] {
-        match &self.applications {
-            Applications::Loaded(applications) => applications,
-            _ => &[],
-        }
     }
 
     pub(super) fn ensure_applications(&mut self) {
@@ -849,7 +805,6 @@ fn detail(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> El {
     let mut content = page("mode-detail-content");
     content = content.child(basics(ui, p, selection, current, layer));
     content = content.child(corrections(ui, p));
-    content = content.child(processing(ui, p, selection, current, layer));
     content = content.child(transformations(ui, p, current, layer));
     if selection != Selection::Default {
         let action = if ui.modes.delete_armed.as_deref() == Some(&current.name) {
@@ -1262,101 +1217,6 @@ fn corrections(ui: &Ui, p: Paint) -> El {
     section_with(p, "corrections", tr("Corrections"), add.mr(-4.0), rows)
 }
 
-fn processing(
-    ui: &Ui,
-    p: Paint,
-    selection: Selection,
-    current: &DictationMode,
-    layer: &mut Vec<El>,
-) -> El {
-    if super::platform_settings::opencode_managed() {
-        let row = super::controls::managed_row(
-            p,
-            "processing-enabled",
-            None,
-            tr("Rewrite with OpenCode"),
-        );
-        let mut rows = vec![row];
-        rows.extend(neutral_voice::row(ui, p));
-        rows.extend(prompt_rewrite::row(ui, p));
-        return section(p, "processing", tr("Processing"), rows);
-    }
-    let enabled = current.post_processing.enabled;
-    let can_toggle = enabled || ui.models.available();
-    let toggle = Switch::new(enabled)
-        .disabled(!can_toggle)
-        .on_toggle(|ui: &mut Ui| {
-            let Some(current) = mode(&ui.settings, ui.modes.selected) else {
-                return;
-            };
-            let enabled = !current.post_processing.enabled;
-            update_mode(ui, |mode| mode.post_processing.enabled = enabled);
-        })
-        .build(p.k)
-        .key("processing-toggle")
-        .label(tr("Rewrite with OpenCode"));
-    let reason = if can_toggle {
-        Some(tr("Sends the transcript to your OpenCode model"))
-    } else {
-        models::unavailable_reason(ui, OpenCodeFeature::Transformation)
-    };
-    let mut rows = vec![setting_row(
-        p,
-        "processing-enabled",
-        tr("Rewrite with OpenCode"),
-        reason,
-        toggle,
-    )];
-    // Labs › Neutral voice and Rewrite as a prompt replace the rewrite for
-    // this mode, so their rows sit beside the rewrite toggle, not inside it.
-    rows.extend(neutral_voice::row(ui, p));
-    rows.extend(prompt_rewrite::row(ui, p));
-    if enabled {
-        rows.extend(models::rows(ui, p, Target::Mode(selection), layer));
-        rows.extend(short_rewrite::row(ui, p));
-        rows.push(setting_row(
-            p,
-            "deadline",
-            tr("Deadline"),
-            Some(tr("Seconds")),
-            TextInput::new(&ui.modes.editor.deadline)
-                .label(tr("Deadline"))
-                .placeholder("30")
-                .width(Some(96.0))
-                .on_edit(|ui: &mut Ui| &mut ui.modes.editor.deadline)
-                .build(p.k)
-                .key("deadline-field"),
-        ));
-        rows.push(
-            col()
-                .key("instructions")
-                .px(METRICS.row_px)
-                .py(8.0)
-                .gap(METRICS.label_gap)
-                .child(
-                    text(tr("Instructions"))
-                        .key("title")
-                        .font(p.k.ty.ui)
-                        .color(p.text()),
-                )
-                .child(
-                    TextArea::new(&ui.modes.editor.prompt)
-                        .placeholder(tr("Describe how OpenCode should rewrite your dictation…"))
-                        .rows(4)
-                        .width(None)
-                        .return_inserts_newline(true)
-                        .on_edit(|ui: &mut Ui| &mut ui.modes.editor.prompt)
-                        .build(p.k)
-                        .key("prompt"),
-                ),
-        );
-    }
-    if let Some(notice) = models::unavailable(ui, p, OpenCodeFeature::Transformation) {
-        rows.push(notice);
-    }
-    section(p, "processing", tr("Processing"), rows)
-}
-
 // ---------------------------------------------------------------------------
 // Fixture
 
@@ -1371,14 +1231,11 @@ pub(super) fn fixture(ui: &mut Ui) {
             output: "OpenCode".into(),
         },
         TextReplacement {
-            matched_phrase: "hex app".into(),
-            output: "Hex".into(),
+            matched_phrase: "appa app".into(),
+            output: "Appa".into(),
         },
     ];
     chat.transformations = vec!["smart-punctuation".into()];
-    chat.post_processing.enabled = true;
-    chat.post_processing.model = Some("anthropic/claude-sonnet-4-5".into());
-    chat.post_processing.variant = Some("high".into());
     let mut code = ui.settings.dictation_processing.default_mode.clone();
     code.name = "Terminal".into();
     code.applications = vec!["WezTerm".into()];
@@ -1508,18 +1365,12 @@ mod tests {
         let mut pane = ModesPane::new(&settings);
         pane.select_in(&settings, Selection::Custom(1));
         pane.editor.name.text = "Draft".into();
-        settings.dictation_processing.modes[1]
-            .post_processing
-            .prompt = "From CLI".into();
-        settings.dictation_processing.modes[1]
-            .post_processing
-            .deadline_seconds = 17;
+        settings.dictation_processing.modes[1].applications = vec!["Zed".into()];
         pane.adopt(&settings, true);
         pane.project(&mut settings);
         let saved = &settings.dictation_processing.modes[1];
         assert_eq!(saved.name, "Draft");
-        assert_eq!(saved.post_processing.prompt, "From CLI");
-        assert_eq!(saved.post_processing.deadline_seconds, 17);
+        assert_eq!(saved.applications, ["Zed"]);
     }
 
     /// A draft's save trims what it saves; the field keeps its focus and the
@@ -1528,15 +1379,13 @@ mod tests {
     fn a_draft_save_keeps_the_typing_in_its_field() {
         let mut ui = Ui::with(settings(), super::super::Service::Fixture(Vec::new()));
         ui.modes.select_in(&ui.settings, Selection::Custom(1));
-        ui.modes.editor.name.text = "Second ".into();
-        ui.modes.editor.prompt.text = "Keep it ".into();
-        ui.modes.editor.prompt.focused = true;
+        ui.modes.editor.name.text = "Renamed ".into();
+        ui.modes.editor.name.focused = true;
         assert!(ui.flush_drafts());
         let saved = &ui.settings.dictation_processing.modes[1];
-        assert_eq!(saved.post_processing.prompt, "Keep it");
-        assert_eq!(ui.modes.editor.name.text, "Second ");
-        assert_eq!(ui.modes.editor.prompt.text, "Keep it ");
-        assert!(ui.modes.editor.prompt.focused);
+        assert_eq!(saved.name, "Renamed");
+        assert_eq!(ui.modes.editor.name.text, "Renamed ");
+        assert!(ui.modes.editor.name.focused);
     }
 
     #[test]
@@ -1636,23 +1485,5 @@ mod tests {
         assert!(!reorder_transformation(&mut transformations, "one", 0));
         assert!(!reorder_transformation(&mut transformations, "missing", 1));
         assert_eq!(transformations, ["one", "two"]);
-    }
-
-    #[test]
-    fn return_inserts_newline_in_mode_instructions() {
-        let mut rt = super::super::accessibility_tests::runtime("modes");
-        rt.update(|ui, _| {
-            ui.modes.editor.prompt = TextEdit::new("First paragraph");
-            ui.modes.editor.prompt.focused = true;
-        });
-        rt.settle_all();
-        rt.frame(0.0);
-        rt.key(rune::KeyEvent {
-            key: rune::Key::Enter,
-            mods: rune::Mods::default(),
-        });
-        rt.settle_all();
-        rt.frame(0.0);
-        assert_eq!(rt.state.modes.editor.prompt.text, "First paragraph\n");
     }
 }

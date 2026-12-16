@@ -1,9 +1,7 @@
 name: Check Linux
 
 # The full Linux suite (tests, goldens, integration exercises, clippy, Nix).
-# It runs where it matters: Release's check and stable channels call it on the
-# candidate commit and publish nothing until it passes, and anyone can run it
-# by hand. Pull requests only compile (compile.yml).
+# Run it by hand. Pull requests only compile (compile.yml).
 on:
   workflow_call:
     inputs:
@@ -54,7 +52,7 @@ jobs:
             sway wl-clipboard wtype dbus-x11 jq mesa-vulkan-drivers \
             pulseaudio pulseaudio-utils libasound2-plugins xdotool
       - run: cargo fmt --all --check
-      - run: cargo nextest run --locked --profile ci --bin hex
+      - run: cargo nextest run --locked --profile ci --bin appa
       - run: cargo nextest run --locked --profile ci -p scrawl-router
       - name: Upload renders that missed their goldens
         if: failure()
@@ -67,38 +65,36 @@ jobs:
         run: |
           xvfb-run -a --server-args="-screen 0 1280x900x24 -noreset" sh -c '
             xmodmap -e "keycode 191 = F24"
-            cargo nextest run --locked --profile ci --bin hex --run-ignored only --test-threads 1 linux_input::tests
+            cargo nextest run --locked --profile ci --bin appa --run-ignored only --test-threads 1 linux_input::tests
           '
       - name: Exercise native Wayland paste into GTK
         run: |
-          binary=$(cargo test --locked --bin hex --no-run --message-format=json |
-            jq -r 'select(.reason == "compiler-artifact" and .profile.test == true and .target.name == "hex") | .executable // empty')
-          app=$(cargo build --locked --bin hex --message-format=json |
-            jq -r 'select(.reason == "compiler-artifact" and .target.name == "hex") | .executable // empty')
+          binary=$(cargo test --locked --bin appa --no-run --message-format=json |
+            jq -r 'select(.reason == "compiler-artifact" and .profile.test == true and .target.name == "appa") | .executable // empty')
+          app=$(cargo build --locked --bin appa --message-format=json |
+            jq -r 'select(.reason == "compiler-artifact" and .target.name == "appa") | .executable // empty')
           scripts/test-wayland-paste.sh "$binary" "$app"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ${{ runner.temp }}/hex-model-test/models
+          path: ${{ runner.temp }}/appa-model-test/models
           key: linux-dictation-model-${{ hashFiles('src/transcription_models.rs') }}
       - name: Exercise capture, inference, and paste through a virtual microphone
         env:
-          HEX_APPLICATION_SUPPORT_DIR: ${{ runner.temp }}/hex-model-test
+          APPA_APPLICATION_SUPPORT_DIR: ${{ runner.temp }}/appa-model-test
         run: |
-          target/debug/hex model install
+          target/debug/appa model install nemotron_3_5_asr --language en
           curl --fail --location --silent --show-error --max-time 60 \
             https://raw.githubusercontent.com/ggml-org/whisper.cpp/b0a11594aec50892a02cd8d129eee2dfe93a8bb8/samples/jfk.wav \
             --output "$RUNNER_TEMP/jfk.wav"
           printf '%s  %s\n' \
             59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e \
             "$RUNNER_TEMP/jfk.wav" | sha256sum --check
-          scripts/test-linux-dictation.sh target/debug/hex \
-            "$HEX_APPLICATION_SUPPORT_DIR/models/parakeet-unified-en-0.6b-Q8_0.gguf" \
+          scripts/test-linux-dictation.sh target/debug/appa \
+            "$APPA_APPLICATION_SUPPORT_DIR/models/nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf" \
             "$RUNNER_TEMP/jfk.wav"
-      - name: Exercise signed installer and tamper rejection
-        run: scripts/test-install-linux-release.sh
       - name: Exercise service IPC and client-independent lifecycle
-        run: python3 scripts/test-linux-service.py target/debug/hex
-      - run: cargo clippy --locked --bin hex --tests -- -D warnings
+        run: python3 scripts/test-linux-service.py target/debug/appa
+      - run: cargo clippy --locked --bin appa --tests -- -D warnings
       - run: cargo clippy --locked -p scrawl-router --all-targets -- -D warnings
 
   nix:

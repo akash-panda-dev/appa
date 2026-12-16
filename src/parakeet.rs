@@ -102,9 +102,6 @@ struct InferenceJob {
     language: String,
     /// The clip, kept for History while Labs › Keep recordings is on.
     recording: Option<crate::history::Recording>,
-    /// The clip's 16 kHz mono samples, kept in memory for clipboard paste into
-    /// OpenCode Desktop while Labs › Paste dictation audio is on.
-    paste_audio: Option<Vec<f32>>,
     /// See [`JobTimings::send_gate`].
     send_gate: Option<crate::dictation::yolo_mode::SendGate>,
     /// Labs › Stop phrase: the words its capture ended with, read when the
@@ -123,7 +120,6 @@ struct ProcessorJob {
     language: String,
     timings: JobTimings,
     recording: Option<crate::history::Recording>,
-    paste_audio: Option<Vec<f32>>,
 }
 
 /// Pipeline timings carried from inference through output for the final log.
@@ -141,9 +137,6 @@ struct JobTimings {
 
 struct CompletedTranscript {
     text: String,
-    /// Labs › Rewrite by voice asked for nothing: finish without output even if
-    /// some later stage left text behind.
-    nothing: bool,
     /// Corrected local transcript before mode processing.
     raw: String,
     application: Option<String>,
@@ -155,7 +148,6 @@ struct CompletedTranscript {
     timings: JobTimings,
     processing: Option<ProcessingObservation>,
     recording: Option<crate::history::Recording>,
-    paste_audio: Option<Vec<f32>>,
 }
 
 enum OutputJob {
@@ -163,7 +155,7 @@ enum OutputJob {
     Skipped {
         sequence: u64,
     },
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     Recent {
         ticket: OutputTicket,
         request: crate::paste::recent::Request,
@@ -176,9 +168,9 @@ enum OutputJob {
         result: Box<Result<CompletedTranscript, String>>,
     },
     /// Paste Last's text alone. Every macOS build pastes the newest item
-    /// through [`Self::Recent`] now, so only a build without `hex_capture`
+    /// through [`Self::Recent`] now, so only a build without `appa_capture`
     /// and the output-order tests still make one.
-    #[cfg_attr(all(hex_capture, not(test)), allow(dead_code))]
+    #[cfg_attr(all(appa_capture, not(test)), allow(dead_code))]
     Paste {
         ticket: OutputTicket,
         kind: PasteKind,
@@ -190,7 +182,7 @@ impl OutputJob {
         match self {
             Self::PreparePaste => u64::MAX,
             Self::Skipped { sequence } => *sequence,
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Self::Recent { ticket, .. } => ticket.sequence(),
             Self::Completed { ticket, .. } => ticket.sequence(),
             Self::Paste { ticket, .. } => ticket.sequence(),
@@ -200,7 +192,7 @@ impl OutputJob {
     fn disarm_ticket(self) {
         match self {
             Self::PreparePaste | Self::Skipped { .. } => {}
-            #[cfg(hex_capture)]
+            #[cfg(appa_capture)]
             Self::Recent { ticket, .. } => ticket.disarm(),
             Self::Completed { ticket, .. } => ticket.disarm(),
             Self::Paste { ticket, .. } => ticket.disarm(),
@@ -255,7 +247,7 @@ struct WorkerState {
     /// Labs › Return to app: the app in front when the capture started,
     /// which its output returns to (macOS).
     return_to: Option<i32>,
-    /// Whether the dictation shortcut, rather than `hex dictation`, started
+    /// Whether the dictation shortcut, rather than `appa dictation`, started
     /// the capture now recording (Labs › YOLO mode).
     started_by_shortcut: bool,
 }
@@ -288,9 +280,7 @@ impl DictationWorker {
         let (_, selection) = crate::app_settings::transcription_selection();
         // Labs › Free memory when idle parks a GGUF model at launch too:
         // the first dictation reloads it, so memory stays free until then.
-        // Apple Speech holds no model of Hex's and stays loaded.
-        let parked = crate::labs::unload_idle().is_some()
-            && validate(&selection).is_ok_and(|definition| definition.runtime.is_gguf());
+        let parked = crate::labs::unload_idle().is_some() && validate(&selection).is_ok();
         let engine = if parked {
             TranscriptionEngine::start_parked(selection)
         } else {
@@ -363,7 +353,7 @@ impl DictationWorker {
 
     /// Labs › Return to app (macOS): remembers the app in front as this
     /// capture starts, so its paste can bring it back. Read only while the
-    /// lab is on, and never Hex itself.
+    /// lab is on, and never Appa itself.
     pub fn remember_return_to_app(&self) {
         let return_to = crate::paste::return_to_app::capture_start();
         let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
@@ -371,14 +361,14 @@ impl DictationWorker {
     }
 
     /// Records who started the capture now recording: a dictation shortcut,
-    /// or a `hex dictation` command. Only a shortcut's paste may send
+    /// or a `appa dictation` command. Only a shortcut's paste may send
     /// (Labs › YOLO mode).
     pub fn set_started_by_shortcut(&self, by_shortcut: bool) {
         let mut state = self.state.lock().unwrap_or_else(|error| error.into_inner());
         state.started_by_shortcut = by_shortcut;
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     pub(crate) fn started_by_shortcut(&self) -> bool {
         self.state
             .lock()
@@ -472,15 +462,9 @@ impl DictationWorker {
         let screen_terms = context.screen_terms.clone();
         let uses_terms = crate::dictation::vocabulary::uses_terms_for(selection.model);
         let streams_terms = crate::dictation::vocabulary::streams_terms_for(selection.model);
-        let mut stream = clip
+        let stream = clip
             .take_stream()
             .filter(|stream| stream.reusable_for(&screen_terms, uses_terms, streams_terms));
-        if let Some(stream) = &mut stream {
-            stream.set_punctuates_downstream(crate::dictation::cleanup::will_punctuate(
-                target.processes(),
-                &language,
-            ));
-        }
         // Pause chunks decoded during the hold heard the terms the window
         // read had found by then: they stand in for the clip's start when
         // those are this capture's terms.
@@ -489,20 +473,15 @@ impl DictationWorker {
             .filter(|chunks| chunks.reusable_for(&selection, &screen_terms, uses_terms));
         let _capture = clip.take_capture_marker();
         let samples = clip.into_transcription_samples();
-        // Labs › Keep recordings, Labs › Paste dictation audio, and the
-        // retained diagnostic WAV all need this audio after the engine takes
-        // it, so its copy is made here, and only when one of them is on. Their
+        // Labs › Keep recordings and the retained diagnostic WAV both need
+        // this audio after the engine takes it, so its copy is made here, and
+        // only when one of them is on. Their
         // own work runs once inference is dispatched: nothing a person waits on
         // sits between the release and the model.
         let keep_recording =
             !matches!(target, TranscriptionTarget::Service) && crate::labs::keep_recordings();
-        let paste_audio = matches!(
-            target,
-            TranscriptionTarget::Paste | TranscriptionTarget::RawPaste
-        ) && crate::labs::paste_dictation_audio()
-            && crate::paste::audio_fits_wav_cap(samples.len());
         let retain_audio = crate::dictation::diagnostics::enabled();
-        let copied = (keep_recording || paste_audio || retain_audio).then(|| samples.clone());
+        let copied = (keep_recording || retain_audio).then(|| samples.clone());
         let prepare_ms = submitted_at.elapsed().as_millis();
         let offline = Box::new(move |model: &mut WarmTranscriber, samples: Vec<f32>| {
             let _busy = DictationInference::begin();
@@ -517,23 +496,14 @@ impl DictationWorker {
         let transcript = engine
             .finish_with_chunks(stream, pause_chunks, samples, offline)
             .map_err(|_| "dictation worker is unavailable")?;
-        let (recording, paste_audio) = match copied {
-            Some(audio) => {
-                if retain_audio {
-                    crate::dictation::diagnostics::persist_in_background(&audio);
-                }
-                match (keep_recording, paste_audio) {
-                    (true, true) => {
-                        let paste_samples = (!audio.is_empty()).then(|| audio.clone());
-                        (crate::history::Recording::keep_owned(audio), paste_samples)
-                    }
-                    (true, false) => (crate::history::Recording::keep_owned(audio), None),
-                    (false, true) => (None, (!audio.is_empty()).then_some(audio)),
-                    (false, false) => (None, None),
-                }
+        let recording = copied.and_then(|audio| {
+            if retain_audio {
+                crate::dictation::diagnostics::persist_in_background(&audio);
             }
-            None => (None, None),
-        };
+            keep_recording
+                .then(|| crate::history::Recording::keep_owned(audio))
+                .flatten()
+        });
         let ticket = OutputTicket::new(
             job_id.0,
             TicketKind::Dictation { job_id, target },
@@ -554,7 +524,6 @@ impl DictationWorker {
             return_to,
             language,
             recording,
-            paste_audio,
             send_gate,
             stop_phrase,
         }) {
@@ -614,23 +583,23 @@ impl DictationWorker {
     /// Pastes the newest dictation or Annotate capture, as a tap of Paste
     /// Last does.
     pub fn paste_last(&self) -> Result<(), &'static str> {
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         return self.paste_recent(crate::paste::recent::Request {
             id: None,
             version: Default::default(),
             target: crate::paste::recent::Target::capture()
                 .ok_or("could not confirm the paste target")?,
         });
-        #[cfg(not(hex_capture))]
+        #[cfg(not(appa_capture))]
         self.submit_paste(PasteKind::LastTranscript)
     }
 
-    #[cfg(not(hex_capture))]
+    #[cfg(not(appa_capture))]
     fn submit_paste(&self, kind: PasteKind) -> Result<(), &'static str> {
         self.enqueue_paste(kind, |ticket| OutputJob::Paste { ticket, kind })
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     pub(crate) fn paste_recent(
         &self,
         request: crate::paste::recent::Request,
@@ -767,7 +736,7 @@ fn run_output_worker(
         for job in ready {
             let event = match job {
                 OutputJob::PreparePaste | OutputJob::Skipped { .. } => continue,
-                #[cfg(hex_capture)]
+                #[cfg(appa_capture)]
                 OutputJob::Recent { ticket, request } => {
                     let result = request
                         .insert(&mut paster, history.as_ref())
@@ -780,7 +749,7 @@ fn run_output_worker(
                 }
                 job => finish_output(
                     job,
-                    &mut |text, mode, audio| paster.paste_with_audio(text, mode, audio),
+                    &mut |text, mode| paster.paste(text, mode),
                     &mut last_transcript,
                     history.as_ref(),
                     &mut pending,
@@ -855,7 +824,6 @@ fn run_processor_worker(
                 target: job.target,
                 result: Box::new(Ok(CompletedTranscript {
                     text: processed.text,
-                    nothing: processed.nothing,
                     raw: job.text,
                     application: job.context.application,
                     bundle_name: job.context.bundle_name,
@@ -863,7 +831,6 @@ fn run_processor_worker(
                     timings: job.timings,
                     processing: processed.observation,
                     recording: job.recording,
-                    paste_audio: job.paste_audio,
                 })),
             })
             .is_err()
@@ -880,16 +847,7 @@ fn process_job_text(
     processing: impl FnOnce(),
 ) -> crate::dictation::processor::Processed {
     let profiles = profiles();
-    // A voice prompt can run a request even when the mode's own rewrite and
-    // transformations are off, so the HUD shows its stage too.
-    if profiles.processes(&job.context)
-        || profiles.voice_prompts(
-            &job.text,
-            &job.language,
-            &job.context,
-            crate::dictation::processor::Source::Dictation,
-        )
-    {
+    if profiles.processes(&job.context) {
         processing();
     }
     profiles.process_cancellable(
@@ -901,11 +859,11 @@ fn process_job_text(
     )
 }
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 mod words;
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub use words::transcribe_with_words;
-#[cfg(all(test, hex_capture))]
+#[cfg(all(test, appa_capture))]
 use words::{WORD_CHUNK_SAMPLES, transcribe_in_chunks};
 
 /// Waits for each accepted job's transcript in submission order, then hands
@@ -978,7 +936,6 @@ fn run_inference_worker(
                         language: job.language,
                         timings,
                         recording: job.recording,
-                        paste_audio: job.paste_audio,
                     })
                     .is_err()
                 {
@@ -989,18 +946,15 @@ fn run_inference_worker(
                 let application = job.context.application;
                 let bundle_name = job.context.bundle_name;
                 let recording = job.recording;
-                let paste_audio = job.paste_audio;
                 let result = result.map(|text| CompletedTranscript {
                     raw: text.clone(),
                     text,
-                    nothing: false,
                     application,
                     bundle_name,
                     return_to: job.return_to,
                     timings,
                     processing: None,
                     recording,
-                    paste_audio,
                 });
                 if output
                     .send(OutputJob::Completed {
@@ -1107,7 +1061,7 @@ pub(crate) fn deprioritize_background_thread() {
 
 fn finish_output(
     job: OutputJob,
-    paste: &mut impl FnMut(&str, PasteMode, Option<&[f32]>) -> Result<String>,
+    paste: &mut impl FnMut(&str, PasteMode) -> Result<String>,
     last_transcript: &mut Option<LastDictation>,
     history: Option<&History>,
     pending: &mut PendingSend,
@@ -1115,7 +1069,7 @@ fn finish_output(
     match job {
         OutputJob::PreparePaste => unreachable!("paste preparation bypasses ordered output"),
         OutputJob::Skipped { .. } => unreachable!("skipped sequences never reach finish_output"),
-        #[cfg(hex_capture)]
+        #[cfg(appa_capture)]
         OutputJob::Recent { .. } => unreachable!("a recent paste uses its own insertion adapter"),
         OutputJob::Completed {
             ticket,
@@ -1161,7 +1115,7 @@ fn finish_output(
                 PasteKind::LastTranscript => output_history::paste_last(
                     last_transcript.as_ref(),
                     history.and_then(History::recovered_output),
-                    &mut |text, mode| paste(text, mode, None),
+                    &mut |text, mode| paste(text, mode),
                 ),
             };
             ticket.settle();
@@ -1191,7 +1145,7 @@ impl Parakeet {
 
     pub fn load_selection(selection: &TranscriptionSelection) -> Result<Self> {
         let definition = validate(selection)?;
-        if !crate::transcription::models::is_installed(&definition, &selection.language) {
+        if !crate::transcription::models::is_installed(&definition) {
             return Err(eyre!("{} is not installed", definition.name));
         }
         let path = model_path(&definition)?;
@@ -1485,7 +1439,6 @@ mod tests {
                 send_gate: None,
             },
             recording: None,
-            paste_audio: None,
         }
     }
 
@@ -1502,9 +1455,7 @@ mod tests {
                 || {
                     assert!(!stage_sent.get());
                     loaded.set(true);
-                    Profiles::new(
-                        Profile::new("Global", "").transformations(transformations.clone()),
-                    )
+                    Profiles::new(Profile::new("Global").transformations(transformations.clone()))
                 },
                 || {
                     assert!(loaded.get());
@@ -1519,11 +1470,11 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires HEX_COHERE_MODEL and HEX_COHERE_FIXTURES synthetic audio"]
+    #[ignore = "requires APPA_COHERE_MODEL and APPA_COHERE_FIXTURES synthetic audio"]
     fn cohere_long_form_keeps_all_sections_with_and_without_pauses() {
-        let model_path = PathBuf::from(std::env::var_os("HEX_COHERE_MODEL").expect("model path"));
+        let model_path = PathBuf::from(std::env::var_os("APPA_COHERE_MODEL").expect("model path"));
         let fixtures =
-            PathBuf::from(std::env::var_os("HEX_COHERE_FIXTURES").expect("fixture path"));
+            PathBuf::from(std::env::var_os("APPA_COHERE_FIXTURES").expect("fixture path"));
         let selection = TranscriptionSelection {
             model: TranscriptionModelId::CohereTranscribe,
             language: "en".into(),
@@ -1596,7 +1547,6 @@ mod tests {
                 .map(|text| CompletedTranscript {
                     raw: "yep".into(),
                     text: text.into(),
-                    nothing: false,
                     application: Some(app.into()),
                     bundle_name: None,
                     return_to: None,
@@ -1611,7 +1561,6 @@ mod tests {
                     },
                     processing: None,
                     recording: None,
-                    paste_audio: None,
                 })
                 .map_err(str::to_owned);
             finish_output(
@@ -1622,7 +1571,7 @@ mod tests {
                     target: TranscriptionTarget::Paste,
                     result: Box::new(result),
                 },
-                &mut |text, mode, _| paste(text, mode),
+                &mut |text, mode| paste(text, mode),
                 &mut Some(LastDictation::new("older dictation".to_owned(), false)),
                 None,
                 &mut pending,
@@ -1668,7 +1617,6 @@ mod tests {
                 target: TranscriptionTarget::Paste,
                 result: Box::new(Ok(CompletedTranscript {
                     text: text.into(),
-                    nothing: false,
                     raw: text.into(),
                     application: None,
                     bundle_name: None,
@@ -1683,10 +1631,9 @@ mod tests {
                     },
                     processing: None,
                     recording: None,
-                    paste_audio: None,
                 })),
             },
-            &mut |_, _, _| Err(eyre!("clipboard changed while Hex was preserving it")),
+            &mut |_, _| Err(eyre!("clipboard changed while Appa was preserving it")),
             &mut last_transcript,
             None,
             &mut PendingSend::default(),
@@ -1706,7 +1653,7 @@ mod tests {
     fn paste_last_reinserts_a_signed_dictation_standalone() {
         for (signed, expected) in [(true, "standalone"), (false, "continue")] {
             let mut last_transcript = Some(LastDictation::new(
-                "we ship friday\nSent from Hex".to_string(),
+                "we ship friday\nSent from Appa".to_string(),
                 signed,
             ));
             let mut mode = None;
@@ -1715,8 +1662,8 @@ mod tests {
                     ticket: OutputTicket::for_test(1),
                     kind: PasteKind::LastTranscript,
                 },
-                &mut |text, paste_mode, _| {
-                    assert_eq!(text, "we ship friday\nSent from Hex");
+                &mut |text, paste_mode| {
+                    assert_eq!(text, "we ship friday\nSent from Appa");
                     mode = Some(match paste_mode {
                         PasteMode::Standalone => "standalone",
                         PasteMode::Continue => "continue",
@@ -1743,7 +1690,7 @@ mod tests {
             (TranscriptionTarget::RawCopyOnlyPaste, HistoryKind::Raw),
         ] {
             let directory = std::env::temp_dir().join(format!(
-                "hex-parakeet-salvage-{}-{target:?}",
+                "appa-parakeet-salvage-{}-{target:?}",
                 std::process::id()
             ));
             let _ = std::fs::remove_dir_all(&directory);
@@ -1764,7 +1711,6 @@ mod tests {
                     target,
                     result: Box::new(Ok(CompletedTranscript {
                         text: text.into(),
-                        nothing: false,
                         raw: text.into(),
                         application: Some("Call".into()),
                         bundle_name: None,
@@ -1779,10 +1725,9 @@ mod tests {
                         },
                         processing: None,
                         recording: None,
-                        paste_audio: None,
                     })),
                 },
-                &mut |pasted_text, mode, _| {
+                &mut |pasted_text, mode| {
                     pasted = Some((pasted_text.to_string(), mode));
                     Ok(pasted_text.to_owned())
                 },
@@ -1825,7 +1770,7 @@ mod tests {
         // Escape, a moved app, and a cancel are `pending_return`'s tests;
         // here History tells a send from a dictation.
         let directory =
-            std::env::temp_dir().join(format!("hex-parakeet-yolo-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-parakeet-yolo-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let history = History::new(crate::history::HistoryStore::open(
@@ -1836,7 +1781,6 @@ mod tests {
         for sent in [false, true] {
             let mut completed = CompletedTranscript {
                 text: "a long message".into(),
-                nothing: false,
                 raw: "a long message".into(),
                 application: None,
                 bundle_name: None,
@@ -1851,7 +1795,6 @@ mod tests {
                 },
                 processing: None,
                 recording: None,
-                paste_audio: None,
             };
             record_history(&history, TranscriptionTarget::Paste, sent, &mut completed);
         }
@@ -1946,13 +1889,13 @@ mod tests {
     /// blocks, the last 200 ms held back as the release tail) and compares
     /// the stream's release latency and text with whole-clip transcription.
     #[test]
-    #[ignore = "requires HEX_STREAM_MODEL (Unified English GGUF) and HEX_STREAM_WAVS (comma-separated)"]
+    #[ignore = "requires APPA_STREAM_MODEL (a streaming GGUF such as Nemotron 3.5 ASR) and APPA_STREAM_WAVS (comma-separated)"]
     fn metal_stream_tracks_offline_transcription() {
         use crate::transcription::engine::{Offline, Source, TranscriptionEngine};
         use crate::transcription::{Transcriber, WarmTranscriber};
 
         let selection = TranscriptionSelection::default();
-        let path = PathBuf::from(std::env::var("HEX_STREAM_MODEL").unwrap());
+        let path = PathBuf::from(std::env::var("APPA_STREAM_MODEL").unwrap());
         let mut model = Parakeet::load_from(&path, false, Some(&selection)).unwrap();
         model
             .session
@@ -1962,14 +1905,8 @@ mod tests {
             Box::new(model),
         )))
         .unwrap();
-        // `HEX_STREAM_LIVE_TEXT=0` checks that a dictation without live text
-        // opens no Unified English stream and decodes the whole clip once.
-        if std::env::var("HEX_STREAM_LIVE_TEXT").is_ok_and(|value| value == "0") {
-            assert!(engine.begin().is_none(), "no stream without live text");
-            return;
-        }
         let engine = engine.with_live_text();
-        let speed = std::env::var("HEX_STREAM_SPEED")
+        let speed = std::env::var("APPA_STREAM_SPEED")
             .ok()
             .and_then(|speed| speed.parse::<f64>().ok())
             .unwrap_or(4.0);
@@ -1993,7 +1930,7 @@ mod tests {
                 .filter(|word| !word.is_empty())
                 .collect::<Vec<_>>()
         };
-        for path in std::env::var("HEX_STREAM_WAVS").unwrap().split(',') {
+        for path in std::env::var("APPA_STREAM_WAVS").unwrap().split(',') {
             let mut reader = WavReader::open(path).unwrap();
             let rate = reader.spec().sample_rate;
             let channels = usize::from(reader.spec().channels);
@@ -2127,14 +2064,14 @@ mod tests {
     /// post-release latency, verifies exact parity against synchronous pause-split
     /// offline decoding, and confirms short clips stay on the untouched offline path.
     #[test]
-    #[ignore = "requires HEX_STREAM_MODEL pointing to parakeet-unified-en-0.6b-Q8_0.gguf"]
+    #[ignore = "requires APPA_STREAM_MODEL pointing to cohere-transcribe-2.0-Q8_0.gguf"]
     fn pause_chunks_cut_long_dictation_release_latency() {
         use crate::transcription::engine::{Offline, Source, TranscriptionEngine};
         use crate::transcription::pause_segmenter::PauseSegmenter;
         use crate::transcription::{Transcriber, WarmTranscriber};
 
         let selection = TranscriptionSelection::default();
-        let path = PathBuf::from(std::env::var("HEX_STREAM_MODEL").unwrap());
+        let path = PathBuf::from(std::env::var("APPA_STREAM_MODEL").unwrap());
         let mut model = Parakeet::load_from(&path, false, Some(&selection)).unwrap();
         model
             .session
@@ -2255,7 +2192,7 @@ mod tests {
         for _ in 0..3 {
             assert!(
                 engine.begin().is_none(),
-                "Unified English skips live stream"
+                "a whole-clip model opens no live stream"
             );
             let mut chunks = engine.begin_pause_chunks().expect("pause chunks enabled");
             let held = long_clip.len().saturating_sub(3_200);
@@ -2330,7 +2267,7 @@ mod tests {
         );
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     #[test]
     fn chunked_word_transcription_keeps_word_times_across_chunks() {
         use crate::transcription::{Transcript, TranscriptSegment};
@@ -2392,7 +2329,7 @@ mod tests {
         assert_eq!(merged.segments[2].start_ms, third_ms);
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     #[test]
     fn word_chunk_cap_never_exceeds_whisper_max_audio_chunk_samples() {
         let whisper_cap =
@@ -2413,7 +2350,7 @@ mod tests {
         assert!(sizes.iter().all(|&len| len > 0 && len <= whisper_cap));
     }
 
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     #[test]
     fn word_transcription_is_a_foreground_request_on_the_shared_engine() {
         use crate::transcription::engine::Command as EngineCommand;
@@ -2477,9 +2414,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires HEX_STUTTER_FIXTURE and the installed Parakeet model"]
+    #[ignore = "requires APPA_STUTTER_FIXTURE and the installed Parakeet model"]
     fn tdt_decoder_does_not_repeat_single_letter_tokens() {
-        let path = PathBuf::from(std::env::var("HEX_STUTTER_FIXTURE").unwrap());
+        let path = PathBuf::from(std::env::var("APPA_STUTTER_FIXTURE").unwrap());
         let mut reader = WavReader::open(path).unwrap();
         let sample_rate = reader.spec().sample_rate;
         let samples = reader

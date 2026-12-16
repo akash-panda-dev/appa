@@ -20,7 +20,7 @@ pub(in crate::rune_ui) fn modal_panel(
     modal_panel_under(p, key, title, heading, width, body, footer)
 }
 
-/// A [`modal_panel`] under a [`modal_header`] in place of the lone title.
+/// A [`modal_panel`] under `header` in place of the lone title.
 /// `title` still names the dialog.
 pub(in crate::rune_ui) fn modal_panel_under(
     p: Paint,
@@ -66,17 +66,6 @@ fn modal_title(p: Paint, title: &str) -> El {
         .level(2)
         .font(p.display())
         .color(p.text())
-}
-
-/// A sheet with an action or status on the title's line.
-pub(in crate::rune_ui) fn modal_header(p: Paint, title: &str, accessory: Option<El>) -> El {
-    row()
-        .key("header")
-        .mx(METRICS.row_px)
-        .gap(16.0)
-        .center_y()
-        .child(modal_title(p, title).grow(1.0).shrink().wrap())
-        .children(accessory)
 }
 
 /// Hug short content; when the window is short, scroll the body while

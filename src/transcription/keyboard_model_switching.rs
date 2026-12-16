@@ -37,7 +37,7 @@ impl InputSource {
     }
 }
 
-/// A native layout's 32 bits as the stable source ID Hex shows and stores,
+/// A native layout's 32 bits as the stable source ID Appa shows and stores,
 /// `04190419`.
 #[cfg(any(target_os = "windows", test))]
 pub(crate) fn source_id(layout: u32) -> String {
@@ -45,7 +45,7 @@ pub(crate) fn source_id(layout: u32) -> String {
 }
 
 /// The source a window names from the layout of the process that owns it:
-/// Hex's own windows name none, so focusing Settings is not a keyboard change,
+/// Appa's own windows name none, so focusing Settings is not a keyboard change,
 /// and a window reporting no layout (a console) names none either. The Windows
 /// observer reads the window; this decides what it means.
 #[cfg(any(target_os = "windows", test))]
@@ -275,10 +275,9 @@ mod tests {
         assert_eq!(switcher.take_due(now), None);
         assert!(switcher.source_changed(Some("Spanish".into()), now));
         assert_eq!(switcher.take_due(now + DEBOUNCE), Some(spanish()));
-        settings.mappings.insert(
-            "ABC".into(),
-            choice(TranscriptionModelId::ParakeetUnifiedEnglish, "en"),
-        );
+        settings
+            .mappings
+            .insert("ABC".into(), choice(TranscriptionModelId::ParakeetV2, "en"));
         assert!(!switcher.configure(settings.clone(), now));
         assert_eq!(switcher.take_due(now), None);
         let whisper = choice(TranscriptionModelId::WhisperLargeV3Turbo, "es");
@@ -336,7 +335,7 @@ mod tests {
             languages: vec!["ru".into(), "en-US".into()],
         };
         let v3 = definition(TranscriptionModelId::ParakeetV3);
-        let english = definition(TranscriptionModelId::ParakeetUnifiedEnglish);
+        let english = definition(TranscriptionModelId::ParakeetV2);
         assert_eq!(source.language_for(&v3, "en"), "ru");
         assert_eq!(source.language_for(&english, "en"), "en");
         let unknown = InputSource {
@@ -347,7 +346,7 @@ mod tests {
     }
 
     #[test]
-    fn keyboard_source_ignores_hexs_own_window() {
+    fn keyboard_source_ignores_appas_own_window() {
         assert_eq!(source_from_window(7, 7, 0x0419_0419), None);
     }
 

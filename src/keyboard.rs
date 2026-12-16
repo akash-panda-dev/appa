@@ -47,7 +47,7 @@ const MAX_UNICODE_UNITS: usize = 20;
 const EVENT_SOURCE_USER_DATA: u32 = 42;
 /// A hole in the virtual key codes, between keypad `*` (0x43) and keypad `+`
 /// (0x45): no keyboard sends it, and of the 264 layouts macOS ships only
-/// Unicode Hex Input maps it (to U+0000, never with Option alone). Unlike
+/// Unicode Appa Input maps it (to U+0000, never with Option alone). Unlike
 /// F13–F20 or the JIS keys it has no system action and nothing binds it.
 pub const CHORD_BREAKER_KEY_CODE: u16 = 0x44;
 pub const SYNTHETIC_EVENT_MARKER: i64 = 0x0056_4f49_4345;
@@ -262,7 +262,7 @@ fn with_layout<T>(read: impl FnOnce(*const u8) -> T) -> Option<T> {
 /// The character `code` types with Command held on the active layout, read
 /// from the published snapshot only (never TIS): a capture's key log names
 /// keys with it.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub fn command_character(code: u16) -> Option<char> {
     let codes = KEY_CODES.get()?;
     codes
@@ -275,7 +275,7 @@ pub fn command_character(code: u16) -> Option<char> {
 
 /// Whether `code` is the key for `character` on the active layout's Command
 /// layer, read from the published snapshot only (never TIS).
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub fn is_command_char(code: u16, character: char) -> Option<bool> {
     Some(KEY_CODES.get()?.key_code(character, true) == Some(code))
 }
@@ -383,7 +383,7 @@ fn collect_key_codes(entries: impl IntoIterator<Item = (char, u16)>) -> HashMap<
 }
 
 /// ⌘ plus `character`, paced for any app, remote clients included.
-#[cfg_attr(not(hex_capture), allow(dead_code))]
+#[cfg_attr(not(appa_capture), allow(dead_code))]
 pub fn post_command(character: char) -> Result<()> {
     post_command_paced(character, SHORTCUT_EVENT_GAP)
 }
@@ -603,7 +603,7 @@ fn paced_typing_groups(
 /// now, so other apps' modifier-tap detectors read the hold as a chord, as
 /// they do for any key pressed while the modifier is down. It is posted at
 /// the HID tap, so HID and session taps and NSEvent global monitors see it;
-/// Hex's annotated-session tap then drops it before the focused app, which
+/// Appa's annotated-session tap then drops it before the focused app, which
 /// would otherwise beep at an unhandled key.
 pub fn post_chord_breaker(flags: u64) -> Result<()> {
     let events = chord_breaker_event_specs(flags)
@@ -782,11 +782,11 @@ mod tests {
     const CONTROL_KEY_CODE: u16 = 59;
     const CONTROL_FLAG: u64 = 1 << 18;
 
-    /// Hex's taps let its own keystrokes through by this mark, so a posted
+    /// Appa's taps let its own keystrokes through by this mark, so a posted
     /// shortcut (the capture hand-off's ⌘V included) never reads as the
     /// user's chord.
     #[test]
-    fn posted_keystrokes_carry_hexs_marker() {
+    fn posted_keystrokes_carry_appas_marker() {
         #[link(name = "ApplicationServices", kind = "framework")]
         unsafe extern "C" {
             fn CGEventGetIntegerValueField(event: EventRef, field: u32) -> i64;

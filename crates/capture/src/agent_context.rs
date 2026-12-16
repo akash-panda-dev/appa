@@ -895,7 +895,6 @@ mod tests {
             cursor: Vec::new(),
             autocrop: None,
             clean_frames: None,
-            destination: None,
             no_screen: None,
             extra: Default::default(),
         }
@@ -1040,7 +1039,7 @@ mod tests {
         };
         let overlay = WindowEntry {
             layer: 25,
-            ..window(9, "Hex")
+            ..window(9, "Appa")
         };
         b.windows = vec![
             WindowSnapshot {
@@ -1066,7 +1065,7 @@ mod tests {
             all.contains("· 0:04 OpenCode window closed “The whole window closes.”"),
             "{all}"
         );
-        assert!(!all.contains("Secret") && !all.contains("Hex"), "{all}");
+        assert!(!all.contains("Secret") && !all.contains("Appa"), "{all}");
     }
 
     #[test]

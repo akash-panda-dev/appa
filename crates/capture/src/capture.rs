@@ -178,10 +178,6 @@ pub enum Event {
         bundle: Box<crate::model::ScrawlBundle>,
         status: Option<String>,
     },
-    Delivered {
-        dir: PathBuf,
-        delivery: crate::delivery::Delivery,
-    },
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1397,7 +1393,7 @@ pub fn write_bundle_files(
         Ok(())
     })?;
 
-    crate::routing::undo::write_private(&out_dir.join("summary.md"), summary_md.as_bytes())?;
+    crate::bundle::write_private(&out_dir.join("summary.md"), summary_md.as_bytes())?;
 
     Ok(())
 }
@@ -1428,7 +1424,6 @@ pub fn is_scrawl_app_running() -> bool {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SharedResources {
     pub ingest_server: bool,
-    pub delivery_retries: bool,
     pub global_shortcuts: bool,
 }
 
@@ -1436,7 +1431,6 @@ impl SharedResources {
     pub const fn none() -> Self {
         Self {
             ingest_server: false,
-            delivery_retries: false,
             global_shortcuts: false,
         }
     }
@@ -1444,7 +1438,6 @@ impl SharedResources {
     pub const fn all() -> Self {
         Self {
             ingest_server: true,
-            delivery_retries: true,
             global_shortcuts: true,
         }
     }
@@ -1463,11 +1456,6 @@ impl SharedResources {
 
     pub const fn with_ingest_server(mut self, own: bool) -> Self {
         self.ingest_server = own;
-        self
-    }
-
-    pub const fn with_delivery_retries(mut self, own: bool) -> Self {
-        self.delivery_retries = own;
         self
     }
 
@@ -2716,7 +2704,6 @@ mod tests {
         );
         let custom = SharedResources::none()
             .with_ingest_server(true)
-            .with_delivery_retries(false)
             .with_global_shortcuts(false);
         let engine = engine.with_resources(custom);
         assert_eq!(engine.resources(), custom);

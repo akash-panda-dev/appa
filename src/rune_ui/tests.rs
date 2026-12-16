@@ -1,6 +1,7 @@
 use super::accessibility_tests::a11y_value;
 use super::settings::{desktop_shortcut, recorded_binding, validate};
 use super::*;
+use crate::desktop::host::DesktopAction;
 use crate::transcription::models::TranscriptionSelection;
 use rune::render::Gpu;
 use rune::text::TextSystem;
@@ -216,7 +217,7 @@ fn a_mouse_shortcut_on_wayland_explains_the_desktop_command_route() {
     assert!(
         shown
             .iter()
-            .any(|text| text.contains("Wayland desktop using the hex commands"))
+            .any(|text| text.contains("Wayland desktop using the appa commands"))
     );
     assert!(!shown.iter().any(|text| text.contains("config.kdl")));
 }
@@ -247,7 +248,7 @@ fn a_refused_portal_shortcut_says_how_to_free_it() {
 }
 
 /// #635: Hyprland's portal names no trigger, since its config binds the
-/// keys, so the row says Hex can't confirm it and shows no refusal.
+/// keys, so the row says Appa can't confirm it and shows no refusal.
 #[test]
 fn an_unconfirmed_portal_shortcut_is_not_called_refused() {
     let mut rt = runtime("portal", true, GOLDEN_SIZE);
@@ -264,7 +265,7 @@ fn an_unconfirmed_portal_shortcut_is_not_called_refused() {
     assert!(
         shown
             .iter()
-            .any(|text| text == "Your desktop assigns this key itself, so Hex can't confirm it")
+            .any(|text| text == "Your desktop assigns this key itself, so Appa can't confirm it")
     );
     assert!(
         !shown
@@ -272,56 +273,6 @@ fn an_unconfirmed_portal_shortcut_is_not_called_refused() {
             .any(|text| text == "Your desktop did not grant this shortcut")
     );
     assert!(rt.find("basics/refused").is_none());
-}
-
-/// #1120: a check the person asked for says how it went; the hourly check
-/// alone leaves the footer at the version and its refresh button.
-#[test]
-fn an_asked_update_check_says_how_it_went() {
-    fn status(rt: &mut Runtime<Ui>, status: DesktopUpdateStatus) {
-        rt.state
-            .view
-            .as_mut()
-            .expect("a service view")
-            .update_status = status;
-        rt.invalidate();
-        rt.frame(0.0);
-    }
-    let mut rt = runtime("portal", true, PANE_SIZE);
-    status(&mut rt, DesktopUpdateStatus::Current);
-    let check = element(&rt, "update-check");
-    assert_eq!(check.label.as_deref(), Some("Check for updates"));
-    assert!(
-        rt.find("update-status").is_none(),
-        "nothing asked, nothing said"
-    );
-    status(&mut rt, DesktopUpdateStatus::Checking);
-    assert!(
-        rt.find("update-status").is_none(),
-        "the hourly check is quiet"
-    );
-    status(&mut rt, DesktopUpdateStatus::Current);
-    tap(&mut rt, "update-check");
-    assert!(
-        sent(&rt)
-            .iter()
-            .any(|request| matches!(request, Request::Desktop(DesktopAction::CheckForUpdates)))
-    );
-    status(&mut rt, DesktopUpdateStatus::Checking);
-    assert_eq!(check.rect, element(&rt, "update-check").rect);
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Checking for updates…")
-    );
-    status(&mut rt, DesktopUpdateStatus::Current);
-    assert!(texts(&rt).iter().any(|text| text == "Hex is up to date"));
-    status(&mut rt, DesktopUpdateStatus::Failed);
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Couldn't check for updates")
-    );
 }
 
 #[test]
@@ -358,7 +309,11 @@ fn general_shows_every_setting_without_a_fold() {
 #[test]
 fn desktops_without_a_portal_list_commands_instead_of_recording_rows() {
     let rt = runtime("commands", true, GOLDEN_SIZE);
-    assert!(texts(&rt).iter().any(|text| text == "hex dictation toggle"));
+    assert!(
+        texts(&rt)
+            .iter()
+            .any(|text| text == "appa dictation toggle")
+    );
     assert!(rt.find("dictation-hotkey").is_none());
     assert!(rt.find("paste-last-hotkey").is_none());
 }
@@ -464,72 +419,6 @@ fn backspace_in_an_optional_recorder_turns_the_shortcut_off() {
 }
 
 #[test]
-fn choosing_an_update_channel_saves_it_and_checks_now() {
-    let mut rt = runtime("portal", true, GOLDEN_SIZE);
-    assert_eq!(rt.state.settings.updates.channel, None);
-    let (other, index) = other_update_channel();
-    scroll_into_view(&mut rt, "update-channel", "general-scroll");
-    pick(&mut rt, "update-channel", index);
-    assert_eq!(rt.state.settings.updates.channel, Some(other));
-    assert_eq!(saved(&rt), 1);
-    assert!(matches!(
-        sent(&rt),
-        [Request::Desktop(DesktopAction::CheckForUpdates)]
-    ));
-    pick(&mut rt, "update-channel", index);
-    assert_eq!(
-        saved(&rt),
-        1,
-        "choosing the same channel again saves nothing"
-    );
-}
-
-/// The channel this build does not follow, and its option's index: the
-/// build's own channel depends on its version (a local build follows dev).
-fn other_update_channel() -> (crate::app_settings::UpdateChannel, usize) {
-    let build = crate::updater::build_channel();
-    let index = crate::app_settings::UpdateChannel::ALL
-        .iter()
-        .position(|channel| *channel != build)
-        .unwrap();
-    (crate::app_settings::UpdateChannel::ALL[index], index)
-}
-
-#[test]
-fn choosing_the_channel_in_effect_keeps_following_the_build() {
-    let mut rt = runtime("portal", true, GOLDEN_SIZE);
-    assert_eq!(rt.state.settings.updates.channel, None);
-    let build = crate::updater::build_channel();
-    let index = crate::app_settings::UpdateChannel::ALL
-        .iter()
-        .position(|channel| *channel == build)
-        .unwrap();
-    scroll_into_view(&mut rt, "update-channel", "general-scroll");
-    pick(&mut rt, "update-channel", index);
-    assert_eq!(rt.state.settings.updates.channel, None);
-    assert_eq!(saved(&rt), 0);
-    assert!(sent(&rt).is_empty());
-}
-
-#[test]
-fn installs_that_never_update_hide_the_update_channel() {
-    let mut rt = runtime("portal", true, GOLDEN_SIZE);
-    assert!(rt.find("update-channel").is_some());
-    if let Some(view) = &mut rt.state.view {
-        view.update_status = DesktopUpdateStatus::PackageManager;
-    }
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("update-channel").is_none());
-    if let Some(view) = &mut rt.state.view {
-        view.update_status = DesktopUpdateStatus::SourceBuild;
-    }
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("update-channel").is_none());
-}
-
-#[test]
 fn the_interface_language_menu_is_system_first_then_alphabetical() {
     let mut rt = runtime("portal", true, GOLDEN_SIZE);
     let ordered = crate::desktop::i18n::language_menu_order();
@@ -549,14 +438,14 @@ fn the_interface_language_menu_is_system_first_then_alphabetical() {
 }
 
 #[test]
-fn quit_hex_in_the_sidebar_asks_the_host_to_quit() {
+fn quit_appa_in_the_sidebar_asks_the_host_to_quit() {
     let mut rt = runtime("portal", true, PANE_SIZE);
     tap(&mut rt, "quit");
     assert!(rt.state.quit_requested);
 }
 
 #[test]
-fn ctrl_q_quits_hex() {
+fn ctrl_q_quits_appa() {
     let mut rt = runtime("portal", true, PANE_SIZE);
     key(&mut rt, Key::Command('q'), Mods::default());
     assert!(rt.state.quit_requested);
@@ -769,7 +658,7 @@ fn a_draft_saves_over_what_another_writer_changed_meanwhile() {
         .push(TextEdit::new("OpenCode"), TextEdit::default());
     let start = std::time::Instant::now();
     assert!(!ui.save_drafts(start), "waits for a pause");
-    // `hex settings set` (or a capture's saved rule) saves while it waits.
+    // `appa settings set` (or a capture's saved rule) saves while it waits.
     let mut elsewhere = service;
     elsewhere.enable_on_launch = !elsewhere.enable_on_launch;
     ui.adopt(elsewhere.clone());
@@ -795,11 +684,7 @@ fn a_draft_keeps_only_its_own_editor() {
     let start = std::time::Instant::now();
     assert!(!ui.save_drafts(start), "waits for a pause");
     let mut elsewhere = service;
-    elsewhere
-        .dictation_processing
-        .default_mode
-        .post_processing
-        .prompt = "Keep it short.".into();
+    elsewhere.dictation_processing.default_mode.transformations = vec!["lowercase".into()];
     ui.adopt(elsewhere);
     assert!(ui.save_drafts(start + DRAFT_DELAY));
     assert_eq!(ui.settings.vocabulary[0].term, "OpenCode");
@@ -807,9 +692,8 @@ fn a_draft_keeps_only_its_own_editor() {
         ui.settings
             .dictation_processing
             .default_mode
-            .post_processing
-            .prompt,
-        "Keep it short."
+            .transformations,
+        ["lowercase"]
     );
 }
 
@@ -939,7 +823,7 @@ fn the_sidebar_always_shows_output() {
 }
 
 /// Labs › Modes editor brings the old editor back as a main pane, right after
-/// Output, and the Modes destination (the menu bar, `hex window show --pane
+/// Output, and the Modes destination (the menu bar, `appa window show --pane
 /// modes`) opens it instead of Output. Off, nothing changes.
 #[test]
 fn the_modes_editor_lab_brings_modes_back_to_the_sidebar() {
@@ -967,13 +851,13 @@ fn the_modes_editor_lab_brings_modes_back_to_the_sidebar() {
     key(&mut rt, Key::Command('3'), Mods::default());
     settle(&mut rt);
     assert_eq!(rt.state.pane, Pane::Modes, "Command-3 is Modes now");
-    // The menu bar and `hex window show --pane modes` open the editor too.
+    // The menu bar and `appa window show --pane modes` open the editor too.
     show(&mut rt.state, Destination::Modes, &mut rune::Tx::default());
     rt.invalidate();
     settle(&mut rt);
     assert_eq!(rt.state.pane, Pane::Modes);
     // Off while the editor shows, the adoption fallback leaves the hidden
-    // pane for Output, as a saved `hex settings set labs.modes_editor off`
+    // pane for Output, as a saved `appa settings set labs.modes_editor off`
     // does while the window shows it.
     crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, false);
     assert!(!Pane::Modes.shown(&rt.state));
@@ -982,110 +866,6 @@ fn the_modes_editor_lab_brings_modes_back_to_the_sidebar() {
     settle(&mut rt);
     assert_eq!(rt.state.pane, Pane::Output);
     assert!(rt.find("nav-modes").is_none());
-}
-
-/// Labs › Neutral voice's Modes row follows the saved switch, not the
-/// process-wide gate, and toggles the selected mode.
-#[cfg(target_os = "macos")]
-#[test]
-fn neutral_voice_shows_in_modes_only_with_its_lab_and_toggles_the_mode() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "nav-modes");
-    settle(&mut rt);
-    assert_eq!(rt.state.pane, Pane::Modes);
-    assert!(rt.find("neutral-voice").is_none(), "off, no row");
-
-    crate::labs::Feature::NeutralVoice.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("neutral-voice").is_some(), "on, the row shows");
-    tap(&mut rt, "neutral-voice");
-    assert!(
-        rt.state
-            .settings
-            .dictation_processing
-            .default_mode
-            .neutral_voice
-    );
-    tap(&mut rt, "neutral-voice");
-    assert!(
-        !rt.state
-            .settings
-            .dictation_processing
-            .default_mode
-            .neutral_voice
-    );
-}
-
-/// Labs › Paste short dictations fast's Modes row shows only with
-/// its lab and the mode's rewrite on, and sets the mode's cutoff (#3206).
-#[test]
-fn short_dictation_cutoff_shows_in_modes_only_with_its_lab() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, true);
-    rt.state
-        .settings
-        .dictation_processing
-        .default_mode
-        .post_processing
-        .enabled = true;
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "nav-modes");
-    settle(&mut rt);
-    assert!(rt.find("skip-short-rewrites").is_none(), "off, no row");
-
-    crate::labs::Feature::SkipShortRewrites.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(
-        rt.find("skip-short-rewrites").is_some(),
-        "on, the row shows"
-    );
-    tap(&mut rt, "skip-short-rewrites/cutoff/segment3");
-    let cutoff = |rt: &Runtime<Ui>| {
-        rt.state
-            .settings
-            .dictation_processing
-            .default_mode
-            .post_processing
-            .skip_under_words
-    };
-    assert_eq!(cutoff(&rt), 30);
-    tap(&mut rt, "skip-short-rewrites/cutoff/segment0");
-    assert_eq!(cutoff(&rt), 0, "Off always rewrites");
-}
-
-/// Labs › Rewrite as a prompt's Modes row shows only with its lab, toggles
-/// the selected mode, and turns that mode's Neutral voice off.
-#[cfg(target_os = "macos")]
-#[test]
-fn prompt_rewrite_shows_in_modes_only_with_its_lab_and_replaces_neutral_voice() {
-    let mut rt = runtime("mac-labs", true, (980.0, 2000.0));
-    crate::labs::Feature::ModesEditor.set(&mut rt.state.settings, true);
-    crate::labs::Feature::NeutralVoice.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "nav-modes");
-    settle(&mut rt);
-    assert!(rt.find("prompt-rewrite").is_none(), "off, no row");
-
-    crate::labs::Feature::PromptRewrite.set(&mut rt.state.settings, true);
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("prompt-rewrite").is_some(), "on, the row shows");
-    tap(&mut rt, "neutral-voice");
-    tap(&mut rt, "prompt-rewrite");
-    let mode = &rt.state.settings.dictation_processing.default_mode;
-    assert!(mode.prompt_rewrite);
-    assert!(!mode.neutral_voice, "one on-device pass per mode");
-    tap(&mut rt, "neutral-voice");
-    let mode = &rt.state.settings.dictation_processing.default_mode;
-    assert!(mode.neutral_voice);
-    assert!(!mode.prompt_rewrite);
 }
 
 #[test]
@@ -1306,7 +1086,7 @@ fn a_settings_row_shows_no_hover_or_press_of_its_own() {
 #[test]
 fn hover_leaves_at_once() {
     let mut rt = runtime("mac-settings", true, PANE_SIZE);
-    for key in ["update-check", "dictation-hotkey", "microphone-control"] {
+    for key in ["dictation-hotkey", "microphone-control"] {
         let (x, y) = rt.find(key).unwrap_or_else(|| panic!("no element {key}"));
         rt.pointer_move(x, y);
         rt.frame(1.0 / 120.0);
@@ -1358,120 +1138,8 @@ fn segments_and_switch_tracks_hover_at_once() {
     }
 }
 
-/// An unset model on a catalog with a ranked pick is Hex's own automatic
-/// choice, not OpenCode's default; with no ranked model it really is
-/// OpenCode's default.
-#[test]
-fn an_unset_model_says_automatic_only_while_hex_ranks_a_model() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.settings.dictation_processing.modes[0]
-        .post_processing
-        .model = None;
-    rt.invalidate();
-    settle(&mut rt);
-    let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Automatic"), "{shown:?}");
-    assert!(!shown.iter().any(|text| text == "Default"), "{shown:?}");
-
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    assert_eq!(
-        element(&rt, "model-picker-option-0").label.as_deref(),
-        Some("Automatic")
-    );
-
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.models = models::Models::fixture_unranked();
-    rt.state.settings.dictation_processing.modes[0]
-        .post_processing
-        .model = None;
-    rt.invalidate();
-    settle(&mut rt);
-    let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Default"), "{shown:?}");
-    assert!(!shown.iter().any(|text| text == "Automatic"), "{shown:?}");
-
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    assert_eq!(
-        element(&rt, "model-picker-option-0").label.as_deref(),
-        Some("Use OpenCode default")
-    );
-}
-
-#[test]
-fn choosing_an_opencode_model_saves_it() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    tap(&mut rt, "model-picker-option-1");
-    assert_eq!(
-        rt.state.settings.dictation_processing.modes[0]
-            .post_processing
-            .model
-            .as_deref(),
-        Some("anthropic/claude-sonnet-4-5")
-    );
-    assert!(!rt.state.models.picker.is_open());
-    tap(&mut rt, "model-value");
-    assert!(rt.state.models.picker.is_open() && rt.state.models.picker.search().focused);
-    tap(&mut rt, "model-picker-option-0");
-    assert_eq!(
-        rt.state.settings.dictation_processing.modes[0]
-            .post_processing
-            .model,
-        None,
-        "back to the automatic model"
-    );
-}
-
-#[test]
-fn a_long_model_list_fits_the_window_and_follows_the_highlight() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.models = models::Models::fixture_long();
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    let [_, top, _, height] = rt.presented("viewport").unwrap().0;
-    assert!(
-        top + height <= PANE_SIZE.1 - 8.0,
-        "the list ends inside the window: {top} + {height}"
-    );
-    for _ in 0..40 {
-        key(&mut rt, Key::Down, Mods::default());
-    }
-    settle(&mut rt);
-    assert_eq!(rt.state.models.picker.active(), Some("40"));
-    let [_, row_top, _, row_height] = rt.presented("model-picker-option-40").unwrap().0;
-    assert!(
-        row_top >= top && row_top + row_height <= top + height,
-        "the highlighted row scrolled into view: {row_top} in {top}..{}",
-        top + height
-    );
-}
-
 #[test]
 fn arrow_keys_move_the_search_highlight_and_enter_picks_it() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.models.open_picker();
-    rt.invalidate();
-    settle(&mut rt);
-    key(&mut rt, Key::Down, Mods::default());
-    key(&mut rt, Key::Down, Mods::default());
-    key(&mut rt, Key::Up, Mods::default());
-    key(&mut rt, Key::Enter, Mods::default());
-    assert_eq!(
-        rt.state.settings.dictation_processing.modes[0]
-            .post_processing
-            .model
-            .as_deref(),
-        Some("anthropic/claude-sonnet-4-5")
-    );
-    assert!(!rt.state.models.picker.is_open());
-
     let mut rt = runtime("modes-picker", true, GOLDEN_SIZE);
     tap(&mut rt, "application-search");
     // Visual Studio Code, WezTerm (Terminal's), Zed.
@@ -1483,42 +1151,6 @@ fn arrow_keys_move_the_search_highlight_and_enter_picks_it() {
         rt.state.settings.dictation_processing.modes[0]
             .applications
             .contains(&"Zed".to_string())
-    );
-}
-
-#[test]
-fn opencode_missing_offers_setup_instead_of_models() {
-    let mut rt = runtime("modes", true, PANE_SIZE);
-    rt.state.models = models::Models::fixture_not_running();
-    rt.state.settings.dictation_processing.modes[0]
-        .post_processing
-        .enabled = false;
-    rt.invalidate();
-    settle(&mut rt);
-    assert!(rt.find("opencode-unavailable").is_some());
-    assert!(rt.find("open-opencode-setup").is_some());
-    assert!(rt.find("opencode-model").is_none());
-}
-
-#[test]
-fn unavailable_opencode_is_explained_beside_each_switch() {
-    let beside = |rt: &Runtime<Ui>, row: &str| {
-        rt.elements()
-            .into_iter()
-            .filter(|e| e.path.contains(row) && e.path.ends_with("/description"))
-            .filter_map(|e| e.text)
-            .collect::<Vec<_>>()
-    };
-    let rt = runtime("modes-opencode-not-running", true, PANE_SIZE);
-    assert!(rt.find("processing-toggle").is_some());
-    assert_eq!(
-        beside(&rt, "processing-enabled"),
-        ["OpenCode isn't running"]
-    );
-    assert!(
-        texts(&rt)
-            .iter()
-            .any(|text| text == "Install or start OpenCode to transform dictated text.")
     );
 }
 
@@ -1577,7 +1209,7 @@ fn history_clear_removes_a_usage_rollup_with_no_entries() {
     use crate::history::{History, HistoryRetention, HistoryStore};
 
     let directory =
-        std::env::temp_dir().join(format!("hex-rune-history-usage-{}", std::process::id()));
+        std::env::temp_dir().join(format!("appa-rune-history-usage-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     let path = directory.join("history.json");
@@ -1615,7 +1247,7 @@ fn history_clear_removes_a_usage_rollup_with_no_entries() {
 fn history_delete_confirmation_stops_when_the_pane_moves_on() {
     use crate::history::{History, HistoryDraft, HistoryKind, HistoryRetention, HistoryStore};
     let directory =
-        std::env::temp_dir().join(format!("hex-rune-history-disarm-{}", std::process::id()));
+        std::env::temp_dir().join(format!("appa-rune-history-disarm-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     let history = History::new(HistoryStore::open(
@@ -2583,7 +2215,7 @@ fn history_copy_writes_the_clipboard() {
 #[test]
 fn history_search_without_matches_says_so() {
     use crate::history::{History, HistoryDraft, HistoryKind, HistoryRetention, HistoryStore};
-    let directory = std::env::temp_dir().join(format!("hex-rune-history-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!("appa-rune-history-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     let store = HistoryStore::open(
@@ -2676,7 +2308,7 @@ fn transcribe_again_shows_only_with_its_lab_and_replace_updates_the_entry() {
     use crate::history::{
         History, HistoryDraft, HistoryKind, HistoryRetention, HistoryStore, Recording,
     };
-    let directory = std::env::temp_dir().join(format!("hex-rune-again-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!("appa-rune-again-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     let history = History::new(HistoryStore::open(
@@ -2785,7 +2417,7 @@ fn copy_audio_shows_only_with_its_lab_and_keep_recordings() {
         History, HistoryDraft, HistoryKind, HistoryRetention, HistoryStore, Recording,
     };
     let directory =
-        std::env::temp_dir().join(format!("hex-rune-copy-audio-{}", std::process::id()));
+        std::env::temp_dir().join(format!("appa-rune-copy-audio-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     let history = History::new(HistoryStore::open(
@@ -2995,7 +2627,7 @@ fn mode_corrections_and_names_save_from_their_fields() {
         .iter()
         .map(|r| r.matched_phrase.clone())
         .collect();
-    assert_eq!(phrases, ["hex app", "dax"]);
+    assert_eq!(phrases, ["appa app", "dax"]);
 }
 
 #[test]
@@ -3167,14 +2799,12 @@ fn choosing_the_selected_installed_but_unchecked_model_checks_it() {
     use crate::transcription::models::{self, ModelRuntime};
 
     let directory =
-        std::env::temp_dir().join(format!("hex-picker-unchecked-{}", std::process::id()));
+        std::env::temp_dir().join(format!("appa-picker-unchecked-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     models::set_test_models_dir(Some(directory.clone()));
-    let model = models::definition(TranscriptionModelId::ParakeetUnifiedEnglish);
-    let ModelRuntime::Gguf(artifact) = &model.runtime else {
-        unreachable!("Parakeet Unified English is a GGUF model")
-    };
+    let model = models::definition(TranscriptionModelId::CohereTranscribe2);
+    let ModelRuntime::Gguf(artifact) = &model.runtime;
     std::fs::File::create(directory.join(artifact.local_name()))
         .unwrap()
         .set_len(artifact.bytes)
@@ -3239,18 +2869,18 @@ fn a_model_without_the_saved_language_falls_back_to_its_own_visibly() {
         shown.contains(&"Choosing it switches the language to English".to_owned()),
         "{shown:?}"
     );
-    tap_in_model_list(&mut rt, "model-parakeet_unified_en/actions/choose-model");
+    tap_in_model_list(&mut rt, "model-parakeet_v2/actions/choose-model");
     assert_eq!(
         sent(&rt),
         [Request::ChooseModel {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::ParakeetV2,
             language: "en".into(),
         }]
     );
     // The service saves the pair; Settings names the change and fixes the
     // language, since the model has only English.
     rt.state.settings.transcription = TranscriptionSelection {
-        model: TranscriptionModelId::ParakeetUnifiedEnglish,
+        model: TranscriptionModelId::ParakeetV2,
         language: "en".into(),
     };
     rt.invalidate();
@@ -3258,8 +2888,7 @@ fn a_model_without_the_saved_language_falls_back_to_its_own_visibly() {
     let shown = texts(&rt);
     assert!(
         shown.contains(
-            &"Parakeet Unified English doesn't support Hebrew, so the language changed to English"
-                .to_owned()
+            &"Parakeet v2 doesn't support Hebrew, so the language changed to English".to_owned()
         ),
         "{shown:?}"
     );
@@ -3280,18 +2909,18 @@ fn language_always_sits_above_speech_model_and_switches_or_opens_the_picker() {
         lang_rect[1] < model_rect[1],
         "Language {lang_rect:?} sits above Speech model {model_rect:?}"
     );
-    let mandarin = picker::language_choices(&rt.state)
+    let cantonese = picker::language_choices(&rt.state)
         .iter()
-        .position(|code| *code == "zh")
+        .position(|code| *code == "yue")
         .unwrap();
 
-    // No Mandarin model installed: picking Mandarin opens the Mandarin picker
+    // No Cantonese model installed: picking Cantonese opens its picker
     // with Qwen3-ASR 0.6B and Qwen3-ASR 1.7B ready to download.
-    pick(&mut rt, "transcription-language", mandarin);
+    pick(&mut rt, "transcription-language", cantonese);
     assert!(rt.state.is_modal(Modal::Picker));
     assert_eq!(
         a11y_value(&rt, "picker-language-trigger").as_deref(),
-        Some("Mandarin Chinese")
+        Some("Cantonese")
     );
     let shown = texts(&rt);
     for expected in ["Qwen3-ASR 0.6B", "Qwen3-ASR 1.7B"] {
@@ -3305,25 +2934,25 @@ fn language_always_sits_above_speech_model_and_switches_or_opens_the_picker() {
         sent(&rt),
         [Request::ChooseModel {
             model: TranscriptionModelId::Qwen3Asr06B,
-            language: "zh".into(),
+            language: "yue".into(),
         }]
     );
 
-    // An installed model speaks Mandarin: picking Mandarin switches at once.
+    // An installed model speaks Cantonese: picking it switches at once.
     let mut installed = runtime("mac-settings", true, GOLDEN_SIZE);
     installed.state.picker.installed = Some(vec![
-        TranscriptionModelId::ParakeetUnifiedEnglish,
+        TranscriptionModelId::ParakeetV2,
         TranscriptionModelId::Qwen3Asr06B,
     ]);
     installed.invalidate();
     settle(&mut installed);
-    pick(&mut installed, "transcription-language", mandarin);
+    pick(&mut installed, "transcription-language", cantonese);
     assert!(!installed.state.is_modal(Modal::Picker));
     assert_eq!(
         sent(&installed),
         [Request::ChooseModel {
             model: TranscriptionModelId::Qwen3Asr06B,
-            language: "zh".into(),
+            language: "yue".into(),
         }]
     );
 }
@@ -3355,7 +2984,7 @@ fn the_picker_header_switches_languages_in_place() {
         Some("Mandarin Chinese")
     );
     let shown = texts(&rt);
-    assert!(shown.iter().any(|text| text == "Qwen3-ASR 0.6B"));
+    assert!(shown.iter().any(|text| text == "Cohere Transcribe 2"));
     assert!(shown.iter().any(|text| text == "Qwen3-ASR 1.7B"));
 }
 
@@ -3814,7 +3443,7 @@ fn settings_opens_the_picker_and_names_the_model_and_language_apart() {
     let mut rt = runtime("portal", true, GOLDEN_SIZE);
     let shown = texts(&rt);
     assert!(
-        shown.contains(&"Parakeet Unified English".to_owned()),
+        shown.contains(&"Cohere Transcribe 2".to_owned()),
         "{shown:?}"
     );
     assert!(
@@ -3848,22 +3477,22 @@ fn onboarding_downloads_the_model_through_the_service() {
     assert!(matches!(
         sent(&rt),
         [Request::ChooseModel {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::CohereTranscribe2,
             ..
         }]
     ));
-    assert!(texts(&rt).contains(&"Setting up Hex".to_owned()));
+    assert!(texts(&rt).contains(&"Setting up Appa".to_owned()));
     // The service finishes: the model is installed and the practice opens.
-    rt.state.picker.installed = Some(vec![TranscriptionModelId::ParakeetUnifiedEnglish]);
+    rt.state.picker.installed = Some(vec![TranscriptionModelId::CohereTranscribe2]);
     settle(&mut rt);
     rt.update(|ui, _| onboarding_kit::live::fixture_resume(ui, Page::Try));
     settle(&mut rt);
     let step = |rt: &Runtime<Ui>| rt.state.tour.as_ref().unwrap().flow.step();
     assert_eq!(step(&rt), crate::desktop::onboarding::Step::TryIt);
-    // The practice can be left with Done; Start using Hex closes onboarding.
+    // The practice can be left with Done; Start using Appa closes onboarding.
     tap(&mut rt, "done");
-    tap(&mut rt, "start-using-hex");
-    assert!(rt.state.tour.is_none(), "Start using Hex closes setup");
+    tap(&mut rt, "start-using-appa");
+    assert!(rt.state.tour.is_none(), "Start using Appa closes setup");
     assert!(rt.state.first_run.is_none());
 }
 
@@ -3873,7 +3502,7 @@ fn a_found_model_moves_on_without_a_download_and_back_returns_to_it() {
     assert!(rt.find("model-list").is_some());
     tap(&mut rt, "model1");
     // The service saves the pick and has the found file ready: the list
-    // stays, with no "Setting up Hex" download page.
+    // stays, with no "Setting up Appa" download page.
     rt.state.settings.transcription = TranscriptionSelection {
         model: TranscriptionModelId::ParakeetV3,
         language: "en".into(),
@@ -3885,9 +3514,9 @@ fn a_found_model_moves_on_without_a_download_and_back_returns_to_it() {
         shown.contains(&"Choose a speech model".to_owned()),
         "{shown:?}"
     );
-    assert!(!shown.contains(&"Setting up Hex".to_owned()), "{shown:?}");
+    assert!(!shown.contains(&"Setting up Appa".to_owned()), "{shown:?}");
     assert!(
-        shown.contains(&"Parakeet Unified English".to_owned()),
+        shown.contains(&"Cohere Transcribe 2".to_owned()),
         "the rows stay"
     );
     tap(&mut rt, "continue");
@@ -3895,7 +3524,7 @@ fn a_found_model_moves_on_without_a_download_and_back_returns_to_it() {
     settle(&mut rt);
     let s = rt.state.first_run.as_ref().unwrap();
     assert!(s.had_model, "a model here needs no download pill");
-    assert!(!texts(&rt).contains(&"Setting up Hex".to_owned()));
+    assert!(!texts(&rt).contains(&"Setting up Appa".to_owned()));
     // Back returns to the list to change the pick.
     tap(&mut rt, "back");
     assert!(rt.find("model-list").is_some());
@@ -4205,7 +3834,7 @@ fn with_no_model_found_onboarding_downloads_the_recommended_model_with_no_list()
             matches!(
                 sent(&rt),
                 [Request::ChooseModel {
-                    model: TranscriptionModelId::ParakeetUnifiedEnglish,
+                    model: TranscriptionModelId::CohereTranscribe2,
                     ..
                 }]
             ),
@@ -4215,7 +3844,7 @@ fn with_no_model_found_onboarding_downloads_the_recommended_model_with_no_list()
         let shown = texts(&rt);
         assert!(rt.find("model-list").is_none(), "{scene}: no model list");
         assert!(
-            shown.contains(&"Setting up Hex".to_owned()),
+            shown.contains(&"Setting up Appa".to_owned()),
             "{scene}: {shown:?}"
         );
         assert!(
@@ -4234,7 +3863,7 @@ fn the_onboarding_model_list_starts_the_row_picked_or_the_recommended_one() {
     assert!(matches!(
         sent(&rt),
         [Request::ChooseModel {
-            model: TranscriptionModelId::ParakeetUnifiedEnglish,
+            model: TranscriptionModelId::CohereTranscribe2,
             ..
         }]
     ));
@@ -4293,7 +3922,7 @@ fn a_saved_microphone_that_still_opens_unlisted_stays_chosen() {
 
 #[test]
 fn a_closed_lid_names_the_input_standing_in_for_the_built_in_microphone() {
-    let note = "MacBook Pro Microphone is off while the lid is closed, so Hex listens to Studio Display Microphone";
+    let note = "MacBook Pro Microphone is off while the lid is closed, so Appa listens to Studio Display Microphone";
     let field = microphone_value;
     let mut rt = runtime("mac-microphone-lid-closed", true, TALL_SIZE);
     assert_eq!(
@@ -4320,7 +3949,7 @@ fn a_closed_lid_names_the_input_standing_in_for_the_built_in_microphone() {
 
 #[test]
 fn a_passed_over_bluetooth_default_names_the_input_in_use() {
-    let note = "Alex Pods is Bluetooth, so Hex listens to MacBook Pro Microphone";
+    let note = "Alex Pods is Bluetooth, so Appa listens to MacBook Pro Microphone";
     let mut rt = runtime("mac-microphone-bluetooth", true, TALL_SIZE);
     assert_eq!(
         a11y_value(&rt, "microphone-control").as_deref(),
@@ -4340,7 +3969,7 @@ fn a_passed_over_bluetooth_default_names_the_input_in_use() {
 
 #[test]
 fn a_default_that_bypasses_the_sound_server_says_how_to_fix_it() {
-    let note = "Hex is recording from another sound card, not this microphone. Install pipewire-alsa, then restart Hex.";
+    let note = "Appa is recording from another sound card, not this microphone. Install pipewire-alsa, then restart Appa.";
     let mut rt = runtime("mac-microphone-bluetooth", true, TALL_SIZE);
     assert!(!texts(&rt).contains(&note.to_owned()));
     // Both a picked microphone and System default record from the card.
@@ -4365,12 +3994,12 @@ fn a_listing_change_lists_the_microphones_again() {
     assert!(settings::microphones_outdated(&rt.state));
 }
 
-/// `HEX_ANNOTATE_SNAPS=<folder>` writes the Annotate pane, light and dark,
+/// `APPA_ANNOTATE_SNAPS=<folder>` writes the Annotate pane, light and dark,
 /// tall enough to show How it works.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 #[test]
 fn annotate_pane_snapshots() {
-    let Some(folder) = std::env::var_os("HEX_ANNOTATE_SNAPS") else {
+    let Some(folder) = std::env::var_os("APPA_ANNOTATE_SNAPS") else {
         return;
     };
     let folder = std::path::PathBuf::from(folder);
@@ -4389,9 +4018,9 @@ fn annotate_pane_snapshots() {
 
 // ---------------------------------------------------------------------------
 // Goldens: offscreen GPU renders compared with checked-in PNGs. Set
-// HEX_UPDATE_GOLDENS=1 to rewrite them. Without a GPU adapter they skip,
-// unless HEX_REQUIRE_GPU is set (scripts/check-onboarding.sh).
-// HEX_GOLDEN_RENDERS=<folder> also writes every render there.
+// APPA_UPDATE_GOLDENS=1 to rewrite them. Without a GPU adapter they skip,
+// unless APPA_REQUIRE_GPU is set (scripts/check-onboarding.sh).
+// APPA_GOLDEN_RENDERS=<folder> also writes every render there.
 
 /// One device for every golden, used one render at a time: creating Vulkan
 /// devices from parallel test threads crashed Mesa's RADV on Linux.
@@ -4466,8 +4095,8 @@ fn check_render(scene: &str, dark: bool, pixels: Option<(u32, u32, Vec<u8>)>) {
     let name = format!("{scene}-{}", if dark { "dark" } else { "light" });
     let Some((width, height, pixels)) = pixels else {
         assert!(
-            std::env::var_os("HEX_REQUIRE_GPU").is_none(),
-            "golden {name}: no GPU adapter, and HEX_REQUIRE_GPU is set"
+            std::env::var_os("APPA_REQUIRE_GPU").is_none(),
+            "golden {name}: no GPU adapter, and APPA_REQUIRE_GPU is set"
         );
         eprintln!("skipping golden {name}: no GPU adapter");
         return;
@@ -4631,8 +4260,6 @@ fn goldens() {
             // the toast of the file running with its progress.
             "drop-hover",
             "drop-running",
-            // General's Agent setup sheet, an agent in each state.
-            "mac-settings-agent-setup",
         ] {
             check_golden(scene, dark, PANE_SIZE);
         }
@@ -4643,7 +4270,6 @@ fn goldens() {
     check_golden("language-menu", false, GOLDEN_SIZE);
     // Labs › Only my languages: General's Your languages row and its menu.
     check_golden("auto-languages-menu", false, GOLDEN_SIZE);
-    check_golden("modes-opencode-not-running", false, PANE_SIZE);
     check_golden("output-trust", false, PANE_SIZE);
     check_golden("picker-custom-models", false, PANE_SIZE);
     check_golden("picker-found", false, PANE_SIZE);
@@ -4847,7 +4473,7 @@ fn output_fixes_show_only_with_their_lab_and_fix_this_copies_for_the_sentence() 
     assert!(on.state.output.prompt_copied);
     assert_eq!(
         on.state.output.fix_copied.as_deref(),
-        Some("Um, open code shipped the hex app today.")
+        Some("Um, open code shipped the appa app today.")
     );
     tap(&mut on, "output-vocabulary");
     assert!(on.state.is_modal(Modal::Vocabulary));

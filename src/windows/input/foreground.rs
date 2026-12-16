@@ -1,18 +1,18 @@
 //! What the watchdog needs to know about the window in front when input
-//! reaches the session but not Hex's low-level hooks.
+//! reaches the session but not Appa's low-level hooks.
 //!
 //! Windows does not call a low-level hook for input going to a window of a
 //! higher integrity level than the hook's own (UIPI): an app run as
 //! administrator, Task Manager, an installer. `GetLastInputInfo` still
 //! counts that input, so to the watchdog it looks like a dead hook, and a
 //! fresh install cannot help. The hooks start hearing input again once a
-//! window Hex can see comes to the front, and that foreground change
+//! window Appa can see comes to the front, and that foreground change
 //! re-arms them anyway (`rearm`).
 //!
-//! Only a token Hex can read and that says elevated, with Hex itself known
-//! not to be, counts as such a window. A token Windows will not show Hex
+//! Only a token Appa can read and that says elevated, with Appa itself known
+//! not to be, counts as such a window. A token Windows will not show Appa
 //! proves nothing: anti-cheat handle stripping, protected processes, and
-//! another account's windows at Hex's own level refuse it too, and a
+//! another account's windows at Appa's own level refuse it too, and a
 //! raw-input game behind one may have silenced the hooks (#1901), which
 //! only the watchdog's re-arm recovers.
 //!
@@ -33,12 +33,12 @@ use windows_sys::Win32::System::Threading::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 
-/// Whether a process runs elevated, as far as Hex can tell.
+/// Whether a process runs elevated, as far as Appa can tell.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Elevation {
     Elevated,
     NotElevated,
-    /// Windows refused to show Hex the process's token. Logged, but no
+    /// Windows refused to show Appa the process's token. Logged, but no
     /// evidence of more rights (see the module docs).
     Refused,
     /// The process could not be inspected at all.
@@ -105,20 +105,20 @@ impl Foreground {
     }
 }
 
-/// Whether Hex itself runs elevated, read once: it cannot change while the
+/// Whether Appa itself runs elevated, read once: it cannot change while the
 /// process runs.
-pub(super) fn hex_elevation() -> Elevation {
-    static HEX: OnceLock<Elevation> = OnceLock::new();
+pub(super) fn appa_elevation() -> Elevation {
+    static APPA: OnceLock<Elevation> = OnceLock::new();
     // SAFETY: the pseudo-handle of the current process needs no closing.
-    *HEX.get_or_init(|| unsafe { process_elevation(GetCurrentProcess()) })
+    *APPA.get_or_init(|| unsafe { process_elevation(GetCurrentProcess()) })
 }
 
-/// Whether Windows surely keeps the foreground's input from Hex's hooks:
-/// its token says elevated and Hex's says not. Anything less certain
+/// Whether Windows surely keeps the foreground's input from Appa's hooks:
+/// its token says elevated and Appa's says not. Anything less certain
 /// re-arms, since a needless re-arm is cheap and a wrong skip leaves the
 /// shortcut dead.
-pub(super) fn blocks_hooks(foreground: Elevation, hex: Elevation) -> bool {
-    foreground == Elevation::Elevated && hex == Elevation::NotElevated
+pub(super) fn blocks_hooks(foreground: Elevation, appa: Elevation) -> bool {
+    foreground == Elevation::Elevated && appa == Elevation::NotElevated
 }
 
 /// The file name of `process`'s executable.
@@ -183,7 +183,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_readable_elevated_window_over_a_plain_hex_skips_the_rearm() {
+    fn only_a_readable_elevated_window_over_a_plain_appa_skips_the_rearm() {
         use Elevation::*;
         assert!(blocks_hooks(Elevated, NotElevated));
         // A refused token proves no extra rights: an anti-cheat game behind
@@ -191,10 +191,10 @@ mod tests {
         assert!(!blocks_hooks(Refused, NotElevated));
         assert!(!blocks_hooks(Unknown, NotElevated));
         assert!(!blocks_hooks(NotElevated, NotElevated));
-        // Hex's own elevation must be known to be plain.
+        // Appa's own elevation must be known to be plain.
         assert!(!blocks_hooks(Elevated, Unknown));
         assert!(!blocks_hooks(Elevated, Refused));
-        // An elevated Hex hears elevated windows too.
+        // An elevated Appa hears elevated windows too.
         assert!(!blocks_hooks(Elevated, Elevated));
     }
 }

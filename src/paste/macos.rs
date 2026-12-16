@@ -14,19 +14,14 @@ use objc2_foundation::{NSArray, NSData, NSString};
 use super::clipboard_restore::{
     CLIPBOARD_RESTORE_DELAY, ClipboardRestore as SharedClipboardRestore, RestoreDecision,
 };
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 use super::recent;
 use super::settle::PasteSettleGate;
 use crate::continuation::{Continuation, InputActivity};
 use crate::keyboard;
 
-mod audio;
 mod chromium;
 mod promise;
-
-pub(crate) fn audio_fits_wav_cap(sample_count: usize) -> bool {
-    audio::fits_wav_cap(sample_count)
-}
 
 /// Every paste into another app since this process started, bumped before
 /// the app is touched. A watch that outlives its paste compares it to tell a
@@ -48,7 +43,7 @@ pub(crate) fn note_paste() {
 }
 
 pub struct Paster {
-    #[cfg_attr(not(hex_capture), allow(dead_code))]
+    #[cfg_attr(not(appa_capture), allow(dead_code))]
     pub(super) clipboard: Retained<NSPasteboard>,
     pub(super) activity: InputActivity,
     pub(super) continuation: Continuation,
@@ -80,7 +75,7 @@ pub(super) struct PreparedClipboard {
     capture_ms: u128,
 }
 
-/// How Hex inserts a dictation into an app that can't take a paste.
+/// How Appa inserts a dictation into an app that can't take a paste.
 enum Typing {
     /// Type the text as fast as its events post: Chromium 155 and 156 can drop
     /// a ⌘V that races their own pasteboard change notification.
@@ -115,19 +110,19 @@ type CfDataRef = *const c_void;
 const CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
 const BAD_PASTEBOARD_FLAVOR: i32 = -25133;
 const DUPLICATE_PASTEBOARD_FLAVOR: i32 = -25134;
-// Microsoft's Windows App (formerly Microsoft Remote Desktop) reads Hex's
-// synthetic ⌘V as a bare "v" (#1048), so Hex types its dictation instead,
+// Microsoft's Windows App (formerly Microsoft Remote Desktop) reads Appa's
+// synthetic ⌘V as a bare "v" (#1048), so Appa types its dictation instead,
 // one paced key at a time.
 const REMOTE_DESKTOP_CLIENTS: &[&str] = &["com.microsoft.rdc.macos", "com.microsoft.windowsapp"];
 // Omnissa Horizon deployments often disable clipboard redirection, so a paste
-// inserts nothing (#3601). With Labs › Type into Omnissa Horizon on, Hex types
+// inserts nothing (#3601). With Labs › Type into Omnissa Horizon on, Appa types
 // into its client the same paced way.
 const HORIZON_CLIENT: &str = "com.omnissa.horizon.client.mac";
 const SYSTEM_TRANSLATED_FLAVOR: u32 = 1 << 8;
 /// `kPasteboardFlavorPromised`: the owner provides the data only when asked.
 const PROMISED_FLAVOR: u32 = 1 << 9;
 /// File promises: asking for one makes the source app write the file, and a
-/// restored copy can't be fulfilled, since Hex then owns the clipboard.
+/// restored copy can't be fulfilled, since Appa then owns the clipboard.
 const FILE_PROMISE_FLAVORS: &[&str] = &[
     "com.apple.pasteboard.promised-file-url",
     "com.apple.pasteboard.promised-file-content-type",
@@ -231,7 +226,7 @@ impl Paster {
             .clipboard_restore
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        // The clipboard still holds Hex's last paste, whose pending restore
+        // The clipboard still holds Appa's last paste, whose pending restore
         // already keeps the user's own clipboard.
         if restore.holds(&change_count) {
             return;
@@ -254,24 +249,12 @@ impl Paster {
     /// spacing, are part of what the app holds and so of what a watch
     /// compares. Copy-only returns an empty string, as nothing was inserted.
     pub fn paste(&mut self, text: &str, mode: PasteMode) -> Result<String> {
-        self.paste_with_audio(text, mode, None)
-    }
-
-    /// Like [`Self::paste`], optionally attaching 16 kHz mono dictation audio
-    /// when pasting through the clipboard into the OpenCode desktop app
-    /// (Labs › Paste dictation audio). Every other mode and target ignores it.
-    pub fn paste_with_audio(
-        &mut self,
-        text: &str,
-        mode: PasteMode,
-        audio: Option<&[f32]>,
-    ) -> Result<String> {
         if matches!(mode, PasteMode::CopyOnly) {
             self.copy_only(text)?;
             return Ok(String::new());
         }
         if matches!(mode, PasteMode::Send) {
-            let inserted = self.paste_with_audio(text, PasteMode::Continue, audio)?;
+            let inserted = self.paste(text, PasteMode::Continue)?;
             self.continuation.clear();
             return Ok(inserted);
         }
@@ -282,20 +265,15 @@ impl Paster {
             keyboard::post_return_paced(super::pacing::return_gap(bundle_id.as_deref()))?;
             return Ok(String::new());
         }
-        self.insert_text(text, mode, None, audio)
+        self.insert_text(text, mode, None)
     }
 
     /// A selected dictation is text only. The picker has no route, Return,
     /// or copy-only mode, and it never activates another app.
-    #[cfg(hex_capture)]
+    #[cfg(appa_capture)]
     pub(super) fn insert_recent_text(&mut self, text: &str, target: &recent::Target) -> Result<()> {
-        self.insert_text(
-            text,
-            PasteMode::Continue,
-            Some(&|| target.unchanged()),
-            None,
-        )
-        .map(drop)
+        self.insert_text(text, PasteMode::Continue, Some(&|| target.unchanged()))
+            .map(drop)
     }
 
     fn insert_text(
@@ -303,7 +281,6 @@ impl Paster {
         text: &str,
         mode: PasteMode,
         target: Option<&dyn Fn() -> bool>,
-        audio: Option<&[f32]>,
     ) -> Result<String> {
         // Before the clipboard is touched: macOS 27.3 drops ⌘V silently for a
         // process without the posting grant, which would otherwise look like
@@ -341,9 +318,7 @@ impl Paster {
                 self.type_into_frontmost(&text, joinable, typing, focused)?
             }
             Some(_) => return Err(eyre!("paste target changed")),
-            None => {
-                self.paste_through_clipboard(&text, joinable, bundle_id.as_deref(), audio, focused)?
-            }
+            None => self.paste_through_clipboard(&text, joinable, bundle_id.as_deref(), focused)?,
         }
         self.continuation.record(revision, joinable, text.clone());
         Ok(text)
@@ -418,7 +393,6 @@ impl Paster {
         text: &str,
         joinable: bool,
         bundle_id: Option<&str>,
-        audio: Option<&[f32]>,
         focused: impl Fn() -> bool,
     ) -> Result<()> {
         let generation = {
@@ -429,7 +403,7 @@ impl Paster {
             let previous_change_count = self.clipboard.changeCount();
             let prepared = self.prepared_clipboard.take();
             let previous = if restore.holds(&previous_change_count) {
-                // A back-to-back paste: the clipboard holds Hex's last
+                // A back-to-back paste: the clipboard holds Appa's last
                 // transcript, and its pending restore keeps the original.
                 tracing::debug!("kept the pending restore's clipboard without a snapshot");
                 None
@@ -454,7 +428,7 @@ impl Paster {
                 return Err(eyre!("paste target changed"));
             }
             if self.clipboard.changeCount() != previous_change_count {
-                return Err(eyre!("clipboard changed while Hex was preserving it"));
+                return Err(eyre!("clipboard changed while Appa was preserving it"));
             }
             // Standalone text starts its own sentence, once the clipboard is
             // safely preserved; a failure before this leaves the continuation
@@ -464,13 +438,9 @@ impl Paster {
             }
             // Read as the paste commits, so the toggle applies at once.
             let keep = crate::labs::keep_on_clipboard();
-            let audio_wav = audio::prepare_for_paste(bundle_id, audio);
             // A restored paste is offered lazily whenever AppKit can serve the
             // read, so its restore can wait for the target to ask for it.
-            // Audio+text pastes are always written eagerly.
-            let written = if let Some(wav) = &audio_wav {
-                audio::write_clipboard_audio_and_text(&self.clipboard, text, wav).map(|()| None)
-            } else if !keep && promise::reads_can_be_served() {
+            let written = if !keep && promise::reads_can_be_served() {
                 promise::offer_lazily(&self.clipboard, text).map(Some)
             } else {
                 write_clipboard_text(&self.clipboard, text, !keep).map(|()| None)
@@ -478,7 +448,7 @@ impl Paster {
             let lazy = match written {
                 Ok(lazy) => lazy,
                 Err(error) => {
-                    // Without a snapshot the clipboard held Hex's own transcript:
+                    // Without a snapshot the clipboard held Appa's own transcript:
                     // the pending restore's original comes back now instead.
                     let previous = previous.or_else(|| restore.take_pending(|_| true));
                     if let Some(previous) = &previous
@@ -491,20 +461,7 @@ impl Paster {
             };
             if keep {
                 restore.keep();
-                if audio_wav.is_some() {
-                    let inserted_change_count = self.clipboard.changeCount();
-                    let text_only = audio::text_only_snapshot(text);
-                    Some((
-                        restore.register(
-                            Some(text_only),
-                            previous_change_count,
-                            inserted_change_count,
-                        ),
-                        None,
-                    ))
-                } else {
-                    None
-                }
+                None
             } else {
                 let inserted_change_count = self.clipboard.changeCount();
                 // A lazy paste nobody reads is written out as the text itself,
@@ -557,8 +514,8 @@ impl Paster {
                             match (after, &lazy) {
                                 (AfterPaste::KeepDictation, Some((_, text))) => {
                                     // Written out, not left lazy: the text then
-                                    // outlives Hex, and the next paste snapshots
-                                    // it without asking Hex's main thread.
+                                    // outlives Appa, and the next paste snapshots
+                                    // it without asking Appa's main thread.
                                     tracing::warn!(
                                         "nothing read the paste; left the dictation on the clipboard"
                                     );
@@ -779,7 +736,7 @@ fn should_preserve_flavor(flags: u32, has_authoritative_flavor: bool) -> bool {
 
 /// A file promise the source app hasn't fulfilled yet. Reading it would make
 /// that app write the file (a hang on a large Finder or design-tool copy),
-/// and the copy Hex restored could never be fulfilled, so it is skipped.
+/// and the copy Appa restored could never be fulfilled, so it is skipped.
 /// Every other promised format is read and restored as data.
 fn is_unfulfilled_file_promise(flags: u32, data_type: &str) -> bool {
     flags & PROMISED_FLAVOR != 0
@@ -1142,7 +1099,7 @@ mod tests {
     }
 
     #[test]
-    fn a_clipboard_holding_hexs_own_paste_is_not_snapshotted_again() {
+    fn a_clipboard_holding_appas_own_paste_is_not_snapshotted_again() {
         let _test = PASTEBOARD_TEST.lock().unwrap();
         let clipboard = NSPasteboard::pasteboardWithUniqueName();
         write_clipboard_text(&clipboard, "first dictation", true).unwrap();
@@ -1414,10 +1371,10 @@ mod tests {
         let clipboard = NSPasteboard::pasteboardWithUniqueName();
         let expected = [
             vec![
-                ("com.hex.fixture.text", b"text".to_vec()),
-                ("com.hex.fixture.rich", b"rich text".to_vec()),
+                ("com.appa.fixture.text", b"text".to_vec()),
+                ("com.appa.fixture.rich", b"rich text".to_vec()),
             ],
-            vec![("com.hex.fixture.image", vec![1, 2, 3, 4])],
+            vec![("com.appa.fixture.image", vec![1, 2, 3, 4])],
         ];
         let items = expected
             .iter()
@@ -1448,7 +1405,7 @@ mod tests {
         let item = NSPasteboardItem::new();
         assert!(item.setData_forType(
             &NSData::with_bytes(b"first"),
-            &NSString::from_str("com.hex.fixture.first")
+            &NSString::from_str("com.appa.fixture.first")
         ));
         clipboard.clearContents();
         write_items(&clipboard, &[item]).unwrap();
@@ -1466,7 +1423,7 @@ mod tests {
         let item = NSPasteboardItem::new();
         assert!(item.setData_forType(
             &NSData::with_bytes(b"second"),
-            &NSString::from_str("com.hex.fixture.second")
+            &NSString::from_str("com.appa.fixture.second")
         ));
         clipboard.clearContents();
         write_items(&clipboard, &[item]).unwrap();

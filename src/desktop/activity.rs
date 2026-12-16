@@ -130,13 +130,13 @@ pub(crate) fn failure_explanation(message: &str) -> String {
 /// One line describing `event` for the Activity pane.
 pub(crate) fn event_summary(event: &VoiceEvent) -> String {
     match event {
-        VoiceEvent::SessionStarted { .. } => "Hex session started".into(),
+        VoiceEvent::SessionStarted { .. } => "Appa session started".into(),
         VoiceEvent::State { state, device, .. } => match state {
             VoiceState::Sleeping => "Voice commands went to sleep".into(),
             VoiceState::Listening => format!("Voice commands resumed on {device}"),
             VoiceState::Dictating => format!("Dictation started on {device}"),
             VoiceState::Transcribing => "Dictation is being transcribed".into(),
-            VoiceState::Stopping => "Hex is stopping".into(),
+            VoiceState::Stopping => "Appa is stopping".into(),
         },
         VoiceEvent::Transcript {
             phase,
@@ -162,7 +162,7 @@ pub(crate) fn event_summary(event: &VoiceEvent) -> String {
             let heard = if heard.is_empty() { "speech" } else { heard };
             match outcome {
                 CommandOutcome::Ignored => format!("Ignored \"{heard}\""),
-                CommandOutcome::Woke => format!("\"{heard}\" woke Hex"),
+                CommandOutcome::Woke => format!("\"{heard}\" woke Appa"),
                 CommandOutcome::Slept => format!("\"{heard}\" put voice commands to sleep"),
                 CommandOutcome::Submitted => format!("Sent {command} for \"{heard}\""),
                 CommandOutcome::Executed => format!("Ran {command} for \"{heard}\""),
@@ -173,17 +173,10 @@ pub(crate) fn event_summary(event: &VoiceEvent) -> String {
             phase,
             text,
             processing,
-            reason,
             ..
         } => {
             let description = match phase {
                 DictationPhase::Started => "Dictation started".into(),
-                DictationPhase::Discarded
-                    if reason.as_deref()
-                        == Some(crate::desktop::events::VOICE_PROMPT_NOTHING_REASON) =>
-                {
-                    crate::desktop::i18n::tr("The voice prompt asked for nothing").to_owned()
-                }
                 DictationPhase::Discarded => "A brief dictation was discarded".into(),
                 DictationPhase::Cancelled => "Dictation was cancelled".into(),
                 DictationPhase::Transcribing => "Dictation is being transcribed".into(),
@@ -241,21 +234,6 @@ fn text_or(prefix: &str, text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_voice_prompt_nothing_discard_says_so() {
-        let event = VoiceEvent::Dictation {
-            timestamp_ms: 1,
-            phase: DictationPhase::Discarded,
-            text: String::new(),
-            processing: None,
-            reason: Some(crate::desktop::events::VOICE_PROMPT_NOTHING_REASON.into()),
-        };
-        assert_eq!(
-            event_summary(&event),
-            crate::desktop::i18n::tr("The voice prompt asked for nothing")
-        );
-    }
 
     #[test]
     fn projects_latest_state_and_device() {
@@ -415,7 +393,7 @@ mod tests {
         assert_eq!(
             failure_explanation(crate::paste::POST_EVENT_REFUSED),
             crate::desktop::i18n::tr(crate::paste::POST_EVENT_REFUSED),
-            "a refused paste names the pane to add Hex to"
+            "a refused paste names the pane to add Appa to"
         );
         assert_eq!(
             failure_explanation(crate::paste::WINDOWS_PASTE_BLOCKED),

@@ -15,14 +15,14 @@ pub(super) fn capture_refusal(other_recording: bool, suspended: bool) -> Option<
     } else if suspended {
         Some(ControlReply::error(
             "busy",
-            "Hex is recording a shortcut in Settings or reopening the microphone; try again",
+            "Appa is recording a shortcut in Settings or reopening the microphone; try again",
         ))
     } else {
         None
     }
 }
 
-/// A `hex paste-last` (or the menu bar's Paste Last Dictation) waits for
+/// A `appa paste-last` (or the menu bar's Paste Last Dictation) waits for
 /// every capture and shortcut gesture to end: pasting cancels the audio
 /// owner's capture, which would strand the machine that started it.
 pub(super) fn paste_last_refusal(capture_active: bool) -> Option<ControlReply> {
@@ -39,7 +39,7 @@ pub(super) fn paste_last_refusal(capture_active: bool) -> Option<ControlReply> {
 /// shortcut dictation records. An Annotate capture or a meeting recording
 /// never does: neither owns the paste target, so a tap or a hold works
 /// over either and neither stops.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub(super) fn paste_picker_paused(
     shortcuts_suspended: bool,
     programmatic: bool,

@@ -38,7 +38,7 @@ pub fn meeting_api_status() -> bool {
     feature_on(Feature::MeetingApiStatus)
 }
 
-/// A meeting recording can mute Hex's microphone without stopping: its
+/// A meeting recording can mute Appa's microphone without stopping: its
 /// packets stay the same length and go silent, so the call's audio keeps
 /// recording and no "You" line is produced (macOS; read as each microphone
 /// packet reaches the track, so turning the lab off restores audio at once,
@@ -55,7 +55,7 @@ pub fn meeting_shortcut() -> bool {
     feature_on(Feature::MeetingShortcut)
 }
 
-/// Labs › Meeting events for other apps: `hex status` and `/control` name
+/// Labs › Meeting events for other apps: `appa status` and `/control` name
 /// the meeting being recorded or transcribed, and `GET /meetings/events?events=lifecycle`
 /// also streams its start, stop, transcribing, discard, and failure (every
 /// OS; read as each status answers, each subscriber connects, and each
@@ -87,23 +87,6 @@ pub fn speaker_diarization() -> bool {
     feature_on(Feature::SpeakerDiarization)
 }
 
-/// Labs › Meeting radar: mute call playback to your ears while Hex keeps
-/// recording and transcribing, and show a quiet alert card on the recording
-/// pill when remote speakers mention watched names or topics (macOS developer
-/// builds; read at capture, the recording pill, and the watcher).
-pub fn meeting_radar() -> bool {
-    feature_on(Feature::MeetingRadar)
-}
-
-/// Normalized watch terms for Labs › Meeting radar.
-pub fn meeting_radar_terms() -> Vec<String> {
-    ensure_loaded();
-    MEETING_RADAR_TERMS
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
-}
-
 /// Labs › Google Meet speaker names: while a meeting records a
 /// call in a browser, read the installed Google Meet app's window for who is
 /// speaking (Windows; read where the speaker reader starts and at each of
@@ -114,7 +97,7 @@ pub fn meet_app_speaker_names() -> bool {
 }
 
 /// Labs › Hide meeting timer in menu bar: while a meeting records on macOS,
-/// omit the elapsed-time text beside Hex's recording icon in the menu bar
+/// omit the elapsed-time text beside Appa's recording icon in the menu bar
 /// (read on each status-item refresh, so toggling takes effect at once).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn hide_meeting_menu_bar_timer() -> bool {
@@ -135,18 +118,9 @@ pub fn microphone_key() -> bool {
     feature_on(Feature::MicrophoneKeyAlone)
 }
 
-/// The mode's OpenCode rewrite is given the text around the cursor as
-/// context, read once as the capture becomes real (macOS; read by the
-/// listener at its hold threshold, its control start, or the released
-/// microphone opening).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn cursor_context() -> bool {
-    feature_on(Feature::CursorContext)
-}
-
 /// A finished Annotate capture copies to the clipboard as one light zip file
 /// rather than its image and summary (read where a written capture is copied).
-#[cfg_attr(not(hex_capture), allow(dead_code))]
+#[cfg_attr(not(appa_capture), allow(dead_code))]
 pub fn copy_capture_zip() -> bool {
     feature_on(Feature::CopyCaptureZip)
 }
@@ -154,33 +128,9 @@ pub fn copy_capture_zip() -> bool {
 /// Labs › Shortcut pastes a capture: pressing the Annotate shortcut while a
 /// finished capsule shows Paste (and no list is open) pastes, as clicking
 /// Paste does (macOS; read on every poll of the capsule).
-#[cfg_attr(not(hex_capture), allow(dead_code))]
+#[cfg_attr(not(appa_capture), allow(dead_code))]
 pub fn annotate_shortcut_pastes() -> bool {
     feature_on(Feature::AnnotateShortcutPastes)
-}
-
-/// Labs › Suggest the last session: a hand pick is remembered per site,
-/// terminal folder or app and leads the next capture's suggestions (read
-/// where a capture's route is judged and where a pick is sent).
-#[cfg_attr(not(hex_capture), allow(dead_code))]
-pub fn annotate_last_session() -> bool {
-    feature_on(Feature::AnnotateLastSession)
-}
-
-/// Labs › Repeat the last send: a capture made minutes after a
-/// hand pick for the same site, terminal folder or app is sent there after
-/// the Undo countdown (read where a capture's route is judged and answered).
-#[cfg_attr(not(hex_capture), allow(dead_code))]
-pub fn annotate_repeat_send() -> bool {
-    feature_on(Feature::AnnotateRepeatSend)
-}
-
-/// Labs › Arrow keys pick a session: a finished capture opens its top
-/// sessions and takes the arrow keys, Return and Escape for them (macOS;
-/// read on every poll of the capsule).
-#[cfg_attr(not(hex_capture), allow(dead_code))]
-pub fn annotate_arrow_suggestions() -> bool {
-    feature_on(Feature::AnnotateArrowSuggestions)
 }
 
 /// A kept dictation recording may be copied from History and the menu bar or
@@ -211,14 +161,6 @@ pub(crate) fn copy_dictation_audio_enabled_under(
 /// clipboard being restored (read as each paste commits).
 pub fn keep_on_clipboard() -> bool {
     feature_on(Feature::KeepOnClipboard)
-}
-
-/// When dictating into the OpenCode desktop app, paste the dictation's audio
-/// alongside the words without saving anything to disk (macOS; read as a
-/// capture is submitted and again as its paste commits).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn paste_dictation_audio() -> bool {
-    feature_on(Feature::PasteDictationAudio)
 }
 
 /// A dictation goes to the clipboard and is never pasted (macOS and
@@ -276,37 +218,6 @@ pub fn italian_cleanup() -> bool {
     feature_on(Feature::ItalianCleanup)
 }
 
-/// Labs › Clean up with Apple Intelligence: one on-device pass over each
-/// macOS dictation (read as each dictation's processing starts, and for the
-/// HUD's processing stage).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn clean_up() -> bool {
-    feature_on(Feature::CleanUpWithAppleIntelligence)
-}
-
-/// Labs › Neutral voice: a dictation in a mode that opts in is rewritten into
-/// plain, neutral wording on this Mac, instead of the OpenCode rewrite and
-/// the cleanup (read as each dictation's processing starts, and for the HUD's
-/// processing stage).
-pub fn neutral_voice() -> bool {
-    feature_on(Feature::NeutralVoice)
-}
-
-/// Labs › Rewrite as a prompt: a dictation in a mode that opts in is
-/// restructured into a short prompt for a coding agent on this Mac, instead
-/// of the OpenCode rewrite and the cleanup (read as each dictation's
-/// processing starts, and for the HUD's processing stage).
-pub fn prompt_rewrite() -> bool {
-    feature_on(Feature::PromptRewrite)
-}
-
-/// Labs › Paste short dictations fast: a dictation under its
-/// mode's word cutoff pastes without the OpenCode rewrite (read as each
-/// dictation's processing starts).
-pub fn skip_short_rewrites() -> bool {
-    feature_on(Feature::SkipShortRewrites)
-}
-
 /// A pasted dictation gets one leading space when the character before the
 /// cursor asks for one (macOS; read as each paste commits).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -353,7 +264,7 @@ pub fn parakeet_ultra() -> bool {
 }
 
 /// Labs › Dictation stats: History's summary of retained dictations, the
-/// daily rollup that outlives retention, and `hex history stats` (read as
+/// daily rollup that outlives retention, and `appa history stats` (read as
 /// each entry is recorded, when the History pane reloads, and when the
 /// command starts). Off, the rollup is never written or read.
 pub fn history_stats() -> bool {
@@ -478,7 +389,7 @@ pub fn liquid_glass_hud() -> bool {
     feature_on(Feature::LiquidGlassHud)
 }
 
-/// Labs › Classic indicator: the dictation HUD draws Hex's classic slim red
+/// Labs › Classic indicator: the dictation HUD draws Appa's classic slim red
 /// recording bar and processing orb instead of Dot scope (every OS; read at
 /// HUD placement, hover-lock gating, event handling, and frame rendering).
 pub fn classic_indicator() -> bool {
@@ -489,15 +400,6 @@ pub fn classic_indicator() -> bool {
 /// set instead of Classic keys (every OS; read as each sound plays).
 pub fn rise_and_fall_sounds() -> bool {
     feature_on(Feature::RiseAndFallSounds)
-}
-
-/// Labs › Voice remote: short standalone spoken commands scroll the
-/// OpenCode or frontmost window and switch OpenCode sessions silently, with
-/// a brief HUD echo and no paste (macOS developer builds; read only when a
-/// shortcut capture starts or finishes, so nothing runs while the lab is off).
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn voice_remote() -> bool {
-    feature_on(Feature::VoiceRemote)
 }
 
 /// Dictation's microphone opens through Apple's voice processing, so Control
@@ -516,7 +418,7 @@ pub fn keep_bluetooth_mic_warm() -> bool {
     feature_on(Feature::KeepBluetoothMicWarm)
 }
 
-/// Labs › Pick the microphone from the CLI: `hex dictation --mic` records
+/// Labs › Pick the microphone from the CLI: `appa dictation --mic` records
 /// one dictation from the microphone named (macOS; read by each control
 /// request that names one).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -551,7 +453,7 @@ pub fn airpods_direct_capture() -> bool {
 }
 
 /// Keep supported AirPods in 48 kHz stereo with faster microphone startup
-/// while Hex uses them to dictate on macOS 26 or later, instead of switching
+/// while Appa uses them to dictate on macOS 26 or later, instead of switching
 /// to call-quality mono (macOS; read where the AirPods audio session opens
 /// and on each owner reconcile pass).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -622,7 +524,7 @@ pub fn unified_capture() -> bool {
 }
 
 /// Annotate's rolling 15 s display replay buffer (`SCClipBufferingOutput`,
-/// macOS 27+; read where the replay worker starts and on each `hex capture
+/// macOS 27+; read where the replay worker starts and on each `appa capture
 /// replay`).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn annotate_replay() -> bool {
@@ -637,7 +539,7 @@ pub fn speakers_only() -> bool {
     feature_on(Feature::SpeakersOnly)
 }
 
-/// The menu bar offers Pause Hex, and every capture shortcut is inert while
+/// The menu bar offers Pause Appa, and every capture shortcut is inert while
 /// it is paused (macOS; read each time the status item refreshes, as each
 /// shortcut's suspension is read, and when settings change so turning the
 /// lab off resumes).
@@ -664,7 +566,7 @@ pub fn calendar_menu() -> bool {
 }
 
 /// A physical Caps Lock press starts and stops dictation, and its light
-/// follows Hex's recording and processing (macOS; read by the listener on
+/// follows Appa's recording and processing (macOS; read by the listener on
 /// every pass and by the event tap and HID tracker through their own flag).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn caps_lock_dictation() -> bool {
@@ -703,30 +605,6 @@ pub fn auto_languages() -> Option<Vec<String>> {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn middle_mouse_dictation() -> bool {
     feature_on(Feature::MiddleMouseDictation)
-}
-
-/// A spoken trigger phrase inside a dictation turns what follows it into a
-/// one-off instruction for the mode's OpenCode model (read as each
-/// dictation's processing starts). An organization's
-/// DisableOpenCodeProcessing lock reads as off.
-pub fn voice_prompt() -> bool {
-    voice_prompt_under(crate::policy::Policy::current())
-}
-
-/// [`voice_prompt`] under an explicit policy, so its managed lock is read
-/// where the gate is tested.
-pub(crate) fn voice_prompt_under(policy: crate::policy::Policy) -> bool {
-    feature_on(Feature::VoicePrompt) && !policy.locks(crate::policy::Lock::OpenCodeProcessing)
-}
-
-/// The words that start a voice prompt (read as each dictation's processing
-/// starts, only while [`voice_prompt`] is on).
-pub fn voice_prompt_phrase() -> String {
-    ensure_loaded();
-    VOICE_PROMPT_PHRASE
-        .read()
-        .unwrap_or_else(|error| error.into_inner())
-        .clone()
 }
 
 /// Labs › Stop phrase: a spoken phrase at the end of a hands-free dictation
@@ -823,14 +701,6 @@ pub fn caps_lock_slow_blink() -> bool {
     CAPS_LOCK_SLOW_BLINK.load(Ordering::Acquire)
 }
 
-/// A service running in the default WSL distribution is used ahead of a
-/// Windows one when it answers; the Windows registration is the fallback when
-/// WSL answers nothing (Windows; read as each service search starts).
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-pub fn opencode_in_wsl() -> bool {
-    feature_on(Feature::OpenCodeInWsl)
-}
-
 /// The local API's `POST /transcriptions` and `POST /streams/{id}/finish`
 /// accept `process=global` (read where each request's route starts and by
 /// the capabilities answer).
@@ -896,7 +766,7 @@ pub fn keep_cancelled_words() -> bool {
     feature_on(Feature::KeepCancelledWords)
 }
 
-/// Labs › Agent tools for captures: `hex annotate inspect`, `zoom`, `frames`,
+/// Labs › Agent tools for captures: `appa annotate inspect`, `zoom`, `frames`,
 /// and `skill` read a capture bundle in the CLI process (read by each of those
 /// commands, in a process that never applied settings). An Annotate lock holds
 /// it off even with its saved switch on.

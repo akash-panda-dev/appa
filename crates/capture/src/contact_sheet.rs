@@ -25,7 +25,7 @@ pub fn save(frame: &RgbaFrame, path: &Path) -> Result<()> {
     } else {
         crate::render::encode_png(frame)?
     };
-    crate::routing::undo::write_private(path, &bytes)?;
+    crate::bundle::write_private(path, &bytes)?;
     Ok(())
 }
 

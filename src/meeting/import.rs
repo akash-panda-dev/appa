@@ -26,13 +26,13 @@ unsafe extern "C" {
     /// Converts `input` to a 16 kHz mono float WAV at `output`, answering 0
     /// on success and a message in `error` otherwise. `cancelled` is asked
     /// between decode blocks; a nonzero answer stops the conversion.
-    fn hex_meeting_import_decode(
+    fn appa_meeting_import_decode(
         input: *const c_char,
         output: *const c_char,
         cancelled: extern "C" fn() -> c_int,
         error: *mut *mut c_char,
     ) -> i32;
-    fn hex_meeting_import_free_string(string: *mut c_char);
+    fn appa_meeting_import_free_string(string: *mut c_char);
 }
 
 /// Imports `source` as a finished meeting. Runs on its own worker thread;
@@ -49,7 +49,7 @@ pub(crate) fn import(source: &Path) -> Result<MeetingManifest> {
     }
     let (_, selection) = crate::app_settings::transcription_selection();
     let model = crate::transcription::models::validate(&selection)?;
-    if !crate::transcription::models::is_installed(&model, &selection.language) {
+    if !crate::transcription::models::is_installed(&model) {
         return Err(eyre!("{} is not installed", model.name));
     }
 
@@ -72,7 +72,7 @@ pub(crate) fn import(source: &Path) -> Result<MeetingManifest> {
         sync_file(&marker)?;
         sync_directory(&directory)?;
         if crate::desktop::process_exit::quitting() {
-            return Err(eyre!("Hex is quitting; the audio was not imported"));
+            return Err(eyre!("Appa is quitting; the audio was not imported"));
         }
         let decoded = directory.join("system.importing.wav");
         decode(source, &decoded)?;
@@ -164,7 +164,7 @@ pub(crate) fn import(source: &Path) -> Result<MeetingManifest> {
         write_manifest(&directory, &manifest)?;
         tracing::info!(
             meeting = id,
-            "Hex quit before an imported transcript ran; it finishes at the next launch"
+            "Appa quit before an imported transcript ran; it finishes at the next launch"
         );
         return Ok(manifest);
     }
@@ -200,8 +200,8 @@ fn wav_samples(path: &Path) -> Result<u64> {
 }
 
 /// Decodes through the native bridge and, when it stops partway (Core Audio
-/// can refuse a block mid-file in an AAC `.m4a` that `hex transcribe` reads
-/// whole), decodes the same file again through the pieces reader `hex
+/// can refuse a block mid-file in an AAC `.m4a` that `appa transcribe` reads
+/// whole), decodes the same file again through the pieces reader `appa
 /// transcribe` uses. A file neither reads keeps the native error.
 fn decode(input: &Path, output: &Path) -> Result<()> {
     let native = match decode_natively(input, output) {
@@ -227,7 +227,7 @@ fn decode(input: &Path, output: &Path) -> Result<()> {
 }
 
 /// Writes `input` as a 16 kHz mono float WAV at `output` one piece at a
-/// time, as `hex transcribe` reads it, so a long file never loads whole.
+/// time, as `appa transcribe` reads it, so a long file never loads whole.
 fn decode_in_pieces(input: &Path, output: &Path) -> Result<()> {
     use crate::transcription::pieces::Pieces;
 
@@ -243,7 +243,7 @@ fn decode_in_pieces(input: &Path, output: &Path) -> Result<()> {
     let mut wrote = false;
     while let Some(piece) = pieces.next().map_err(|error| eyre!("{error:?}"))? {
         if crate::desktop::process_exit::quitting() {
-            return Err(eyre!("Hex is quitting; the audio was not imported"));
+            return Err(eyre!("Appa is quitting; the audio was not imported"));
         }
         for sample in &piece {
             writer.write_sample(*sample)?;
@@ -263,10 +263,15 @@ fn decode_natively(input: &Path, output: &Path) -> Result<()> {
     let mut error = ptr::null_mut();
     // SAFETY: both paths are NUL-terminated strings that outlive the call;
     // the bridge writes only the output file and, on failure, an owned
-    // message into `error`. The cancellation callback reads Hex's quit flag
+    // message into `error`. The cancellation callback reads Appa's quit flag
     // and captures nothing.
     let status = unsafe {
-        hex_meeting_import_decode(input.as_ptr(), output.as_ptr(), hex_is_quitting, &mut error)
+        appa_meeting_import_decode(
+            input.as_ptr(),
+            output.as_ptr(),
+            appa_is_quitting,
+            &mut error,
+        )
     };
     if status == 0 {
         return Ok(());
@@ -274,8 +279,8 @@ fn decode_natively(input: &Path, output: &Path) -> Result<()> {
     Err(take_error(error))
 }
 
-/// The bridge's cancellation check: Hex's own quit flag.
-extern "C" fn hex_is_quitting() -> c_int {
+/// The bridge's cancellation check: Appa's own quit flag.
+extern "C" fn appa_is_quitting() -> c_int {
     if crate::desktop::process_exit::quitting() {
         1
     } else {
@@ -285,7 +290,7 @@ extern "C" fn hex_is_quitting() -> c_int {
 
 fn take_error(error: *mut c_char) -> color_eyre::Report {
     if error.is_null() {
-        return eyre!("Hex could not read this audio file");
+        return eyre!("Appa could not read this audio file");
     }
     // SAFETY: the bridge answers a NUL-terminated string it allocated.
     let message = unsafe { CStr::from_ptr(error) }
@@ -293,7 +298,7 @@ fn take_error(error: *mut c_char) -> color_eyre::Report {
         .into_owned();
     // SAFETY: the same pointer, freed once through the bridge's own
     // allocator pairing.
-    unsafe { hex_meeting_import_free_string(error) };
+    unsafe { appa_meeting_import_free_string(error) };
     eyre!(message)
 }
 
@@ -360,7 +365,7 @@ mod tests {
     #[cfg(target_os = "macos")]
     fn test_directory(name: &str) -> std::path::PathBuf {
         let directory =
-            std::env::temp_dir().join(format!("hex-meeting-import-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("appa-meeting-import-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).unwrap();
         directory

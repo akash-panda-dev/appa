@@ -15,8 +15,6 @@ use color_eyre::eyre::WrapErr;
 use color_eyre::eyre::eyre;
 use url::Url;
 
-use crate::dictation::caret_text::CaretText;
-
 /// How soon the worker retries a refreshed snapshot the one-slot channel held
 /// back, instead of waiting the whole poll interval.
 const REFRESH_RETRY: Duration = Duration::from_millis(10);
@@ -42,10 +40,6 @@ pub struct ContextSnapshot {
     /// as this capture became real. Set only on the snapshot a capture
     /// finishes with, so they never reach another dictation or a meeting.
     pub screen_terms: Vec<String>,
-    /// Labs › Rewrite reads nearby text: the focused text element's text
-    /// around this dictation's insertion point. Set only on the snapshot a
-    /// capture finishes with, and never saved or logged.
-    pub caret_text: Option<CaretText>,
     /// macOS: the name Finder shows for the frontmost app's bundle, which is
     /// what the app picker saves, when it differs from the name the running
     /// app reports (`Rex Beta.app` runs as `Rex`). Matching accepts either.
@@ -60,7 +54,7 @@ pub struct ContextSnapshot {
 /// The page refresh one capture owes. A shortcut's press starts it
 /// provisionally: a chord discards it without reading the browser, and only
 /// a capture that becomes real asks for one page read, whose finish then
-/// waits on it. A `hex dictation start` has no hold to judge and asks at once.
+/// waits on it. A `appa dictation start` has no hold to judge and asks at once.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[derive(Debug, Default)]
 pub(crate) struct CaptureRefresh {
@@ -326,7 +320,6 @@ fn snapshot_of(front: &Frontmost, page: Option<Url>) -> ContextSnapshot {
         window_title: front.window_title.clone(),
         input_revision: None,
         screen_terms: Vec::new(),
-        caret_text: None,
         bundle_name: front.bundle_name.clone(),
         mode: None,
     }
@@ -398,7 +391,6 @@ impl ContextSnapshot {
                     window_title,
                     input_revision: None,
                     screen_terms: Vec::new(),
-                    caret_text: None,
                     bundle_name: None,
                     mode: None,
                 });
@@ -425,7 +417,6 @@ impl ContextSnapshot {
                     window_title: title,
                     input_revision: None,
                     screen_terms: Vec::new(),
-                    caret_text: None,
                     bundle_name: None,
                     mode: None,
                 });
@@ -621,7 +612,7 @@ pub fn frontmost_bundle_id() -> Option<String> {
 
 /// The frontmost application's names, as [`application_names`] reads them,
 /// without reading a page or a window title: what a dictation mode's
-/// application matches (Labs › Switch model with app). `None` when Hex itself
+/// application matches (Labs › Switch model with app). `None` when Appa itself
 /// owns the frontmost application, since its own window names no mode, or
 /// when macOS reports none.
 #[cfg(target_os = "macos")]

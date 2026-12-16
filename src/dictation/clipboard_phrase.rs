@@ -3,15 +3,15 @@
 //! before the dictation is pasted, kept in History, and remembered for Paste
 //! Last.
 //!
-//! Matching reuses [`super::voice_prompt::words`], so it is whole-word and
+//! Matching reuses [`super::phrase::words`], so it is whole-word and
 //! case- and punctuation-insensitive the same way a voice prompt's is: "My
 //! clipboard." matches, while "my clipboards" and "my-clipboard" don't. The
 //! phrase is replaced after the Output pane's processing, so corrections,
 //! rewrites, and transformations never change what was copied. The
-//! clipboard is read once, only when the phrase is there, before Hex's own
+//! clipboard is read once, only when the phrase is there, before Appa's own
 //! paste puts the dictation on it.
 
-use super::voice_prompt::words;
+use super::phrase::words;
 
 /// The phrase Labs › Clipboard phrase starts with.
 pub const DEFAULT_PHRASE: &str = "my clipboard";
@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn the_default_phrase_is_a_valid_phrase() {
         assert_eq!(
-            crate::dictation::voice_prompt::phrase_problem(DEFAULT_PHRASE),
+            crate::dictation::phrase::phrase_problem(DEFAULT_PHRASE),
             None
         );
     }

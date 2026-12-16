@@ -6,16 +6,16 @@ use std::path::PathBuf;
 #[cfg(target_os = "macos")]
 #[derive(Parser)]
 #[command(
-    name = "hex",
+    name = "appa",
     version = crate::VERSION,
-    long_version = option_env!("HEX_LOCAL_LONG_VERSION"),
+    long_version = option_env!("APPA_LOCAL_LONG_VERSION"),
     about = "Local, observable voice control",
     long_about = "Local, observable voice control.\n\n\
         Control commands (status, dictation, meetings record, settings, model, window, …) drive \
-        the one running Hex over its owner-only local API and never launch it, except `start` \
+        the one running Appa over its owner-only local API and never launch it, except `start` \
         and `restart`. Every one takes --json for a versioned reply (docs/cli.md). Exit codes: \
-        0 done or nothing to change, 1 refused or failed, 2 usage, 3 Hex isn't running.",
-    after_help = "Run `hex <command> --help` for details, or `hex settings list` for every setting."
+        0 done or nothing to change, 1 refused or failed, 2 usage, 3 Appa isn't running.",
+    after_help = "Run `appa <command> --help` for details, or `appa settings list` for every setting."
 )]
 pub(super) struct Cli {
     #[command(subcommand)]
@@ -118,7 +118,7 @@ pub(super) enum DevCommand {
         #[arg(value_enum)]
         pane: control::developer_control::DeveloperPane,
     },
-    #[cfg(all(debug_assertions, hex_capture))]
+    #[cfg(all(debug_assertions, appa_capture))]
     /// Run a capture headlessly, feeding WAV files in place of the
     /// microphone, and write its bundle (needs the `capture` experiment).
     CaptureReplay {
@@ -126,7 +126,7 @@ pub(super) enum DevCommand {
         #[arg(required = true)]
         wavs: Vec<PathBuf>,
     },
-    /// Render offline audio through the Hex Microphone voice filter.
+    /// Render offline audio through the Appa Microphone voice filter.
     VoiceFilter {
         #[command(subcommand)]
         command: control::developer_control::VoiceFilterCommand,
@@ -158,18 +158,6 @@ pub(super) enum MeetingCommand {
     Probe,
     /// Transcribe a meeting's recorded WAV tracks and publish its transcript.
     Transcribe { id: String },
-    /// Write an Apple Intelligence title and summary for a meeting id, or
-    /// time the provisional title and the final title and summary for a
-    /// transcript Markdown file without saving them.
-    Summarize {
-        target: String,
-        /// Override the excerpt character budget (file targets only).
-        #[arg(long)]
-        excerpt_chars: Option<usize>,
-    },
-    /// Run live chapter passes and the boundary pass over a transcript
-    /// Markdown file as a recording would, with timings, without saving.
-    Chapters { path: PathBuf },
     /// Replay a meeting folder's tracks and report which microphone lines
     /// echo suppression keeps.
     Echo {

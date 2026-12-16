@@ -180,7 +180,7 @@ fn reveal(ui: &mut Ui, tx: &mut Tx, link: Link) {
             ui.select_pane(pane, tx);
             match pane {
                 Pane::Meetings => meetings::select_view(ui, meetings::View::Settings, tx),
-                #[cfg(hex_capture)]
+                #[cfg(appa_capture)]
                 Pane::Annotate => scrawl::select_view(ui, scrawl::View::Settings, tx),
                 _ => {}
             }

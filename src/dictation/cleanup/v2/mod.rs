@@ -51,18 +51,6 @@ pub(super) fn release() {
     TAGGER.release();
 }
 
-/// Whether the cleanup tagger model is already warm and loaded in memory.
-pub(super) fn is_loaded() -> bool {
-    #[cfg(not(test))]
-    {
-        TAGGER.loaded()
-    }
-    #[cfg(test)]
-    {
-        false
-    }
-}
-
 /// Whether the default folder holds the current, validated schema-3 bundle.
 pub(super) fn is_installed(folder: &std::path::Path) -> bool {
     if !folder.join(runtime::TOKENIZER).is_file() {
@@ -245,7 +233,7 @@ fn clean_with_lines(
     let observation = |fallback| ProcessingObservation {
         profile: PROFILE.into(),
         latency_ms,
-        // The tagger runs on this Mac; no OpenCode model is asked.
+        // The tagger runs on this Mac; no remote model is asked.
         model: None,
         fallback,
     };

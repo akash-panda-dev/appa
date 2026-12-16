@@ -3,8 +3,6 @@ use std::ffi::{CStr, c_char, c_void};
 use std::ptr;
 use std::time::{Duration, Instant};
 
-use crate::dictation::caret_text::{Keep, bounded_units};
-
 mod live;
 pub(crate) mod probe;
 pub(crate) mod tree;
@@ -127,7 +125,7 @@ pub fn focused_document_names(pid: i32) -> Vec<String> {
 /// field of the same app, even when that field changed without any user
 /// input. The one content read is [`Self::field_text`], for Labs › Learn
 /// from corrections, from exactly the field this identity names.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 pub(crate) struct PasteFocus {
     application: CfObject,
     window: CfObject,
@@ -137,16 +135,16 @@ pub(crate) struct PasteFocus {
 // SAFETY: these three immutable Core Foundation references are owned by
 // one target token. Moving it transfers ownership to the output worker;
 // no AppKit object or thread-affine UI state is used, and it isn't Sync.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 unsafe impl Send for PasteFocus {}
 
 /// Longest field text Labs › Learn from corrections reads, in UTF-16 units.
 /// A longer field is a document, not a correction, so it is skipped rather
 /// than truncated.
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 const MAX_FIELD_CHARS: usize = 20_000;
 
-#[cfg(hex_capture)]
+#[cfg(appa_capture)]
 impl PasteFocus {
     pub(crate) fn capture(pid: i32) -> Option<Self> {
         let application = foreign_application(pid)?;
@@ -207,7 +205,7 @@ const TEXT_DEADLINE: Duration = Duration::from_millis(150);
 /// contributes only its `AXVisibleCharacterRange`, and is skipped when the app
 /// names none, so a document or a terminal's scrollback never fills the
 /// budget. Secure text fields and their subtrees are skipped, so a password
-/// never leaves the app. `None` for Hex's own window or when the tree has no
+/// never leaves the app. `None` for Appa's own window or when the tree has no
 /// text.
 pub fn focused_window_text(pid: i32) -> Option<String> {
     let application = foreign_application(pid)?;
@@ -362,68 +360,6 @@ fn char_boundary(text: &str, mut at: usize) -> usize {
     at
 }
 
-/// How much text around the caret Labs › Rewrite reads nearby text keeps, in
-/// UTF-16 units: before the selection, and after it.
-const MAX_CARET_BEFORE: isize = 1_000;
-const MAX_CARET_AFTER: isize = 1_000;
-/// The longest selection carried as context. A longer one skips the read
-/// rather than send a whole document to the mode's model.
-const MAX_CARET_SELECTION: isize = 2_000;
-
-/// The text around the insertion point of another process's focused text
-/// element, for Labs › Rewrite reads nearby text: up to 1,000
-/// UTF-16 units before the selection, the selection itself, and up to 1,000
-/// units after it. A selection over 2,000 units skips the read. Secure text
-/// fields are never read, and a slice edge that splits a surrogate pair
-/// drops that half. `None` when the app names no focused text element or no
-/// selection, or all three parts are empty; without `AXNumberOfCharacters`
-/// the text after the selection is skipped.
-pub fn text_around_caret(pid: i32) -> Option<crate::dictation::caret_text::CaretText> {
-    let application = foreign_application(pid)?;
-    let focused = copy_element(&application, c"AXFocusedUIElement")?;
-    if is_secure_text_field(&focused) {
-        return None;
-    }
-    let selection = copy_range(&focused, c"AXSelectedTextRange")?;
-    if selection.location < 0 || selection.length < 0 || selection.length > MAX_CARET_SELECTION {
-        return None;
-    }
-    let selection_end = selection.location.saturating_add(selection.length);
-    let mut caret = crate::dictation::caret_text::CaretText::default();
-    if selection.location > 0 {
-        let location = selection.location.saturating_sub(MAX_CARET_BEFORE);
-        caret.before = copy_text_for_range(
-            &focused,
-            CfRange {
-                location,
-                length: selection.location - location,
-            },
-            Keep::Tail,
-        )
-        .unwrap_or_default();
-    }
-    if selection.length > 0 {
-        caret.selected = copy_text_for_range(&focused, selection, Keep::Head).unwrap_or_default();
-    }
-    // `AXNumberOfCharacters` bounds the after range: asking past the end
-    // fails as a whole, and a range over the document's tail would.
-    if let Some(total) = copy_number(&focused, c"AXNumberOfCharacters")
-        && total > selection_end as i64
-    {
-        let length = (total - selection_end as i64).min(MAX_CARET_AFTER as i64) as isize;
-        caret.after = copy_text_for_range(
-            &focused,
-            CfRange {
-                location: selection_end,
-                length,
-            },
-            Keep::Head,
-        )
-        .unwrap_or_default();
-    }
-    (!caret.is_empty()).then_some(caret)
-}
-
 /// The page address of the web area holding the application's focused
 /// element, for browsers without a scripting dictionary (Firefox, Zen).
 /// The outermost web area wins, so focus inside an iframe still reports
@@ -480,12 +416,6 @@ pub fn browser_pages(pid: i32) -> crate::dictation::browser_page::BrowserPages {
         pages.urls.insert(0, url);
     }
     pages
-}
-
-/// The likeliest page URL a browser process shows, read in-process (`AXURL`) without
-/// AppleScript or its Automation prompt (#831). The focused page first, else the main window's.
-pub fn browser_url(pid: i32) -> Option<String> {
-    browser_pages(pid).urls.into_iter().next()
 }
 
 /// Every page a browser and its installed web apps show (`browser_pages`
@@ -632,17 +562,6 @@ fn copy_string_for_range(element: &CfObject, range: CfRange) -> Option<String> {
         .filter(|text| !text.is_empty())
 }
 
-/// A range's text converted from its UTF-16 units, so a range that starts or
-/// ends inside a surrogate pair keeps the rest of the text. At most the
-/// range's own unit count is copied, from `keep`'s end: an app may answer a
-/// range with more text than it names, and a whole document must never be
-/// read. A slice edge that splits a surrogate pair drops that half.
-fn copy_text_for_range(element: &CfObject, range: CfRange, keep: Keep) -> Option<String> {
-    parameterized_string(element, range)
-        .and_then(|value| cf_string_lossy(value.0, range.length.max(0) as usize, keep))
-        .filter(|text| !text.is_empty())
-}
-
 /// The CFString `AXStringForRange` answers for a range.
 fn parameterized_string(element: &CfObject, range: CfRange) -> Option<CfObject> {
     // SAFETY: AXValueCreate copies the CFRange and returns a retained object.
@@ -668,9 +587,9 @@ impl Drop for CfObject {
 }
 
 /// The Accessibility application element for another process, never for
-/// Hex's own: its window serves that tree from the same runtime its main
+/// Appa's own: its window serves that tree from the same runtime its main
 /// thread updates, so a read from the foreground-context thread (or Smart
-/// spacing) while an update runs can panic and take Hex down (#1402).
+/// spacing) while an update runs can panic and take Appa down (#1402).
 fn foreign_application(pid: i32) -> Option<CfObject> {
     if pid == std::process::id() as i32 {
         return None;
@@ -750,6 +669,36 @@ fn cf_string(value: CfTypeRef) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
+/// Which end of a UTF-16 string a size cap keeps.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Keep {
+    /// The first units: text at or after the selection.
+    Head,
+}
+
+/// At most `max` UTF-16 units of `units`, taken from `keep`'s end, as a
+/// string. A lone surrogate at either edge — left by the cut, or by the app —
+/// is dropped before conversion, so a split pair contributes nothing to that
+/// edge and a real U+FFFD in the text survives it.
+pub(crate) fn bounded_units(units: &[u16], max: usize, keep: Keep) -> String {
+    let mut units = match keep {
+        Keep::Head => &units[..units.len().min(max)],
+    };
+    if units
+        .first()
+        .is_some_and(|unit| (0xDC00..=0xDFFF).contains(unit))
+    {
+        units = &units[1..];
+    }
+    if units
+        .last()
+        .is_some_and(|unit| (0xD800..=0xDBFF).contains(unit))
+    {
+        units = &units[..units.len() - 1];
+    }
+    String::from_utf16_lossy(units)
+}
+
 /// [`cf_string`] through a bounded window of the string's UTF-16 units: at
 /// most `max_units` of them, from `keep`'s end, are copied out of the
 /// returned string. A lone surrogate at a window edge is dropped by
@@ -769,7 +718,6 @@ fn cf_string_lossy(value: CfTypeRef, max_units: usize, keep: Keep) -> Option<Str
     }
     let location = match keep {
         Keep::Head => 0,
-        Keep::Tail => length - kept as isize,
     };
     let mut units = vec![0_u16; kept];
     // SAFETY: `value` is a CFString of `length` UTF-16 units, the range ends
@@ -798,14 +746,13 @@ mod tests {
         assert_eq!(focused_window_text(i32::MAX), None);
         assert_eq!(focused_web_url(i32::MAX), None);
         assert_eq!(char_before_caret(i32::MAX), None);
-        assert_eq!(text_around_caret(i32::MAX), None);
     }
 
-    /// Hex's own tree belongs to the main thread that updates it: the
+    /// Appa's own tree belongs to the main thread that updates it: the
     /// foreground-context poller and Smart spacing must never ask for it
     /// (#1402).
     #[test]
-    fn hex_never_reads_its_own_accessibility_tree() {
+    fn appa_never_reads_its_own_accessibility_tree() {
         let own_pid = std::process::id() as i32;
         assert!(foreign_application(own_pid).is_none());
         assert_eq!(focused_window_title(own_pid), None);
@@ -813,7 +760,6 @@ mod tests {
         assert_eq!(focused_window_text(own_pid), None);
         assert_eq!(focused_web_url(own_pid), None);
         assert_eq!(char_before_caret(own_pid), None);
-        assert_eq!(text_around_caret(own_pid), None);
         assert!(browser_pages(own_pid).urls.is_empty());
     }
 }

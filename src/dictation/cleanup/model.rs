@@ -89,8 +89,8 @@ fn remove_dir(path: &Path) -> Result<()> {
     }
 }
 
-/// Downloads the archive into `partial` over Hex's own HTTPS, resuming what
-/// an earlier try left there and cancelling cleanly if Hex is quitting.
+/// Downloads the archive into `partial` over Appa's own HTTPS, resuming what
+/// an earlier try left there and cancelling cleanly if Appa is quitting.
 #[cfg(not(test))]
 pub(super) fn fetch(artifact: &Artifact, partial: &Path) -> Result<()> {
     use crate::desktop::process_exit::quitting;
@@ -99,7 +99,7 @@ pub(super) fn fetch(artifact: &Artifact, partial: &Path) -> Result<()> {
     crate::net::download(
         &crate::net::Download {
             url: &artifact.url(),
-            user_agent: &format!("hex/{}", crate::VERSION),
+            user_agent: &format!("appa/{}", crate::VERSION),
             size: Some(artifact.bytes),
             canceled: Some(&canceled),
         },
@@ -182,7 +182,7 @@ pub(super) fn start_install() {
         return;
     }
     let spawned = std::thread::Builder::new()
-        .name("hex-cleanup-model".into())
+        .name("appa-cleanup-model".into())
         .spawn(|| {
             let started = Instant::now();
             #[cfg(target_os = "macos")]

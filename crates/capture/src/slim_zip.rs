@@ -17,9 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail, ensure};
 
-use crate::handoff::{
-    HEAVY_MEDIA, MEDIA_PENDING, MEDIA_SENDING, SLIM_ZIP_SUFFIX, SLIM_ZIP_TEMP_SUFFIX,
-};
+use crate::bundle::{HEAVY_MEDIA, SLIM_ZIP_SUFFIX, SLIM_ZIP_TEMP_SUFFIX};
 
 /// The summary the copy rewrites for its new location.
 const SUMMARY: &str = "summary.md";
@@ -160,14 +158,10 @@ fn collect(root: &Path, relative: &Path, out: &mut Vec<Entry>) -> Result<()> {
 fn excluded(name: &str) -> bool {
     HEAVY_MEDIA.contains(&name)
         || name == "frames-clean"
-        || name == ".hex-annotate-v1"
+        || name == ".appa-annotate-v1"
         || name.starts_with(".annotation.json.")
         || name.starts_with("..deliver.json.")
         || name == crate::recover::PARTIAL_AUDIO
-        || name == MEDIA_PENDING
-        || name == MEDIA_SENDING
-        || name == scrawl_router::delivery::PENDING
-        || name == format!("{}.tmp", scrawl_router::delivery::PENDING)
         || name.ends_with(SLIM_ZIP_SUFFIX)
         || name.ends_with(SLIM_ZIP_TEMP_SUFFIX)
 }
@@ -444,14 +438,6 @@ mod tests {
             fs::write(path.join("recording.mp4"), b"heavy").unwrap();
             fs::write(path.join("contact-sheet-full.png"), b"heavy").unwrap();
             fs::write(path.join("frames-full/frame-000.png"), b"heavy").unwrap();
-            fs::write(path.join(".media-pending"), b"").unwrap();
-            fs::write(path.join(".media-sending"), b"").unwrap();
-            fs::write(path.join(scrawl_router::delivery::PENDING), b"{}").unwrap();
-            fs::write(
-                path.join(format!("{}.tmp", scrawl_router::delivery::PENDING)),
-                b"{}",
-            )
-            .unwrap();
             fs::write(path.join("1234.scrawl.slim.zip"), b"older copy").unwrap();
             fs::write(path.join("1234.scrawl.slim.zip.tmp"), b"partial copy").unwrap();
             path
@@ -555,9 +541,9 @@ mod tests {
     }
 
     #[test]
-    fn hex_annotation_light_zip_has_the_reader_manifest_not_a_receipt_or_movie() {
+    fn appa_annotation_light_zip_has_the_reader_manifest_not_a_receipt_or_movie() {
         let fixture = Fixture::new();
-        let dir = fixture.0.join("fixture.hexannotation");
+        let dir = fixture.0.join("fixture.appaannotation");
         fs::create_dir(&dir).unwrap();
         let b = serde_json::from_slice(include_bytes!(
             "../../../tests/fixtures/annotations/marked-v1.json"
@@ -567,13 +553,13 @@ mod tests {
         for name in [
             "recording.mp4",
             "audio.wav",
-            ".hex-annotate-v1",
+            ".appa-annotate-v1",
             "contact-sheet.png",
         ] {
             fs::write(dir.join(name), name).unwrap();
         }
         let zip = write(&dir).unwrap();
-        assert_eq!(zip.file_name().unwrap(), "fixture.hexannotation.slim.zip");
+        assert_eq!(zip.file_name().unwrap(), "fixture.appaannotation.slim.zip");
         let entries = read_zip(&zip);
         let names: Vec<_> = entries.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(
@@ -619,7 +605,10 @@ mod tests {
         let text = std::str::from_utf8(&summary.data).unwrap();
         let absolute = bundle.canonicalize().unwrap().display().to_string();
         assert!(!text.contains(&absolute), "{text}");
-        assert!(text.contains("[hex-annotate 0:02 · Display · .]"), "{text}");
+        assert!(
+            text.contains("[appa-annotate 0:02 · Display · .]"),
+            "{text}"
+        );
         // The bundle keeps the summary it wrote.
         assert_eq!(
             fs::read_to_string(bundle.join("summary.md")).unwrap(),
